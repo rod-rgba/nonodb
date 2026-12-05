@@ -321,21 +321,20 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
 
 /// Builds the stable `unsupported_operation` error including contract details.
 pub fn unsupported_error(req: &Request, catalog: &ShardCatalog) -> ApiError {
-    let spec = unsupported_for_op(req.op_name()).unwrap_or(UnsupportedSpec {
+    unsupported_op_error(req.op_name(), catalog)
+}
+
+pub fn unsupported_op_error(op: &str, catalog: &ShardCatalog) -> ApiError {
+    let spec = unsupported_for_op(op).unwrap_or(UnsupportedSpec {
         group: "sharding",
         reason: "p0_not_wired",
     });
     ApiError::new(
         "unsupported_operation",
-        format!(
-            "`{}` is not supported for sharded collection `{}` in P0 ({})",
-            req.op_name(),
-            catalog.name,
-            spec.reason
-        ),
+        format!("sharded: {op} not supported ({})", spec.reason),
     )
     .with_details(json!({
-        "operation": req.op_name(),
+        "operation": op,
         "group": spec.group,
         "reason": spec.reason,
         "alternatives": [],
@@ -383,7 +382,7 @@ fn cache_key(root: &Path, coll: &str) -> std::path::PathBuf {
     root.join(coll)
 }
 
-fn cached_sharded(root: &Path, coll: &str) -> Result<Arc<ShardedCollection>, ApiError> {
+pub(crate) fn cached_sharded(root: &Path, coll: &str) -> Result<Arc<ShardedCollection>, ApiError> {
     let key = cache_key(root, coll);
     {
         let cache = collection_cache()
@@ -592,6 +591,12 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             let _ = max_time_ms;
             json!({ "results": collection.aggregate(pipeline)? })
         }
+        Request::ShardingCapability { operation, .. } => {
+            if unsupported_for_op(operation).is_some() {
+                return Err(unsupported_op_error(operation, collection.catalog()));
+            }
+            json!({"supported": true, "operation": operation})
+        }
         Request::GroupSidecar { spec, start, .. } => {
             let statuses = if *start {
                 collection.start_group_sidecar(spec)?
@@ -639,10 +644,14 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                 geo: *geo,
             };
             collection.create_index(&spec)?;
-            json!({ "created": fields })
+            json!({
+                "created": fields,
+                "warning": unique.then_some("sharded: unique index is local per shard"),
+            })
         }
         Request::CreateIndexes { indexes, .. } => {
             let mut created = Vec::with_capacity(indexes.len());
+            let mut unique = false;
             for index in indexes {
                 let fields = index
                     .fields
@@ -661,12 +670,16 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                     include: index.include.clone(),
                     geo: index.geo,
                 };
+                unique |= index.unique;
                 collection.create_index(&spec)?;
                 created.push(Value::Array(
                     fields.into_iter().map(Value::String).collect(),
                 ));
             }
-            json!({ "created": created })
+            json!({
+                "created": created,
+                "warning": unique.then_some("sharded: unique index is local per shard"),
+            })
         }
         Request::DropIndex { field, .. } => {
             json!({ "dropped": collection.drop_index(field)? })

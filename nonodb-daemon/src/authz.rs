@@ -25,6 +25,10 @@ pub fn authorize_request(
             allow(principal, Action::Write, database, coll, req.op_name())
         }
 
+        Request::ShardingCapability { coll, .. } => {
+            allow(principal, Action::Read, database, coll, req.op_name())
+        }
+
         Request::GroupSidecar { coll, start, .. } => allow(
             principal,
             if *start { Action::Write } else { Action::Read },

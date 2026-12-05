@@ -380,6 +380,11 @@ pub enum Request {
         #[serde(default)]
         start: bool,
     },
+    /// Returns the documented sharded capability for one operation name.
+    ShardingCapability {
+        coll: String,
+        operation: String,
+    },
     CreateIndex {
         coll: String,
         #[serde(default)]
@@ -1314,6 +1319,7 @@ impl Request {
             Self::GetMore { .. } => "get_more",
             Self::CloseCursor { .. } => "close_cursor",
             Self::GroupSidecar { .. } => "group_sidecar",
+            Self::ShardingCapability { .. } => "sharding_capability",
             Self::CreateIndex { .. } => "create_index",
             Self::CreateIndexes { .. } => "create_indexes",
             Self::DropIndex { .. } => "drop_index",
@@ -1439,6 +1445,7 @@ impl Request {
             | Self::GetMore { .. }
             | Self::CloseCursor { .. }
             | Self::GroupSidecar { start: false, .. }
+            | Self::ShardingCapability { .. }
             | Self::ListIndexes { .. }
             | Self::ListTextIndexes { .. }
             | Self::IndexStatus { .. }
@@ -1506,6 +1513,7 @@ impl Request {
             | Self::CursorFind { coll, .. }
             | Self::CursorAggregate { coll, .. }
             | Self::GroupSidecar { coll, .. }
+            | Self::ShardingCapability { coll, .. }
             | Self::CreateIndex { coll, .. }
             | Self::CreateIndexes { coll, .. }
             | Self::DropIndex { coll, .. }

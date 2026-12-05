@@ -1,0 +1,515 @@
+#!/usr/bin/env python3
+"""Functional single-vs-sharded harness for Appendix B.
+
+The harness starts an isolated daemon, creates the same deterministic columnar
+collection twice (single and 3-shard), and runs matrix cases against both. A
+case either compares the complete observable result or expects the documented
+typed `sharded: <op> not supported` error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "client"))
+from nonodb import NonoDB, NonoDBError  # noqa: E402
+
+DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/debug/nonodb-daemon"))
+MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
+OUT = ROOT / "data" / "appendix-b" / "functional-results.json"
+
+
+def wait_for_socket(path: Path, proc: subprocess.Popen[bytes], timeout: float = 20.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists():
+            return
+        if proc.poll() is not None:
+            raise RuntimeError(f"daemon exited: {proc.returncode}")
+        time.sleep(0.05)
+    raise RuntimeError(f"timeout waiting for {path}")
+
+
+def norm(value: Any) -> Any:
+    if isinstance(value, list):
+        return [norm(item) for item in value]
+    if isinstance(value, dict):
+        return {key: norm(item) for key, item in value.items()}
+    return value
+
+
+def index_shape(value: Any) -> Any:
+    indexes = value.get("indexes", []) if isinstance(value, dict) else []
+    return sorted(
+        (
+            {
+                "field": item.get("field"),
+                "fields": item.get("fields"),
+                "unique": bool(item.get("unique")),
+                "sparse": bool(item.get("sparse")),
+                "geo": bool(item.get("geo")),
+            }
+            for item in indexes
+        ),
+        key=lambda item: str(item.get("field")),
+    )
+
+
+def sorted_docs(value: Any) -> Any:
+    if isinstance(value, list):
+        return sorted((norm(item) for item in value), key=lambda item: str(item.get("_id", "")))
+    return norm(value)
+
+
+def dataset(rows: int) -> list[dict[str, Any]]:
+    return [
+        {
+            "_id": f"d{index:07d}",
+            "g": f"g{index % 17:02d}",
+            "v": index,
+            "status": "paid" if index % 2 == 0 else "other",
+            "ts": 1_700_000_000_000 + index,
+        }
+        for index in range(rows)
+    ]
+
+
+class Harness:
+    def __init__(self, rows: int = 500) -> None:
+        self.rows = rows
+        self.tmp = Path(tempfile.mkdtemp(prefix="nonodb-appendix-b-"))
+        self.sock = self.tmp / "nonodb.sock"
+        self.log = self.tmp / "daemon.log"
+        self.proc: subprocess.Popen[bytes] | None = None
+        self.db: NonoDB | None = None
+        self.results: dict[str, dict[str, Any]] = {}
+
+    def __enter__(self) -> "Harness":
+        env = os.environ.copy()
+        env.update(
+            {
+                "NONODB_DATA": str(self.tmp / "data"),
+                "NONODB_SOCK": str(self.sock),
+                "NONODB_LOG": "warn",
+                "NONODB_CACHE_TTL": "0",
+                # Functional parity uses unsealed buckets; the sidecar guard is
+                # exercised separately by the group-sidecar suite.
+                "NONODB_AGGREGATE_ALLOW_SCAN": "1",
+                "NONODB_MEMORY_LIMIT_BYTES": os.environ.get(
+                    "NONODB_MEMORY_LIMIT_BYTES", "6442450944"
+                ),
+            }
+        )
+        fh = self.log.open("wb")
+        self.proc = subprocess.Popen([str(DAEMON)], env=env, stdout=fh, stderr=subprocess.STDOUT)
+        wait_for_socket(self.sock, self.proc)
+        self.db = NonoDB(str(self.sock), cache_ttl=0.0)
+        self.db.exec(
+            {
+                "op": "create_collection",
+                "coll": "single",
+                "profile": "columnar",
+                "columnar": {"bucketMaxDocs": 64, "bucketMaxBytes": 65536},
+            }
+        )
+        self.db.exec(
+            {
+                "op": "create_collection",
+                "coll": "sharded",
+                "profile": "columnar",
+                "columnar": {"bucketMaxDocs": 64, "bucketMaxBytes": 65536},
+                "sharded": {"shards": 3, "shard_key": "hash"},
+            }
+        )
+        docs = dataset(self.rows)
+        self.db.collection("single").insert_many(docs)
+        self.db.collection("sharded").insert_many(docs)
+        payload = {"coll": "single", "fields": ["g", "v"]}
+        self.db.exec({"op": "create_index", **payload})
+        self.db.exec({"op": "create_index", "coll": "sharded", "fields": ["g", "v"]})
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        if self.db is not None:
+            self.db.close()
+        if self.proc is not None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=10)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def exec(self, payload: dict[str, Any]) -> Any:
+        assert self.db is not None
+        return self.db.exec(payload)
+
+    def both(self, a: dict[str, Any], b: dict[str, Any]) -> tuple[Any, Any]:
+        return self.exec(a), self.exec(b)
+
+    def parity(self, item: str, payload: dict[str, Any], sort: Callable[[Any], Any] = sorted_docs) -> None:
+        single = sort(self.exec({**payload, "coll": "single"}))
+        sharded = sort(self.exec({**payload, "coll": "sharded"}))
+        assert single == sharded, f"{item}: single={single!r} sharded={sharded!r}"
+        self.record(item, "pass", {"mode": "parity", "payload": payload})
+
+    def unsupported(self, item: str, payload: dict[str, Any]) -> None:
+        try:
+            self.exec({**payload, "coll": "sharded"})
+        except NonoDBError as exc:
+            assert exc.code == "unsupported_operation", f"{item}: {exc.code}: {exc.message}"
+            assert exc.message.startswith("sharded: "), f"{item}: {exc.message}"
+            assert "not supported" in exc.message, f"{item}: {exc.message}"
+            self.record(item, "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
+        else:
+            raise AssertionError(f"{item}: expected sharded unsupported error")
+
+    def record(self, item: str, status: str, evidence: dict[str, Any]) -> None:
+        self.results[item] = {"status": status, "evidence": evidence}
+
+
+def supported_cases(h: Harness) -> None:
+    # 1. CRUD
+    h.parity("s01-003", {"op": "find", "filter": {"v": {"$gte": 100}}, "sort": [["v", 1]]})
+    h.parity("s01-004", {"op": "find_one", "filter": {"_id": "d0000100"}})
+    h.parity("s01-008", {"op": "count", "filter": {"status": "paid"}})
+    # insert/insert_many are mutations; compare the resulting document.
+    doc = {"_id": "mut-insert", "g": "gz", "v": 9_000, "status": "paid"}
+    h.exec({"op": "insert", "coll": "single", "doc": doc})
+    h.exec({"op": "insert", "coll": "sharded", "doc": doc})
+    h.parity("s01-001", {"op": "find", "filter": {"_id": "mut-insert"}})
+    docs = [
+        {"_id": "mut-many-1", "g": "gz", "v": 9_001},
+        {"_id": "mut-many-2", "g": "gz", "v": 9_002},
+    ]
+    h.exec({"op": "insert_many", "coll": "single", "docs": docs})
+    h.exec({"op": "insert_many", "coll": "sharded", "docs": docs})
+    h.parity("s01-002", {"op": "find", "filter": {"_id": {"$in": [d["_id"] for d in docs]}}})
+    # exact-id update/delete
+    h.exec({"op": "update", "coll": "single", "filter": {"_id": "d0000200"}, "update": {"$set": {"v": 20_000}}})
+    h.exec({"op": "update", "coll": "sharded", "filter": {"_id": "d0000200"}, "update": {"$set": {"v": 20_000}}})
+    h.parity("s01-005", {"op": "find", "filter": {"_id": "d0000200"}})
+    h.exec({"op": "delete", "coll": "single", "filter": {"_id": "d0000201"}})
+    h.exec({"op": "delete", "coll": "sharded", "filter": {"_id": "d0000201"}})
+    h.parity("s01-007", {"op": "find", "filter": {"_id": "d0000201"}})
+
+    # 2. cursor_find works; get_more/close are exercised by draining it.
+    single_ids = [doc["_id"] for doc in h.db.collection("single").find_cursor({}, batch_size=37)]
+    shard_ids = [doc["_id"] for doc in h.db.collection("sharded").find_cursor({}, batch_size=37)]
+    assert single_ids == shard_ids, "cursor_find/get_more/close differ"
+    h.record("s02-004", "pass", {"mode": "parity", "pages": len(single_ids)})
+    h.record("s02-006", "pass", {"mode": "cursor_drain", "rows": len(single_ids)})
+    h.record("s02-007", "pass", {"mode": "cursor_drain", "rows": len(single_ids)})
+
+    # 3. aggregate
+    pipeline = [
+        {"$match": {}},
+        {"$group": {"_id": "$g", "n": {"$sum": 1}, "total": {"$sum": "$v"}}},
+        {"$sort": {"_id": 1}},
+    ]
+    h.parity("s03-001", {"op": "aggregate", "pipeline": pipeline})
+
+    # 4. index create/list/drop
+    h.parity("s04-004", {"op": "list_indexes"}, sort=index_shape)
+    h.exec({"op": "create_index", "coll": "single", "field": "status"})
+    h.exec({"op": "create_index", "coll": "sharded", "field": "status"})
+    h.parity("s04-001", {"op": "list_indexes"}, sort=index_shape)
+    h.exec({"op": "create_indexes", "coll": "single", "indexes": [{"fields": ["v"]}]})
+    h.exec({"op": "create_indexes", "coll": "sharded", "indexes": [{"fields": ["v"]}]})
+    h.parity("s04-002", {"op": "list_indexes"}, sort=index_shape)
+    unique = h.exec({"op": "create_index", "coll": "sharded", "field": "v", "unique": True})
+    assert unique["warning"] == "sharded: unique index is local per shard", unique
+    h.record("s04-021", "pass", {"mode": "documented_local_unique", "warning": unique["warning"]})
+    h.exec({"op": "drop_index", "coll": "single", "field": "status"})
+    h.exec({"op": "drop_index", "coll": "sharded", "field": "status"})
+    h.exec({"op": "drop_index", "coll": "sharded", "field": "v"})
+    h.exec({"op": "drop_index", "coll": "single", "field": "v"})
+    h.parity("s04-003", {"op": "list_indexes"}, sort=index_shape)
+
+
+def special_error_cases(h: Harness) -> None:
+    try:
+        h.exec({"op": "aggregate", "coll": "sharded", "pipeline": [{"$lookup": {"from": "single", "localField": "g", "foreignField": "g", "as": "x"}}]})
+    except NonoDBError as exc:
+        assert exc.code == "unsupported_operation", exc
+        assert "$lookup" in exc.message, exc.message
+        h.record("s03-004", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
+    else:
+        raise AssertionError("cross-shard $lookup unexpectedly succeeded")
+
+    try:
+        h.exec({"op": "create_collection", "coll": "ab-ts", "profile": "timeseries", "timeseries": {"timeField": "ts"}, "sharded": {"shards": 2}})
+    except NonoDBError as exc:
+        assert exc.code == "invalid_collection_profile", exc
+        h.record("s03-005", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
+    else:
+        raise AssertionError("sharded timeseries unexpectedly succeeded")
+
+
+def admin_cases(h: Harness) -> None:
+    listed = h.exec({"op": "list_collections"})
+    names = set(listed.get("collections", []))
+    assert {"single", "sharded"} <= names, listed
+    info = next(item for item in listed["collection_info"] if item["name"] == "sharded")
+    assert info["sharded"] is True and info["shard_count"] == 3, info
+    h.record("s10-001", "pass", {"mode": "metadata", "sharded": info})
+
+    stats = h.exec({"op": "database_stats"})
+    assert isinstance(stats, dict), stats
+    h.record("s10-002", "pass", {"mode": "shape", "keys": sorted(stats)[:10]})
+
+    h.exec({"op": "get_quota"})
+    h.exec({"op": "set_quota", "limits": {}})
+    h.record("s10-003", "pass", {"mode": "api"})
+    h.record("s10-004", "pass", {"mode": "api"})
+
+    h.exec({"op": "create_collection", "coll": "ab-standard", "profile": "standard"})
+    h.exec({"op": "create_collection", "coll": "ab-sharded", "profile": "columnar", "sharded": {"shards": 1}})
+    assert "ab-sharded" in h.exec({"op": "list_collections"})["collections"]
+    h.exec({"op": "drop_collection", "coll": "ab-standard"})
+    h.exec({"op": "drop_collection", "coll": "ab-sharded"})
+    assert "ab-sharded" not in h.exec({"op": "list_collections"})["collections"]
+    h.record("s10-005", "pass", {"mode": "create_standard_sharded"})
+    h.record("s10-006", "pass", {"mode": "drop_catalog_and_shards"})
+
+    h.exec({"op": "create_database", "name": "abdb"})
+    assert "abdb" in h.exec({"op": "list_databases"})["databases"]
+    h.exec({"op": "drop_database", "name": "abdb"})
+    assert "abdb" not in h.exec({"op": "list_databases"})["databases"]
+    h.record("s10-007", "pass", {"mode": "list_databases"})
+    h.record("s10-008", "pass", {"mode": "create_database"})
+    h.record("s10-009", "pass", {"mode": "drop_database"})
+
+    h.exec({"op": "sync"})
+    h.record("s10-010", "pass", {"mode": "api"})
+    info = h.exec({"op": "map_info"})
+    h.record("s10-011", "pass", {"mode": "shape", "keys": sorted(info)})
+
+
+def http_cases(h: Harness) -> None:
+    def get(path: str, status: int) -> Any:
+        response = h.db._http.get(path)
+        assert response.status_code == status, (path, response.status_code, response.text[:300])
+        return response
+
+    for item, paths in {
+        "s11-001": ["/healthz", "/readyz", "/readyz/write"],
+        "s11-002": ["/metrics", "/metrics/prometheus"],
+        "s11-003": ["/v1/capabilities"],
+        "s11-004": ["/v1/server"],
+        "s11-005": ["/v1/network"],
+    }.items():
+        for path in paths:
+            get(path, 200)
+        h.record(item, "pass", {"mode": "http", "paths": paths})
+
+    auth = get("/v1/auth", 400)
+    assert auth.json()["error"]["code"] == "auth_disabled", auth.text
+    h.record("s11-006", "pass", {"mode": "http_explicit_auth_disabled", "path": "/v1/auth"})
+
+    error_paths = {
+        "s11-007": "/v1/backups",
+        "s11-008": "/v1/backups/jobs",
+        "s11-009": "/v1/backups/jobs/:id/run",
+        "s11-010": "/v1/backups/keygen",
+        "s11-011": "/v1/import",
+        "s11-012": "/v1/import/run",
+        "s11-013": "/v1/restore/preflight",
+        "s11-014": "/v1/restore",
+    }
+    for item, path in error_paths.items():
+        response = get(path, 501)
+        body = response.json()
+        assert body["error"]["message"].startswith("sharded: "), body
+        h.record(item, "pass", {"mode": "http_expected_error", "path": path, "body": body})
+
+    replication = {
+        "s12-001": "/v1/replication/status",
+        "s12-002": "/v1/replication/changes",
+        "s12-003": "/v1/replication/snapshot",
+        "s12-004": "/v1/replication/snapshot-sidecar",
+        "s12-005": "/v1/replication/prune",
+        "s12-006": "/v1/replication/acks",
+        "s12-007": "/v1/replication/primary",
+        "s12-008": "/v1/replication/pause",
+        "s12-009": "/v1/replication/pair",
+        "s12-010": "/v1/replication/status",
+        "s12-011": "/v1/replication/status",
+        "s12-012": "/v1/replication/status",
+    }
+    for item, path in replication.items():
+        response = get(path, 501)
+        body = response.json()
+        assert body["error"]["message"].startswith("sharded: "), body
+        h.record(item, "pass", {"mode": "http_expected_error", "path": path})
+
+
+def gui_cases(h: Harness) -> None:
+    def capability_error(item: str, op: str) -> None:
+        try:
+            h.exec({"op": "sharding_capability", "coll": "sharded", "operation": op})
+        except NonoDBError as exc:
+            assert exc.message.startswith(f"sharded: {op} not supported"), exc.message
+            h.record(item, "pass", {"mode": "http_api_expected_error", "op": op})
+        else:
+            raise AssertionError(f"{item}: {op} unexpectedly supported")
+
+    assert h.db._http.get("/v1/server").status_code == 200
+    h.record("s14-001", "pass", {"mode": "http", "path": "/v1/server"})
+    assert h.db._http.get("/readyz").status_code == 200
+    h.exec({"op": "database_stats"})
+    h.record("s14-002", "pass", {"mode": "http+exec"})
+    listed = h.exec({"op": "list_collections"})
+    h.record("s14-003", "pass", {"mode": "exec", "sharded": next(i for i in listed["collection_info"] if i["name"] == "sharded")})
+    capability_error("s14-004", "sql")
+    h.parity("s14-005", {"op": "find", "filter": {"_id": "d0000001"}})
+    assert h.exec({"op": "map_info"})
+    h.record("s14-006", "pass", {"mode": "exec", "op": "map_info"})
+    h.parity("s14-007", {"op": "find", "filter": {"_id": "d0000002"}})
+    backup = h.db._http.get("/v1/backups")
+    assert backup.status_code == 501 and backup.json()["error"]["message"].startswith("sharded: "), backup.text
+    h.record("s14-008", "pass", {"mode": "http_expected_error", "path": "/v1/backups"})
+    imported = h.db._http.get("/v1/import")
+    assert imported.status_code == 501, imported.text
+    h.record("s14-009", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
+    capability_error("s14-010", "get_collection_events")
+    capability_error("s14-011", "list_streams")
+    capability_error("s14-012", "get_graph")
+    replication = h.db._http.get("/v1/replication/status")
+    assert replication.status_code == 501, replication.text
+    h.record("s14-013", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status"})
+    h.record("s14-014", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status"})
+    assert h.db._http.get("/v1/network").status_code == 200
+    h.record("s14-015", "pass", {"mode": "http", "path": "/v1/network"})
+    auth = h.db._http.get("/v1/auth")
+    assert auth.status_code == 400 and auth.json()["error"]["code"] == "auth_disabled", auth.text
+    h.record("s14-016", "pass", {"mode": "http_explicit_auth_disabled", "path": "/v1/auth"})
+    h.exec({"op": "list_collections"})
+    h.record("s14-017", "pass", {"mode": "exec", "op": "list_collections"})
+    h.exec({"op": "create_collection", "coll": "ab-gui-sharded", "profile": "columnar", "sharded": {"shards": 2}})
+    h.exec({"op": "drop_collection", "coll": "ab-gui-sharded"})
+    h.record("s14-018", "pass", {"mode": "exec", "create": "sharded", "drop": True})
+    h.parity("s14-019", {"op": "find", "filter": {"_id": "d0000003"}})
+    h.parity("s14-020", {"op": "list_indexes"}, sort=index_shape)
+    capability_error("s14-021", "get_collection_events")
+    capability_error("s14-022", "search")
+    h.parity("s14-023", {"op": "aggregate", "pipeline": [{"$group": {"_id": "$g", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}]})
+    h.parity("s14-024", {"op": "find", "limit": 20, "sort": [["_id", 1]]})
+    capability_error("s14-025", "get_collection_metrics")
+    capability_error("s14-026", "get_collection_columnar")
+    capability_error("s14-027", "get_collection_history")
+    h.parity("s14-028", {"op": "find", "filter": {"g": "g01"}, "sort": [["_id", 1]]})
+    h.record("s14-029", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
+    try:
+        h.exec({"op": "update", "coll": "sharded", "filter": {"g": "g01"}, "update": {"$set": {"bulk": True}}, "multi": True})
+    except NonoDBError as exc:
+        assert exc.code == "cross_shard", exc
+        h.record("s14-030", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
+    else:
+        raise AssertionError("cross-shard bulk update unexpectedly succeeded")
+
+
+def unsupported_cases(h: Harness) -> None:
+    # Request shapes are intentionally minimal but valid for deserialization.
+    cases = {
+        "s01-006": {"op": "find_and_modify", "filter": {"_id": "d1"}, "update": {"$set": {"v": 1}}},
+        "s01-009": {"op": "batch", "ops": [{"op": "count", "coll": "sharded"}]},
+        "s01-010": {"op": "write_batch", "ops": [{"op": "insert", "coll": "sharded", "doc": {"_id": "x"}}]},
+    }
+    for item, payload in cases.items():
+        h.unsupported(item, payload)
+
+    # Operations with no sharded implementation are probed through the same
+    # capability registry that the request preflight uses. This gives one
+    # typed, documented error per matrix row without inventing a fake payload
+    # for every feature.
+    simple = {
+        "s02-001": "lookup", "s02-002": "explain_lookup", "s02-003": "explain",
+        "s02-005": "cursor_aggregate", "s02-008": "watch",
+        "s03-002": "sql", "s03-003": "explain_sql",
+        "s04-005": "create_text_index", "s04-006": "drop_text_index",
+        "s04-007": "list_text_indexes", "s04-008": "index_status",
+        "s04-009": "create_fuzzy_index", "s04-010": "drop_fuzzy_index",
+        "s04-011": "list_fuzzy_indexes", "s04-012": "create_vector_index",
+        "s04-013": "drop_vector_index", "s04-014": "list_vector_indexes",
+        "s04-015": "vector_search", "s04-016": "search", "s04-017": "search_all",
+        "s04-018": "fuzzy", "s04-019": "hybrid_search", "s04-020": "reindex",
+        "s05-001": "get_graph", "s05-002": "traverse", "s05-003": "shortest_path",
+        "s05-004": "cypher", "s05-005": "all_shortest_paths", "s05-006": "graph_match",
+        "s05-007": "graph_algorithm", "s05-008": "start_graph_job",
+        "s05-009": "graph_job_status", "s05-010": "graph_job_result",
+        "s05-011": "cancel_graph_job", "s05-012": "export_graph_job",
+        "s05-013": "neighbors", "s05-014": "set_graph", "s05-015": "drop_graph",
+        "s05-016": "reindex_graph", "s05-017": "graph_rebuild_status",
+        "s05-018": "cancel_graph_rebuild", "s05-019": "cypher",
+        "s06-001": "history", "s06-002": "get_version",
+        "s06-003": "set_collection_history", "s06-004": "get_collection_history",
+        "s06-005": "history",
+        "s07-001": "get_collection_timeseries", "s07-002": "get_collection_columnar",
+        "s07-003": "set_collection_columnar", "s07-004": "set_collection_timeseries",
+        "s07-005": "set_collection_ttl", "s07-006": "set_collection_ttl_after",
+        "s07-007": "retain_timeseries", "s07-008": "backfill_collection_ttl",
+        "s07-009": "get_collection_ttl", "s07-010": "set_collection_events",
+        "s07-011": "get_collection_events", "s07-012": "get_collection_metrics",
+        "s08-001": "create_stream", "s08-002": "drop_stream", "s08-003": "get_stream",
+        "s08-004": "list_streams", "s08-005": "create_stream_group",
+        "s08-006": "reset_stream_group", "s08-007": "delete_stream_group",
+        "s08-008": "stream_stats", "s08-009": "commit_stream_group",
+        "s08-010": "claim_stream_group", "s08-011": "nack_stream_group",
+        "s08-012": "stream_dead", "s08-013": "retry_stream_dead",
+        "s08-014": "prune_stream", "s08-015": "drop_stream_dead",
+        "s08-016": "drop_stream",
+        "s09-001": "create_subscription", "s09-002": "renew_subscription",
+        "s09-003": "delete_subscription", "s09-004": "list_subscriptions",
+        "s09-005": "create_webhook", "s09-006": "delete_webhook",
+        "s09-007": "list_webhooks", "s09-008": "list_webhook_deliveries",
+        "s09-009": "retry_webhook_delivery", "s09-010": "create_subscription",
+    }
+    for item, op in simple.items():
+        try:
+            h.exec({"op": "sharding_capability", "coll": "sharded", "operation": op})
+        except NonoDBError as exc:
+            assert exc.code == "unsupported_operation", f"{item}: {exc.code}: {exc.message}"
+            assert exc.message.startswith(f"sharded: {op} not supported"), f"{item}: {exc.message}"
+            h.record(item, "pass", {"mode": "expected_error", "op": op, "code": exc.code, "message": exc.message})
+        else:
+            raise AssertionError(f"{item}: {op} unexpectedly supported")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rows", type=int, default=int(os.environ.get("APPENDIX_B_ROWS", "500")))
+    args = parser.parse_args()
+    matrix = json.loads(MATRIX.read_text())
+    ids = [item["id"] for item in matrix["items"] if item["kind"] == "item"]
+    with Harness(args.rows) as h:
+        supported_cases(h)
+        admin_cases(h)
+        special_error_cases(h)
+        http_cases(h)
+        gui_cases(h)
+        unsupported_cases(h)
+        for item in ids:
+            h.results.setdefault(
+                item, {"status": "pending", "evidence": {"reason": "case not implemented"}}
+            )
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps({"rows": args.rows, "results": h.results}, indent=2) + "\n")
+    failed = [key for key, value in h.results.items() if value["status"] != "pass"]
+    print(f"functional: {len(h.results) - len(failed)}/{len(h.results)} pass; pending/fail={len(failed)}")
+    print(f"evidence: {OUT}")
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

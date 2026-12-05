@@ -57,7 +57,8 @@ use std::time::{Duration, Instant};
 
 use axum::{
     body::{Body, Bytes},
-    extract::{DefaultBodyLimit, OriginalUri, State},
+    extract::{DefaultBodyLimit, OriginalUri, Request as AxumRequest, State},
+    middleware::Next,
     http::{
         header::{ACCEPT, CACHE_CONTROL, CONTENT_TYPE},
         HeaderMap, HeaderValue, StatusCode, Uri,
@@ -584,6 +585,10 @@ async fn run_async() -> Result<(), Box<dyn std::error::Error>> {
         .route("/:database/v1/exec", post(exec))
         .route("/:database/v1/watch", post(watch_stream))
         .route("/:database/v1/capabilities", get(capabilities))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            sharded_http_guard,
+        ))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
         .layer(axum::middleware::from_fn(http_access_log))
         .layer(axum::middleware::from_fn_with_state(
@@ -1386,6 +1391,44 @@ async fn health() -> Json<Value> {
 }
 
 /// Public capability contract used by clients and migration tooling.
+async fn sharded_http_guard(
+    State(state): State<AppState>,
+    req: AxumRequest,
+    next: Next,
+) -> Response {
+    let path = req.uri().path();
+    let feature = if path.contains("/v1/backups") {
+        "backup"
+    } else if path.contains("/v1/import") {
+        "import"
+    } else if path.contains("/v1/restore") {
+        "restore"
+    } else if path.contains("/v1/replication") {
+        "replication"
+    } else {
+        return next.run(req).await;
+    };
+    let has_sharded = state
+        .store
+        .sharded_names()
+        .map(|names| !names.is_empty())
+        .unwrap_or(false);
+    if !has_sharded {
+        return next.run(req).await;
+    }
+    (
+        StatusCode::NOT_IMPLEMENTED,
+        Json(json!({
+            "ok": false,
+            "error": {
+                "code": "unsupported_operation",
+                "message": format!("sharded: {feature} not supported (database contains sharded collections)")
+            }
+        })),
+    )
+        .into_response()
+}
+
 async fn capabilities() -> Json<Value> {
     Json(server_info::capabilities())
 }
@@ -2035,8 +2078,7 @@ fn sharded_cursor_page(
             ))
         }
     };
-    let collection = nonodb_core::shard::ShardedCollection::open(store.env().path(), coll)
-        .map_err(ApiError::from)?;
+    let collection = crate::sharding::cached_sharded(store.env().path(), coll)?;
     let id_only =
         sort.is_empty() || (sort.len() == 1 && matches!(sort[0].0.as_str(), "_id" | "$natural"));
     // Shards have independent natural orders. For a cursor to be globally
