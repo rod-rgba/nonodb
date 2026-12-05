@@ -311,7 +311,7 @@ Build cost and query result on the same 100M sharded fixture:
 
 Scale-normalized query cost is **2.4–3.4 ns/doc** (100M docs), still ≤5 s by a
 wide margin. A re-run after the automatic-sidecar change (existing materialized
-sidecar, 1 run) measured **302.1 ms / 3.02 ns/doc** with the guard active
+sidecar, 1 run) measured **256.5 ms / 2.57 ns/doc** with the guard active
 (`data/perf-baseline/post-sidecar-automation-100m.log`). Only buckets touched by an overlay or tombstone, and buckets that
 appeared after the sidecar was built, are recomputed from their decoded rows;
 the rest of the partial file is reused and the updated file is written back
