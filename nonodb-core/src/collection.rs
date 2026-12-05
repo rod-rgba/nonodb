@@ -10679,6 +10679,83 @@ impl<'e> Collection<'e> {
         self.aggregate_with_options(pipeline, None)
     }
 
+    /// Every columnar `$group` must be served by the materialized sidecar or
+    /// explicitly opt into a general scan. Prefix stages that the sidecar
+    /// cannot represent (sort/projection/unwind/...) are rejected instead of
+    /// silently scanning.
+    fn ensure_group_pipeline_guard(&self, rtxn: &RoTxn<'_>, pipeline: &[Value]) -> Result<()> {
+        if std::env::var("NONODB_AGGREGATE_ALLOW_SCAN").ok().as_deref() == Some("1") {
+            return Ok(());
+        }
+        let Some(group_at) = pipeline
+            .iter()
+            .position(|stage| stage.get("$group").is_some())
+        else {
+            return Ok(());
+        };
+        let Some(group_spec) = pipeline[group_at].get("$group") else {
+            return Ok(());
+        };
+        let Some(settings) = self.columnar_settings_in(rtxn)? else {
+            return Ok(());
+        };
+        if !settings.storage.is_segment() {
+            return Ok(());
+        }
+        let mut filter = Value::Object(Map::new());
+        for stage in &pipeline[..group_at] {
+            if let Some(matched) = stage.get("$match") {
+                filter = matched.clone();
+            } else {
+                return Err(Error::GroupSidecarNotMaterialized(format!(
+                    "prefix stage `{}` cannot be served by the materialized sidecar; move it after `$group`, remove it, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan",
+                    stage
+                        .as_object()
+                        .and_then(|object| object.keys().next())
+                        .map(String::as_str)
+                        .unwrap_or("?")
+                )));
+            }
+        }
+        self.ensure_group_sidecar_guard(rtxn, &filter, group_spec)
+    }
+
+    /// Non-sharded segment collections obey the same sidecar contract as
+    /// sharded ones: no silent general fallback for `$group`.
+    fn ensure_group_sidecar_guard(
+        &self,
+        rtxn: &RoTxn<'_>,
+        filter: &Value,
+        group_spec: &Value,
+    ) -> Result<()> {
+        if std::env::var("NONODB_AGGREGATE_ALLOW_SCAN").ok().as_deref() == Some("1") {
+            return Ok(());
+        }
+        let Some(settings) = self.columnar_settings_in(rtxn)? else {
+            return Ok(());
+        };
+        if !settings.storage.is_segment() {
+            return Ok(());
+        }
+        if !crate::columnar::filter_is_empty(filter) {
+            return Err(Error::GroupSidecarNotMaterialized(
+                "filtered `$match` + `$group` cannot use the unfiltered materialized sidecar; remove the filter, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
+            ));
+        }
+        if crate::columnar::collection_has_open_rows(rtxn, self.env, &self.name)? {
+            return Err(Error::GroupSidecarNotMaterialized(
+                "collection has open/unsealed rows; seal them before the sidecar can serve `$group`, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
+            ));
+        }
+        if crate::columnar::group_sidecar_ready(self.env, group_spec) {
+            return Ok(());
+        }
+        crate::columnar::start_group_sidecar(self.env, &self.name, group_spec)?;
+        Err(Error::GroupSidecarNotMaterialized(
+            "background build started for this collection; retry when `group_sidecar_status` reports ready, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general fallback".into(),
+        ))
+    }
+
     pub fn aggregate_with_options(
         &self,
         pipeline: &[Value],
@@ -10912,6 +10989,9 @@ impl<'e> Collection<'e> {
         pipeline: &[Value],
         deadline: Option<Instant>,
     ) -> Result<Vec<Value>> {
+        if self.profile.is_columnar() {
+            self.ensure_group_pipeline_guard(rtxn, pipeline)?;
+        }
         if self.profile.is_timeseries() {
             // Time-series buckets are decoded through the normal find path so
             // bucket pruning and residual filters still apply, then the regular
@@ -11200,6 +11280,7 @@ impl<'e> Collection<'e> {
                     }
                     let builder = aggregate::GroupBuilder::new(group_arg)?;
                     if builder.order_independent() {
+                        self.ensure_group_sidecar_guard(rtxn, &plan.filter, group_arg)?;
                         let groups = crate::columnar::group_parallel(
                             rtxn,
                             self.env,

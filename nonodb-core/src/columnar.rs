@@ -7337,6 +7337,8 @@ pub struct GroupSidecarStatus {
     pub done: u64,
     pub total: u64,
     pub error: Option<String>,
+    #[serde(default)]
+    pub pid: Option<u32>,
 }
 
 fn group_spec_dir(env: &Env) -> std::path::PathBuf {
@@ -7391,13 +7393,21 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
             done: 0,
             total: 0,
             error: None,
+            pid: None,
         };
         write_group_status(env, spec, hash, &status)?;
         return Ok(status);
     }
     if let Some(status) = read_group_status(env, hash) {
         if status.state == "building" {
-            return Ok(status);
+            let alive = status
+                .pid
+                .is_some_and(|pid| std::path::Path::new(&format!("/proc/{pid}")).exists());
+            if alive {
+                return Ok(status);
+            }
+            // A process died mid-build (or the record predates `pid`):
+            // rebuild instead of returning a permanently stale status.
         }
     }
     gc_group_sidecars(env)?;
@@ -7415,6 +7425,7 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
         done: 0,
         total,
         error: None,
+        pid: Some(std::process::id()),
     };
     write_group_status(env, spec, hash, &status)?;
     let env = env.clone();
@@ -7433,6 +7444,7 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
                     done: done as u64,
                     total: total as u64,
                     error: None,
+                    pid: Some(std::process::id()),
                 },
             );
         });
@@ -7444,6 +7456,7 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
                     done: buckets as u64,
                     total: total.max(buckets as u64),
                     error: None,
+                    pid: None,
                 }
             }
             Ok(_) => GroupSidecarStatus {
@@ -7451,12 +7464,14 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
                 done: 0,
                 total,
                 error: Some("no complete sealed buckets to materialize".into()),
+                pid: None,
             },
             Err(error) => GroupSidecarStatus {
                 state: "error".into(),
                 done: 0,
                 total,
                 error: Some(error.to_string()),
+                pid: None,
             },
         };
         let _ = write_group_status(&env, &spec, hash, &status);
@@ -7470,6 +7485,51 @@ pub fn group_sidecar_status(env: &Env, spec: &Value) -> Option<GroupSidecarStatu
 
 pub fn group_sidecar_ready(env: &Env, spec: &Value) -> bool {
     projection_group_path(env, projection_group_hash(spec), 0).exists()
+}
+
+/// A ready sidecar is usable only while the collection has no open/unsealed
+/// rows; the fast path refuses those and would otherwise silently scan.
+pub fn group_sidecar_usable(env: &Env, name: &str, spec: &Value) -> Result<bool> {
+    if !group_sidecar_ready(env, spec) {
+        return Ok(false);
+    }
+    let rtxn = env.read_txn()?;
+    group_sidecar_usable_in(&rtxn, env, name, spec)
+}
+
+pub fn group_sidecar_usable_in(
+    rtxn: &RoTxn<'_>,
+    env: &Env,
+    name: &str,
+    spec: &Value,
+) -> Result<bool> {
+    Ok(group_sidecar_ready(env, spec) && !collection_has_open_rows(rtxn, env, name)?)
+}
+
+pub fn collection_has_open_rows(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<bool> {
+    let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
+        return Ok(false);
+    };
+    for prefix in [KEY_OPEN_ROW, KEY_OPEN_DOC, KEY_RAW_DOC] {
+        if db
+            .prefix_iter(rtxn, &[prefix][..])?
+            .next()
+            .transpose()?
+            .is_some()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub fn collection_has_open_rows_for_env(env: &Env, name: &str) -> Result<bool> {
+    let rtxn = env.read_txn()?;
+    collection_has_open_rows(&rtxn, env, name)
+}
+
+pub fn filter_is_empty(filter: &Value) -> bool {
+    filter.is_null() || filter.as_object().is_some_and(|object| object.is_empty())
 }
 
 /// Removes per-bucket column projection files after a group sidecar is ready.

@@ -995,10 +995,14 @@ A terminal `$out` or `$merge` stage turns the request into a write. Such a
 request is routed through the single writer, requires `write:<target>`, and may
 include `durability` (`full`, `relaxed`, or `unsafe`).
 
-For sharded segment-backed collections, a `$group` without a materialized
-sidecar returns `group_sidecar_not_materialized` and starts a background build;
-retry after `group_sidecar` reports `ready`, or opt into a general scan with
-`NONODB_AGGREGATE_ALLOW_SCAN=1`.
+For sharded and non-sharded segment-backed collections, a `$group` without a
+materialized sidecar returns `group_sidecar_not_materialized` and starts a
+background build; retry after `group_sidecar` reports `ready`, or opt into a
+general scan with `NONODB_AGGREGATE_ALLOW_SCAN=1`. Filtered `$match` + `$group`
+plans, collections with open/unsealed buckets, and pipelines with a prefix
+stage before `$group` other than `$match` (for example `$sort`/`$unwind`)
+return the same typed error, because the unfiltered/sealed sidecar cannot serve
+them. Stages after `$group` remain supported.
 
 ## group_sidecar
 

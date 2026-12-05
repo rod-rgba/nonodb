@@ -52,4 +52,21 @@ fn sharded_group_without_sidecar_is_explicit_and_then_materializes() {
     }
     let rows = docs.aggregate(&pipeline).unwrap();
     assert_eq!(rows.len(), 2);
+
+    let filtered = [
+        json!({"$match": {"amount": {"$gt": 0}}}),
+        json!({"$group": partial.clone()}),
+    ];
+    let error = docs.aggregate(&filtered).unwrap_err();
+    assert!(matches!(error, Error::GroupSidecarNotMaterialized(_)));
+    assert!(error.to_string().contains("filtered"), "{error}");
+
+    docs.insert_one(json!({"_id": "new", "status": "paid", "amount": 1000}))
+        .unwrap();
+    let error = docs.aggregate(&pipeline).unwrap_err();
+    assert!(matches!(error, Error::GroupSidecarNotMaterialized(_)));
+    assert!(error.to_string().contains("open/unsealed"), "{error}");
+
+    docs.seal().unwrap();
+    assert_eq!(docs.aggregate(&pipeline).unwrap().len(), 2);
 }

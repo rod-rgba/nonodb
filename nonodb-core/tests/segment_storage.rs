@@ -2,6 +2,19 @@ use nonodb_core::columnar::{Settings, Storage};
 use nonodb_core::{FindQuery, Store};
 use serde_json::json;
 
+fn ensure_sidecar(store: &Store, coll: &str, spec: &serde_json::Value) {
+    store.start_group_sidecar(coll, spec).unwrap();
+    for _ in 0..400 {
+        let status = store.group_sidecar_status(coll, spec).unwrap();
+        if status.state == "ready" {
+            return;
+        }
+        assert_ne!(status.state, "error", "{status:?}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("sidecar did not become ready");
+}
+
 #[test]
 fn segment_storage_roundtrips_point_find_and_group_after_restart() {
     let dir = tempfile::tempdir().unwrap();
@@ -30,13 +43,14 @@ fn segment_storage_roundtrips_point_find_and_group_after_restart() {
             .iter()
             .all(|path| path.extension().unwrap() == "seg"));
         assert!(coll.find_by_key("id-0123").unwrap().is_some());
+        let spec = json!({"_id": "$g", "n": {"$sum": 1}, "total": {"$sum": "$amount"}});
+        ensure_sidecar(&store, "docs", &spec);
         let groups = coll
-            .aggregate(&[
-                json!({"$group": {"_id": "$g", "n": {"$sum": 1}, "total": {"$sum": "$amount"}}}),
-                json!({"$sort": {"_id": 1}}),
-            ])
+            .aggregate(&[json!({"$group": spec}), json!({"$sort": {"_id": 1}})])
             .unwrap();
         assert_eq!(groups.len(), 4);
+        let spec_after_restart = json!({"_id": "$g", "n": {"$sum": 1}});
+        ensure_sidecar(&store, "docs", &spec_after_restart);
         let rows = coll
             .find(&FindQuery {
                 filter: json!({"g": "g1"}),
@@ -80,6 +94,8 @@ fn online_migration_preserves_find_group_and_removes_lmdb_buckets() {
     let before = coll.aggregate(&pipeline).unwrap();
     let moved = store.migrate_columnar_to_segments("docs").unwrap();
     assert!(moved > 0, "no buckets migrated");
+    let spec = json!({"_id": "$g", "n": {"$sum": 1}, "total": {"$sum": "$v"}});
+    ensure_sidecar(&store, "docs", &spec);
     assert_eq!(coll.aggregate(&pipeline).unwrap(), before);
     assert_eq!(coll.find_by_key("id-0345").unwrap().unwrap()["v"], 345);
     assert!(!std::fs::read_dir(dir.path().join("seg"))
@@ -142,6 +158,7 @@ fn segment_compaction_rewrites_only_segment_files() {
         json!({"$group": {"_id": "$g", "n": {"$sum": 1}}}),
         json!({"$sort": {"_id": 1}}),
     ];
+    ensure_sidecar(&store, "docs", &json!({"_id": "$g", "n": {"$sum": 1}}));
     let before = coll.aggregate(&pipeline).unwrap();
     let old: Vec<_> = std::fs::read_dir(dir.path().join("seg"))
         .unwrap()
@@ -242,4 +259,89 @@ fn group_spec_registry_is_lru_bounded() {
         !old_sidecar.exists(),
         "expired group sidecar must be removed"
     );
+}
+
+#[test]
+fn non_sharded_segment_group_starts_sidecar_and_never_scans_silently() {
+    std::env::remove_var("NONODB_AGGREGATE_ALLOW_SCAN");
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let settings = Settings {
+        storage: Storage::Segment,
+        ..Settings::default()
+    };
+    let coll = store.create_columnar_collection("docs", &settings).unwrap();
+    for index in 0..100 {
+        coll.insert_one(json!({"_id": format!("id-{index}"), "g": index % 2, "v": index}))
+            .unwrap();
+    }
+    store.seal_columnar("docs").unwrap();
+    let spec = json!({"_id": "$g", "n": {"$sum": 1}});
+    let pipeline = [json!({"$group": spec.clone()})];
+    let error = coll.aggregate(&pipeline).unwrap_err();
+    assert!(
+        matches!(error, nonodb_core::Error::GroupSidecarNotMaterialized(_)),
+        "{error}"
+    );
+    // Filtered plans cannot use the unfiltered sidecar.
+    ensure_sidecar(&store, "docs", &spec);
+    let filtered = [
+        json!({"$match": {"v": {"$gt": 0}}}),
+        json!({"$group": spec.clone()}),
+    ];
+    let error = coll.aggregate(&filtered).unwrap_err();
+    assert!(error.to_string().contains("filtered"), "{error}");
+    let sorted = [json!({"$sort": {"v": 1}}), json!({"$group": spec.clone()})];
+    let error = coll.aggregate(&sorted).unwrap_err();
+    assert!(error.to_string().contains("prefix stage"), "{error}");
+    // A new unsealed row makes the sidecar unusable until it is sealed.
+    coll.insert_one(json!({"_id": "new", "g": 0, "v": 1000}))
+        .unwrap();
+    let error = coll.aggregate(&pipeline).unwrap_err();
+    assert!(error.to_string().contains("open/unsealed"), "{error}");
+    store.seal_columnar("docs").unwrap();
+    assert_eq!(coll.aggregate(&pipeline).unwrap().len(), 2);
+}
+
+#[test]
+fn stale_building_status_is_restarted_after_process_death() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let settings = Settings {
+        storage: Storage::Segment,
+        ..Settings::default()
+    };
+    let coll = store.create_columnar_collection("docs", &settings).unwrap();
+    for index in 0..100 {
+        coll.insert_one(json!({"_id": format!("id-{index}"), "g": index % 2, "v": index}))
+            .unwrap();
+    }
+    store.seal_columnar("docs").unwrap();
+    let spec = json!({"_id": "$g", "n": {"$sum": 1}});
+    ensure_sidecar(&store, "docs", &spec);
+    let registry = std::fs::read_dir(dir.path().join("group-specs"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&registry).unwrap()).unwrap();
+    record["status"]["state"] = json!("building");
+    record["status"]["pid"] = json!(999_999_999u32);
+    std::fs::write(&registry, serde_json::to_vec(&record).unwrap()).unwrap();
+    for entry in std::fs::read_dir(dir.path()).unwrap() {
+        let path = entry.unwrap().path();
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("colproj-group-"))
+        {
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+    let started = store.start_group_sidecar("docs", &spec).unwrap();
+    assert_eq!(started.state, "building");
+    ensure_sidecar(&store, "docs", &spec);
+    assert_eq!(coll.aggregate(&[json!({"$group": spec})]).unwrap().len(), 2);
 }

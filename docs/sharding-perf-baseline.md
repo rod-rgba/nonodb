@@ -311,7 +311,8 @@ Build cost and query result on the same 100M sharded fixture:
 
 Scale-normalized query cost is **2.4–3.4 ns/doc** (100M docs), still ≤5 s by a
 wide margin. A re-run after the automatic-sidecar change (existing materialized
-sidecar, 1 run) measured **296.9 ms / 2.97 ns/doc** with the guard active. Only buckets touched by an overlay or tombstone, and buckets that
+sidecar, 1 run) measured **302.1 ms / 3.02 ns/doc** with the guard active
+(`data/perf-baseline/post-sidecar-automation-100m.log`). Only buckets touched by an overlay or tombstone, and buckets that
 appeared after the sidecar was built, are recomputed from their decoded rows;
 the rest of the partial file is reused and the updated file is written back
 atomically. A newly sealed bucket is therefore folded in at the next query, and
@@ -328,8 +329,13 @@ registers the exact group spec and starts a background build in every shard
 While it is building, the query returns the explicit
 `group spec not materialized …` error with a retry hint; progress is visible
 through `group_sidecar_status` (or the daemon `group_sidecar` operation).
-A general scan is available only with the
-explicit `NONODB_AGGREGATE_ALLOW_SCAN=1` opt-in. The spec registry is bounded
+The guard applies to sharded and non-sharded segment collections; filtered
+`$match` plans and collections with open/unsealed buckets also return the typed
+error (their plan cannot be served by the unfiltered/sealed sidecar), as do
+pipelines whose prefix before `$group` is anything other than `$match`. A
+general scan is available only with the explicit
+`NONODB_AGGREGATE_ALLOW_SCAN=1` opt-in. Stale `building` records from a dead
+process are restarted rather than blocking a plan forever. The spec registry is bounded
 by LRU (32) and TTL (7 days, `NONODB_GROUP_SPEC_TTL_SECS`), and once a group
 sidecar is ready the per-bucket `colproj-<hash>-<snapshot>.bin` files are
 removed automatically. The maintenance examples remain for offline rebuilds,

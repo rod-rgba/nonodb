@@ -1311,10 +1311,25 @@ impl ShardedCollection {
         partial_pipeline.push(json!({"$group": partial}));
 
         if std::env::var("NONODB_AGGREGATE_ALLOW_SCAN").ok().as_deref() != Some("1") {
+            if !crate::columnar::filter_is_empty(filter) {
+                return Err(Error::GroupSidecarNotMaterialized(
+                    "filtered `$match` + `$group` cannot use the unfiltered materialized sidecar; remove the filter, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
+                ));
+            }
             let mut missing = 0usize;
             let mut status = None;
             for collection in &self.collections {
-                if !crate::columnar::group_sidecar_ready(collection.env(), &partial) {
+                if crate::columnar::collection_has_open_rows_for_env(
+                    collection.env(),
+                    collection.name(),
+                )? {
+                    return Err(Error::GroupSidecarNotMaterialized(format!(
+                        "collection `{}` has open/unsealed rows; seal them before the sidecar can serve `$group`, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan",
+                        collection.name()
+                    )));
+                }
+                let ready = crate::columnar::group_sidecar_ready(collection.env(), &partial);
+                if !ready {
                     if status.is_none() {
                         status = Some(collection.store_id());
                     }

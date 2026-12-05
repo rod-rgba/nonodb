@@ -287,6 +287,8 @@ fn columnar_ttl_reads_hide_expired_documents() {
 
 #[test]
 fn columnar_sealed_topk_and_filtered_group_match_standard() {
+    // Filtered group plans intentionally require the explicit general-scan opt-in.
+    std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
     let sd = tempfile::tempdir().unwrap();
     let cd = tempfile::tempdir().unwrap();
     let ss = Store::open(sd.path()).unwrap();

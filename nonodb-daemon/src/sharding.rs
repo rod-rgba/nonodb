@@ -589,6 +589,7 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                             done: 0,
                             total: 0,
                             error: None,
+                            pid: None,
                         })
                     })
                     .collect()

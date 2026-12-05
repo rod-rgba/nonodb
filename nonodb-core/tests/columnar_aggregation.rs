@@ -21,6 +21,9 @@ fn setup() -> (
     Collection<'static>,
     Collection<'static>,
 ) {
+    // This differential suite intentionally keeps unsealed buckets and no
+    // sidecars, so it exercises the explicit general-scan opt-in.
+    std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
     // Leak the stores so the returned collections can borrow them for the test.
     let sd = tempfile::tempdir().unwrap();
     let cd = tempfile::tempdir().unwrap();

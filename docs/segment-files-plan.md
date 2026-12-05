@@ -237,9 +237,16 @@ Zrealizowane w `experiment/ts-general`:
   operację daemona `group_sidecar` (`start: false` = status, `start: true` =
   rejestracja i start budowy).
   Nie ma cichego fallbacku do skanu ogólnego; skan wymaga jawnego
-  `NONODB_AGGREGATE_ALLOW_SCAN=1`. Rejestr ma LRU (32 specy) i TTL (7 dni,
-  `NONODB_GROUP_SPEC_TTL_SECS`), a po gotowym sidecarze pliki
-  `colproj-<hash>-<snapshot>.bin` są usuwane (`gc_projection_files`).
+  `NONODB_AGGREGATE_ALLOW_SCAN=1`. Guard obejmuje też kolekcje
+  niesshardowane ze storage segmentowym. Plany filtrowane (`$match`) oraz
+  kolekcje z otwartymi/niezasealowanymi bucketami oraz plany z etapami przed
+  `$group` innymi niż `$match` (np. `$sort`, `$limit`, `$project`, `$unwind`)
+  zwracają ten sam typed błąd z podpowiedzią, bo sidecar unfiltered/sealed nie
+  może ich obsłużyć.
+  Rejestr ma LRU (32 specy) i TTL (7 dni, `NONODB_GROUP_SPEC_TTL_SECS`);
+  wpis `building` po śmierci procesu (PID nieżywy) jest restartowany, a po
+  gotowym sidecarze pliki `colproj-<hash>-<snapshot>.bin` są usuwane
+  (`gc_projection_files`).
 
 Znane odstępstwa od pierwotnego planu: zamiast opcjonalnych pól w 48-bajtowym
 directory jest osobny 16-bajtowy zone-map sidecar przed directory; `Codec::None`
