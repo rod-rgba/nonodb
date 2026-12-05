@@ -354,8 +354,8 @@ returned the typed unmaterialized error until all ten were ready.
 |---|---:|
 | first query | typed `group spec not materialized` + 10 background builds |
 | automatic-ready query | **309.271 ms** |
-| after update/delete on `shard-00` (new process) | **245.760 ms** |
-| restart (new process) | **256.462 ms** |
+| after update/delete on `shard-00` (new process) | **398.837 ms** |
+| restart (new process) | **292.645 ms** |
 | `group-specs/*.json` records | 10 |
 | remaining per-bucket `colproj-*.bin` | **0** |
 | `shard-perf-write` after cleanup | **56 GB** |
