@@ -353,7 +353,7 @@ returned the typed unmaterialized error until all ten were ready.
 | Step | Result |
 |---|---:|
 | first query | typed `group spec not materialized` + 10 background builds |
-| automatic-ready query | **305.987 ms** |
+| automatic-ready query | **309.271 ms** |
 | after update/delete on `shard-00` (new process) | **245.760 ms** |
 | restart (new process) | **256.462 ms** |
 | `group-specs/*.json` records | 10 |
