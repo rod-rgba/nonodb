@@ -198,7 +198,7 @@ client timeout with `NONODB_TIMEOUT` or the `timeout=` argument.
 | [`delete`](#delete) | Delete documents |
 | [`count`](#count) | Count matching documents |
 | [`aggregate`](#aggregate) | Read-only aggregation pipeline |
-| [`group_sidecar`](#group_sidecar) | Inspect or start sharded `$group` materialization |
+| [`group_sidecar`](#group_sidecar) | Inspect or start `$group` sidecar materialization |
 | [`sql`](#sql) | SQL `SELECT`, `INSERT`, `UPDATE`, or `DELETE` over one collection |
 | [`explain_sql`](#explain_sql) | Show the plan for a SQL `SELECT` |
 | [`create_index`](#create_index) | Create a secondary index |
@@ -1010,7 +1010,9 @@ them. Stages after `$group` remain supported.
 {"op": "group_sidecar", "coll": "orders", "spec": {"_id": "$tenant", "n": {"$sum": 1}}, "start": true}
 ```
 
-`start: true` registers the spec and starts a background build; `start: false`
+Sidecars are collection-scoped: two collections with the same pipeline in one
+store have separate files/status. `start: true` registers the spec and starts a
+background build; `start: false`
 only reads progress. The response contains one status per shard (`state` is
 `building`, `ready`, `error`, or `missing`, with `done`/`total` progress). A
 ready sidecar is reused across restarts and updated incrementally for touched

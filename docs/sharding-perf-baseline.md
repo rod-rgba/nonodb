@@ -318,10 +318,12 @@ the rest of the partial file is reused and the updated file is written back
 atomically. A newly sealed bucket is therefore folded in at the next query, and
 a restart is a normal process start with the same stable sidecar.
 
-The sidecar is keyed by the exact registered group spec and covers the typed
-mergeable accumulators (`$sum`, `$count`, `$avg`, `$min`, `$max`) with an empty
-`$match`. Segment storage uses the same read abstraction, so migration and
-compaction do not change bucket ids or invalidate the sidecar.
+The sidecar is keyed by **collection name + exact registered group spec** and
+covers the typed mergeable accumulators (`$sum`, `$count`, `$avg`, `$min`,
+`$max`) with an empty `$match`. Two collections in one store therefore never
+share a sidecar, even with identical pipelines. Segment storage uses the same
+read abstraction, so migration and compaction do not change bucket ids or
+invalidate the sidecar.
 
 The sidecar is now built automatically from `src`: the first sharded query
 registers the exact group spec and starts a background build in every shard
@@ -353,9 +355,9 @@ returned the typed unmaterialized error until all ten were ready.
 | Step | Result |
 |---|---:|
 | first query | typed `group spec not materialized` + 10 background builds |
-| automatic-ready query | **309.271 ms** |
-| after update/delete on `shard-00` (new process) | **398.837 ms** |
-| restart (new process) | **292.645 ms** |
+| automatic-ready query | **299.886 ms** |
+| after update/delete on `shard-00` (new process) | **358.168 ms** |
+| restart (new process) | **259.603 ms** |
 | `group-specs/*.json` records | 10 |
 | remaining per-bucket `colproj-*.bin` | **0** |
 | `shard-perf-write` after cleanup | **56 GB** |
@@ -368,9 +370,9 @@ aggregate/status APIs, not the maintenance `build_group_projection`.
 
 The partial path is deliberately narrow: it covers the typed mergeable
 accumulators (`$sum`, `$count`, `$avg`, `$min`, `$max`), an empty `$match`,
-sealed `NCB1` buckets and the exact recorded group spec. It is always hit only
-after the shard confirms there are no overlays or deleted rows, and the
-filename includes the source LMDB snapshot entry count.
+sealed `NCB1` buckets and the exact recorded group spec. Overlays/tombstones
+recompute only their bucket partials, and the filename is the stable
+`colproj-group-<collection+spec hash>.bin` (no snapshot suffix).
 
 Raw logs: `data/perf-baseline/aggregate-segment-partial-100m.log`,
 `data/perf-baseline/aggregate-segment-partial-after-update-100m.log`,

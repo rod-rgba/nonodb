@@ -11,7 +11,9 @@ Full release notes: https://github.com/essmos/nonodb/releases
   (`group_sidecar_status`, daemon `group_sidecar` operation). Until it is ready the query returns an explicit
   `group spec not materialized` error with a retry hint instead of silently
   scanning for ~113 s; a general scan now requires
-  `NONODB_AGGREGATE_ALLOW_SCAN=1`. The guard also covers non-sharded segment
+  `NONODB_AGGREGATE_ALLOW_SCAN=1`. Sidecars are scoped by collection name +
+  group spec, so collections in one store never share partials. The guard also
+  covers non-sharded segment
   collections, filtered `$match` plans, non-`$match` prefix stages and
   open/unsealed buckets, and restarts
   stale `building` records left by a dead process. Add LRU (32 specs) and TTL (7 days) GC plus

@@ -7345,10 +7345,10 @@ fn projection_file_path(env: &Env, hash: u64, snapshot: usize) -> std::path::Pat
     env.path().join(projection_file_name(hash, snapshot))
 }
 
-fn projection_group_hash(spec: &Value) -> u64 {
+fn projection_group_hash(name: &str, spec: &Value) -> u64 {
     let bytes = serde_json::to_vec(spec).unwrap_or_default();
     let mut hash = 0xcbf29ce484222325u64;
-    for byte in bytes {
+    for byte in name.as_bytes().iter().copied().chain([0u8]).chain(bytes) {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x100000001b3);
     }
@@ -7412,7 +7412,7 @@ fn read_group_status(env: &Env, hash: u64) -> Option<GroupSidecarStatus> {
 /// Starts (or observes) a background materialization of one `$group` spec.
 /// The returned status is always observable, including `building` progress.
 pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupSidecarStatus> {
-    let hash = projection_group_hash(spec);
+    let hash = projection_group_hash(name, spec);
     let path = projection_group_path(env, hash, 0);
     if path.exists() {
         if let Some(status) = read_group_status(env, hash) {
@@ -7514,18 +7514,18 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
     Ok(status)
 }
 
-pub fn group_sidecar_status(env: &Env, spec: &Value) -> Option<GroupSidecarStatus> {
-    read_group_status(env, projection_group_hash(spec))
+pub fn group_sidecar_status(env: &Env, name: &str, spec: &Value) -> Option<GroupSidecarStatus> {
+    read_group_status(env, projection_group_hash(name, spec))
 }
 
-pub fn group_sidecar_ready(env: &Env, spec: &Value) -> bool {
-    projection_group_path(env, projection_group_hash(spec), 0).exists()
+pub fn group_sidecar_ready(env: &Env, name: &str, spec: &Value) -> bool {
+    projection_group_path(env, projection_group_hash(name, spec), 0).exists()
 }
 
 /// A ready sidecar is usable only while the collection has no open/unsealed
 /// rows; the fast path refuses those and would otherwise silently scan.
 pub fn group_sidecar_usable(env: &Env, name: &str, spec: &Value) -> Result<bool> {
-    if !group_sidecar_ready(env, spec) {
+    if !group_sidecar_ready(env, name, spec) {
         return Ok(false);
     }
     let rtxn = env.read_txn()?;
@@ -7538,7 +7538,7 @@ pub fn group_sidecar_usable_in(
     name: &str,
     spec: &Value,
 ) -> Result<bool> {
-    Ok(group_sidecar_ready(env, spec) && !collection_has_open_rows(rtxn, env, name)?)
+    Ok(group_sidecar_ready(env, name, spec) && !collection_has_open_rows(rtxn, env, name)?)
 }
 
 pub fn collection_has_open_rows(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<bool> {
@@ -7787,7 +7787,7 @@ pub fn build_group_projection_with_progress(
         return Ok(0);
     };
     let wanted = fast_group_wanted(group_spec)?;
-    let hash = projection_group_hash(group_spec);
+    let hash = projection_group_hash(name, group_spec);
     let rtxn = env.read_txn()?;
     let Some(src) = env.open_database::<Bytes, Bytes>(&rtxn, Some(&db_name(name)))? else {
         return Ok(0);
@@ -8037,7 +8037,7 @@ fn fast_group_partial(
     let Some(plan) = typed_group_plan(group_spec) else {
         return Ok(None);
     };
-    let path = projection_group_path(env, projection_group_hash(group_spec), snapshot);
+    let path = projection_group_path(env, projection_group_hash(name, group_spec), snapshot);
     if !path.exists() {
         return Ok(None);
     }

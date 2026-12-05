@@ -225,7 +225,9 @@ Zrealizowane w `experiment/ts-general`:
 - `purge_unsealed` nie jest potrzebne na ścieżce segmentowej; zwolnienie
   miejsca to `rm` pliku poza aktywnym snapshotem (rejestr jest czyszczony przez
   `seg gc`).
-- Agregacja: stabilne sidecary `colproj-group-<hash>.bin`; mutacja przelicza
+- Agregacja: stabilne sidecary `colproj-group-<hash>.bin`, gdzie hash obejmuje
+  nazwę kolekcji i spec (dwie kolekcje w jednym Store nie dzielą sidecara);
+  mutacja przelicza
   tylko brudne buckety, nowy seal dokłada brakujące buckety. 100M `$group`:
   239 ms świeżo, 272–337 ms po update, 289 ms po delete, po restarcie — patrz
   `docs/sharding-perf-baseline.md`.

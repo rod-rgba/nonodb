@@ -1448,8 +1448,7 @@ impl Store {
         name: &str,
         spec: &serde_json::Value,
     ) -> Option<crate::columnar::GroupSidecarStatus> {
-        let _ = name;
-        crate::columnar::group_sidecar_status(&self.env, spec)
+        crate::columnar::group_sidecar_status(&self.env, name, spec)
     }
 
     /// Drops old/unused group specs and per-bucket projection files.

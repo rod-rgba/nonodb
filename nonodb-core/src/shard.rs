@@ -1218,7 +1218,9 @@ impl ShardedCollection {
     ) -> Vec<Option<crate::columnar::GroupSidecarStatus>> {
         self.collections
             .iter()
-            .map(|collection| crate::columnar::group_sidecar_status(collection.env(), spec))
+            .map(|collection| {
+                crate::columnar::group_sidecar_status(collection.env(), collection.name(), spec)
+            })
             .collect()
     }
 
@@ -1348,7 +1350,11 @@ impl ShardedCollection {
                         collection.name()
                     )));
                 }
-                let ready = crate::columnar::group_sidecar_ready(collection.env(), &partial);
+                let ready = crate::columnar::group_sidecar_ready(
+                    collection.env(),
+                    collection.name(),
+                    &partial,
+                );
                 if !ready {
                     if status.is_none() {
                         status = Some(collection.store_id());

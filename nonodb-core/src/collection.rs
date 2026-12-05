@@ -10747,7 +10747,7 @@ impl<'e> Collection<'e> {
                 "collection has open/unsealed rows; seal them before the sidecar can serve `$group`, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
             ));
         }
-        if crate::columnar::group_sidecar_ready(self.env, group_spec) {
+        if crate::columnar::group_sidecar_ready(self.env, &self.name, group_spec) {
             return Ok(());
         }
         crate::columnar::start_group_sidecar(self.env, &self.name, group_spec)?;

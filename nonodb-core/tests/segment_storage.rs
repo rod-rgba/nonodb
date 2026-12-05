@@ -214,6 +214,7 @@ fn group_sidecar_is_built_in_background_and_reused() {
     assert_eq!(out.len(), 3);
     assert!(nonodb_core::columnar::group_sidecar_ready(
         store.env(),
+        "docs",
         &spec
     ));
     assert!(!stale.exists(), "per-bucket projection must be collected");
@@ -344,4 +345,62 @@ fn stale_building_status_is_restarted_after_process_death() {
     assert_eq!(started.state, "building");
     ensure_sidecar(&store, "docs", &spec);
     assert_eq!(coll.aggregate(&[json!({"$group": spec})]).unwrap().len(), 2);
+}
+
+#[test]
+fn group_sidecars_are_collection_scoped_in_one_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let settings = Settings {
+        storage: Storage::Segment,
+        ..Settings::default()
+    };
+    let first = store
+        .create_columnar_collection("first", &settings)
+        .unwrap();
+    let second = store
+        .create_columnar_collection("second", &settings)
+        .unwrap();
+    for index in 0..80 {
+        first
+            .insert_one(json!({"_id": format!("a{index}"), "g": index % 2, "v": index}))
+            .unwrap();
+        second
+            .insert_one(json!({"_id": format!("b{index}"), "g": index % 2, "v": index + 100}))
+            .unwrap();
+    }
+    store.seal_columnar("first").unwrap();
+    store.seal_columnar("second").unwrap();
+    let spec = json!({"_id": "$g", "n": {"$sum": 1}, "total": {"$sum": "$v"}});
+    ensure_sidecar(&store, "first", &spec);
+    assert!(nonodb_core::columnar::group_sidecar_ready(
+        store.env(),
+        "first",
+        &spec
+    ));
+    assert!(
+        !nonodb_core::columnar::group_sidecar_ready(store.env(), "second", &spec),
+        "first collection sidecar must not satisfy second"
+    );
+    let pipeline = [
+        json!({"$group": spec.clone()}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    let error = second.aggregate(&pipeline).unwrap_err();
+    assert!(
+        matches!(error, nonodb_core::Error::GroupSidecarNotMaterialized(_)),
+        "{error}"
+    );
+    ensure_sidecar(&store, "second", &spec);
+    let sidecars = std::fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with("colproj-group-"))
+        })
+        .count();
+    assert_eq!(sidecars, 2, "each collection needs its own sidecar file");
 }
