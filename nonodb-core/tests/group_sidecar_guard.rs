@@ -61,6 +61,14 @@ fn sharded_group_without_sidecar_is_explicit_and_then_materializes() {
     assert!(matches!(error, Error::GroupSidecarNotMaterialized(_)));
     assert!(error.to_string().contains("filtered"), "{error}");
 
+    let sorted = [
+        json!({"$sort": {"amount": 1}}),
+        json!({"$group": partial.clone()}),
+    ];
+    let error = docs.aggregate(&sorted).unwrap_err();
+    assert!(matches!(error, Error::GroupSidecarNotMaterialized(_)));
+    assert!(error.to_string().contains("prefix stage"), "{error}");
+
     docs.insert_one(json!({"_id": "new", "status": "paid", "amount": 1000}))
         .unwrap();
     let error = docs.aggregate(&pipeline).unwrap_err();

@@ -341,6 +341,31 @@ sidecar is ready the per-bucket `colproj-<hash>-<snapshot>.bin` files are
 removed automatically. The maintenance examples remain for offline rebuilds,
 but are no longer required for normal daemon/API operation.
 
+### Automatic 100M build and cleanup (deployed fixture)
+
+After removing the ten maintenance-built `colproj-group-*.bin` files, the
+first sharded `$group` on the deployed 100M fixture triggered the production
+automatic path (`ShardedCollection::aggregate` → background builder). The
+builds are serialized by a process-wide lock so ten multi-GB shard scans do not
+run at once; progress was visible per shard (`done/total`) and the query
+returned the typed unmaterialized error until all ten were ready.
+
+| Step | Result |
+|---|---:|
+| first query | typed `group spec not materialized` + 10 background builds |
+| automatic-ready query | **305.987 ms** |
+| after update/delete on `shard-00` (new process) | **245.760 ms** |
+| restart (new process) | **256.462 ms** |
+| `group-specs/*.json` records | 10 |
+| remaining per-bucket `colproj-*.bin` | **0** |
+| `shard-perf-write` after cleanup | **56 GB** |
+
+Logs: `data/perf-baseline/auto-sidecar-100m.log` (trigger + progress + ready),
+`auto-sidecar-100m-ready.log` (counts), `auto-sidecar-100m-mutation.log`,
+`auto-sidecar-100m-after-mutation.log`, `auto-sidecar-100m-after-restart.log`.
+The driver is `examples/auto_group_sidecar.rs`; it only calls the production
+aggregate/status APIs, not the maintenance `build_group_projection`.
+
 The partial path is deliberately narrow: it covers the typed mergeable
 accumulators (`$sum`, `$count`, `$avg`, `$min`, `$max`), an empty `$match`,
 sealed `NCB1` buckets and the exact recorded group spec. It is always hit only
@@ -402,7 +427,9 @@ partials.
 | `shard-perf-write` before purge | 99 GB |
 | `shard-perf-write` after purge/compact | 59 GB |
 | LMDB `data.mdb` after compact | 28.01 GiB |
-| sidecars (`colproj-*`) | 3.23 GiB |
+| sidecars (`colproj-*`) before automatic cleanup | 3.23 GiB |
+| group sidecars after automatic cleanup (10 shards) | 47.1 MB |
+| per-bucket `colproj-*` after automatic cleanup | 0 |
 
 Purge found **0** remaining `KEY_BUCKET` entries because migration already
 removed them logically; the 67.5 GiB LMDB file consisted of free pages plus

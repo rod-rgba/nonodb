@@ -1276,6 +1276,26 @@ impl ShardedCollection {
             index += 1;
         }
 
+        if group.is_some()
+            && std::env::var("NONODB_AGGREGATE_ALLOW_SCAN").ok().as_deref() != Some("1")
+        {
+            let group_at = pipeline
+                .iter()
+                .position(|stage| stage.get("$group").is_some())
+                .unwrap_or(pipeline.len());
+            for stage in &pipeline[..group_at] {
+                if stage.get("$match").is_none() {
+                    return Err(Error::GroupSidecarNotMaterialized(format!(
+                        "prefix stage `{}` cannot be served by the materialized sidecar; move it after `$group`, remove it, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan",
+                        stage
+                            .as_object()
+                            .and_then(|object| object.keys().next())
+                            .map(String::as_str)
+                            .unwrap_or("?")
+                    )));
+                }
+            }
+        }
         if let Some(group) = group {
             if !sort.is_empty() {
                 // A sort before the merge would need a global order; sorting

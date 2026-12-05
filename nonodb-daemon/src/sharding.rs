@@ -473,6 +473,22 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
     }
     let coll = &collections[0];
     let Some(_catalog) = store.sharded_catalog(coll)? else {
+        if let Request::GroupSidecar { spec, start, .. } = req {
+            let status = if *start {
+                store.start_group_sidecar(coll, spec)?
+            } else {
+                store.group_sidecar_status(coll, spec).unwrap_or(
+                    nonodb_core::columnar::GroupSidecarStatus {
+                        state: "missing".into(),
+                        done: 0,
+                        total: 0,
+                        error: None,
+                        pid: None,
+                    },
+                )
+            };
+            return Ok(Some(json!({ "shards": [status] })));
+        }
         return Ok(None);
     };
     if matches!(req, Request::DropCollection { .. }) {
@@ -946,6 +962,58 @@ mod tests {
             ..ShardedOptions::default()
         };
         assert_eq!(unaligned.validate(None).unwrap_err().code, "invalid_query");
+    }
+
+    #[test]
+    fn non_sharded_group_sidecar_status_and_start_are_routed() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let settings = nonodb_core::columnar::Settings {
+            storage: nonodb_core::columnar::Storage::Segment,
+            ..Default::default()
+        };
+        let coll = store.create_columnar_collection("docs", &settings).unwrap();
+        for index in 0..50 {
+            coll.insert_one(json!({"_id": format!("d{index}"), "g": index % 2}))
+                .unwrap();
+        }
+        store.seal_columnar("docs").unwrap();
+        let spec = json!({"_id": "$g", "n": {"$sum": 1}});
+        let status: Request = serde_json::from_value(json!({
+            "op": "group_sidecar",
+            "coll": "docs",
+            "spec": spec,
+        }))
+        .unwrap();
+        let out = try_execute(&store, &status).unwrap().unwrap();
+        assert_eq!(out["shards"].as_array().unwrap().len(), 1);
+        assert_eq!(out["shards"][0]["state"], "missing");
+
+        let start: Request = serde_json::from_value(json!({
+            "op": "group_sidecar",
+            "coll": "docs",
+            "spec": spec,
+            "start": true,
+        }))
+        .unwrap();
+        let out = try_execute(&store, &start).unwrap().unwrap();
+        assert!(matches!(
+            out["shards"][0]["state"].as_str(),
+            Some("building" | "ready")
+        ));
+        for _ in 0..200 {
+            if store
+                .group_sidecar_status("docs", &spec)
+                .is_some_and(|status| status.state == "ready")
+            {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(
+            store.group_sidecar_status("docs", &spec).unwrap().state,
+            "ready"
+        );
     }
 
     #[test]

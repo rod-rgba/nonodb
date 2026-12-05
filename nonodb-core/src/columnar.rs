@@ -313,6 +313,39 @@ fn clear_segment_reader_cache() {
     }
 }
 
+/// Stable in-process identity for caches. A path (or even an inode) can be
+/// reused after a temp store is deleted while an old leaked `Env` still lives,
+/// so combine the live `Env` address with the current data-file identity.
+#[cfg(unix)]
+fn env_identity(env: &Env) -> String {
+    use std::os::unix::fs::MetadataExt;
+    match std::fs::metadata(env.path().join("data.mdb")) {
+        Ok(meta) => format!(
+            "{:p}:{}:{}:{}:{}",
+            env as *const Env,
+            meta.dev(),
+            meta.ino(),
+            meta.len(),
+            meta.mtime_nsec()
+        ),
+        Err(_) => format!("{:p}:{}", env as *const Env, env.path().display()),
+    }
+}
+
+#[cfg(not(unix))]
+fn env_identity(env: &Env) -> String {
+    match std::fs::metadata(env.path().join("data.mdb")) {
+        Ok(meta) => format!(
+            "{:p}:{}:{}:{:?}",
+            env as *const Env,
+            env.path().display(),
+            meta.len(),
+            meta.modified().ok()
+        ),
+        Err(_) => format!("{:p}:{}", env as *const Env, env.path().display()),
+    }
+}
+
 impl SegmentBuckets {
     fn open_cached(
         env: &Env,
@@ -320,12 +353,7 @@ impl SegmentBuckets {
         db: &Database<Bytes, Bytes>,
         txn: &RoTxn<'_>,
     ) -> Result<std::sync::Arc<Self>> {
-        let key = format!(
-            "{}:{}:{}",
-            env.path().display(),
-            name,
-            db.stat(txn)?.entries
-        );
+        let key = format!("{}:{}:{}", env_identity(env), name, db.stat(txn)?.entries);
         if let Ok(cache) = segment_reader_cache().lock() {
             if let Some(cached) = cache.get(&key) {
                 return Ok(std::sync::Arc::clone(cached));
@@ -6335,7 +6363,7 @@ pub fn group_parallel(
 ) -> Result<Vec<Value>> {
     let key = format!(
         "{}:{}:{}:{}:{}",
-        env.path().display(),
+        env_identity(env),
         name,
         env.info().last_txn_id,
         serde_json::to_string(group_spec)?,
@@ -7331,6 +7359,10 @@ fn projection_group_path(env: &Env, hash: u64, _snapshot: usize) -> std::path::P
     env.path().join(format!("colproj-group-{hash:016x}.bin"))
 }
 
+/// Serializes heavy background materializations so a multi-shard first query
+/// cannot start ten multi-GB scans at once on a shared host.
+static GROUP_BUILD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GroupSidecarStatus {
     pub state: String,
@@ -7432,6 +7464,9 @@ pub fn start_group_sidecar(env: &Env, name: &str, spec: &Value) -> Result<GroupS
     let name = name.to_string();
     let spec = spec.clone();
     std::thread::spawn(move || {
+        let _build_guard = GROUP_BUILD_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let progress_env = env.clone();
         let progress_spec = spec.clone();
         let result = build_group_projection_with_progress(&env, &name, &spec, |done, total| {
