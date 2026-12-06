@@ -677,7 +677,7 @@
     "s14-003": {
       "status": "pass",
       "evidence": {
-        "mode": "exec",
+        "mode": "http_exec",
         "sharded": {
           "catalog_version": 1,
           "columnar": {
@@ -706,7 +706,8 @@
     "s14-004": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "sql"
       }
     },
@@ -725,7 +726,7 @@
     "s14-006": {
       "status": "pass",
       "evidence": {
-        "mode": "exec",
+        "mode": "http_exec",
         "op": "map_info"
       }
     },
@@ -758,21 +759,25 @@
     "s14-010": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "get_collection_events"
       }
     },
     "s14-011": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
-        "op": "list_streams"
+        "mode": "parity",
+        "payload": {
+          "op": "list_streams"
+        }
       }
     },
     "s14-012": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "get_graph"
       }
     },
@@ -807,14 +812,14 @@
     "s14-017": {
       "status": "pass",
       "evidence": {
-        "mode": "exec",
+        "mode": "http_exec",
         "op": "list_collections"
       }
     },
     "s14-018": {
       "status": "pass",
       "evidence": {
-        "mode": "exec",
+        "mode": "http_exec",
         "create": "sharded",
         "drop": true
       }
@@ -843,14 +848,16 @@
     "s14-021": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "get_collection_events"
       }
     },
     "s14-022": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "search"
       }
     },
@@ -897,21 +904,24 @@
     "s14-025": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "get_collection_metrics"
       }
     },
     "s14-026": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "get_collection_columnar"
       }
     },
     "s14-027": {
       "status": "pass",
       "evidence": {
-        "mode": "http_api_expected_error",
+        "mode": "http_exec_expected_error",
+        "path": "/v1/exec",
         "op": "get_collection_history"
       }
     },

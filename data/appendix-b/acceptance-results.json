@@ -1,0 +1,881 @@
+{
+  "records": {
+    "s01-001": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-002": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-003": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-004": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-005": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-006": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s01-007": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-008": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s01-009": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s01-010": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s02-001": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s02-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s02-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s02-004": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s02-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s02-006": {
+      "status": "PASS",
+      "evidence": "functional: cursor_drain"
+    },
+    "s02-007": {
+      "status": "PASS",
+      "evidence": "functional: cursor_drain"
+    },
+    "s02-008": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s03-001": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s03-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s03-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s03-004": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s03-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-001": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s04-002": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s04-003": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s04-004": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s04-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-006": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-007": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-008": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-009": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-010": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-011": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-012": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-013": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-014": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-015": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-016": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-017": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-018": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-019": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-020": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s04-021": {
+      "status": "PASS",
+      "evidence": "functional: documented_local_unique"
+    },
+    "s05-001": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-004": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-006": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-007": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-008": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-009": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-010": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-011": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-012": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-013": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-014": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-015": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-016": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-017": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-018": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s05-019": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s06-001": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s06-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s06-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s06-004": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s06-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-001": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-004": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-006": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-007": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-008": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-009": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-010": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-011": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s07-012": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-001": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-004": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-006": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-007": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-008": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-009": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-010": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-011": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-012": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-013": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-014": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-015": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s08-016": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-001": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-002": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-003": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-004": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-005": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-006": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-007": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-008": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-009": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s09-010": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s10-001": {
+      "status": "PASS",
+      "evidence": "functional: metadata"
+    },
+    "s10-002": {
+      "status": "PASS",
+      "evidence": "functional: shape"
+    },
+    "s10-003": {
+      "status": "PASS",
+      "evidence": "functional: api"
+    },
+    "s10-004": {
+      "status": "PASS",
+      "evidence": "functional: api"
+    },
+    "s10-005": {
+      "status": "PASS",
+      "evidence": "functional: create_standard_sharded"
+    },
+    "s10-006": {
+      "status": "PASS",
+      "evidence": "functional: drop_catalog_and_shards"
+    },
+    "s10-007": {
+      "status": "PASS",
+      "evidence": "functional: list_databases"
+    },
+    "s10-008": {
+      "status": "PASS",
+      "evidence": "functional: create_database"
+    },
+    "s10-009": {
+      "status": "PASS",
+      "evidence": "functional: drop_database"
+    },
+    "s10-010": {
+      "status": "PASS",
+      "evidence": "functional: api"
+    },
+    "s10-011": {
+      "status": "PASS",
+      "evidence": "functional: shape"
+    },
+    "s10-012": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s11-001": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s11-002": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s11-003": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s11-004": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s11-005": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s11-006": {
+      "status": "PASS",
+      "evidence": "functional: http_explicit_auth_disabled"
+    },
+    "s11-007": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-008": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-009": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-010": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-011": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-012": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-013": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s11-014": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-001": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-002": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-003": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-004": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-005": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-006": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-007": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-008": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-009": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-010": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-011": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s12-012": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s13-001": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-002": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-003": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-004": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-005": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-006": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-007": {
+      "status": "PASS",
+      "evidence": "functional: mongo"
+    },
+    "s13-008": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s13-009": {
+      "status": "PASS",
+      "evidence": "functional: mongo_expected_error"
+    },
+    "s14-001": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s14-002": {
+      "status": "PASS",
+      "evidence": "functional: http+exec"
+    },
+    "s14-003": {
+      "status": "PASS",
+      "evidence": "functional: http_exec"
+    },
+    "s14-004": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-005": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-006": {
+      "status": "PASS",
+      "evidence": "functional: http_exec"
+    },
+    "s14-007": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-008": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s14-009": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s14-010": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-011": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-012": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-013": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s14-014": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s14-015": {
+      "status": "PASS",
+      "evidence": "functional: http"
+    },
+    "s14-016": {
+      "status": "PASS",
+      "evidence": "functional: http_explicit_auth_disabled"
+    },
+    "s14-017": {
+      "status": "PASS",
+      "evidence": "functional: http_exec"
+    },
+    "s14-018": {
+      "status": "PASS",
+      "evidence": "functional: http_exec"
+    },
+    "s14-019": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-020": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-021": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-022": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-023": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-024": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-025": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-026": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-027": {
+      "status": "PASS",
+      "evidence": "functional: http_exec_expected_error"
+    },
+    "s14-028": {
+      "status": "PASS",
+      "evidence": "functional: parity"
+    },
+    "s14-029": {
+      "status": "PASS",
+      "evidence": "functional: http_expected_error"
+    },
+    "s14-030": {
+      "status": "PASS",
+      "evidence": "functional: expected_error"
+    },
+    "s15-001": {
+      "status": "PASS",
+      "evidence": "parity-gate-final.log"
+    },
+    "s15-002": {
+      "status": "PASS",
+      "evidence": "section15-parity-ops.log"
+    },
+    "s15-003": {
+      "status": "PASS",
+      "evidence": "parity-gate-summary.md"
+    },
+    "s15-004": {
+      "status": "PASS",
+      "evidence": "section15-point-mutation.log"
+    },
+    "s15-005": {
+      "status": "PASS",
+      "evidence": "section15-find-filter-col.log"
+    },
+    "s15-006": {
+      "status": "PASS",
+      "evidence": "parity-gate-final.log"
+    },
+    "s15-007": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log"
+    },
+    "s15-008": {
+      "status": "PASS",
+      "evidence": "clippy-final.log"
+    },
+    "s16-001": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_point_ops_and_scatter_find"
+    },
+    "s16-002": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_duplicate_and_cross_shard_writes_are_rejected"
+    },
+    "s16-003": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_skip_and_limit_are_applied_globally"
+    },
+    "s16-004": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_empty_shards_do_not_break_scans_or_reopen"
+    },
+    "s16-005": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_open_reports_missing_corrupt_and_incomplete_catalogs"
+    },
+    "s16-006": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_catalog_reopens_and_keeps_shards"
+    },
+    "s16-007": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_interrupted_batch_can_resume_after_reopen"
+    },
+    "s16-008": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_insert_many_partial_failure_can_be_retried"
+    },
+    "s16-009": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_shard_key_change_is_rejected_in_place"
+    },
+    "s16-010": {
+      "status": "PASS",
+      "evidence": "workspace-test-final.log: sharded_add_or_remove_shard_requires_a_new_catalog"
+    },
+    "s17-001": {
+      "status": "PASS",
+      "evidence": "1M point p50=0.270ms p95=0.493ms p99=16.363ms n=100; 100M point p50=0.014ms p95=0.022ms p99=12.654ms n=100"
+    },
+    "s17-002": {
+      "status": "PASS",
+      "evidence": "1M find_sort_skip rows=100 ms=1074.297; 100M find_limit_100 find_limit_100 rows=100 ms=19.329 p50=19.329 min=16.906 max=23.320 runs=5"
+    },
+    "s17-003": {
+      "status": "PASS",
+      "evidence": "cursor drain: functional s02-006/s02-007"
+    },
+    "s17-004": {
+      "status": "PASS",
+      "evidence": "1M aggregate_group rows=1 docs=1000000 ms=44.613 p50=44.613 min=44.613 max=44.613 ns_doc=44.613 runs=1; 100M aggregate_group rows=4 docs=99999995 ms=325.690 p50=325.690 min=325.690 max=325.690 ns_doc=3.257 runs=1"
+    },
+    "s17-005": {
+      "status": "PASS",
+      "evidence": "done: 10000000 docs in 1328.8s (7526 docs/s), skipped=0, rows=10000000 data_bytes=4153384960 id_bytes=560000000 index_bytes=0 logical_bytes=3517170187"
+    },
+    "s17-006": {
+      "status": "PASS",
+      "evidence": "write_update_single p50=0.940ms p95=1.463ms n=200; write_delete_single p50=1.075ms p95=1.619ms n=1000; write_update_multi error=cross-shard operation unsupported: update without exact `_id` touches multiple shards (multi=true); write_delete_multi error=cross-shard operation unsupported: delete without exact `_id` touches multiple shards (multi=true)"
+    },
+    "s17-007": {
+      "status": "PASS",
+      "evidence": "write_index_build ms=3178.226"
+    },
+    "s17-008": {
+      "status": "PASS",
+      "evidence": "typed unsupported registry in functional-results-1m.json"
+    },
+    "s17-009": {
+      "status": "PASS",
+      "evidence": "HTTP 501 typed unsupported in functional-results-1m.json"
+    },
+    "s17-010": {
+      "status": "PASS",
+      "evidence": "Mongo typed unsupported in functional-results-1m.json"
+    },
+    "s17-011": {
+      "status": "PASS",
+      "evidence": "CPU user=3.402s sys=0.175s peak_rss=351113216B"
+    },
+    "s17-012": {
+      "status": "PASS",
+      "evidence": "shard_bench 1M/100M/write completed without OOM/timeout"
+    },
+    "s17-013": {
+      "status": "PASS",
+      "evidence": "10M single and 100M sharded comparison logs"
+    },
+    "gate-001": {
+      "status": "PASS",
+      "evidence": "shard_parity_gate status=pass, comparisons=5"
+    },
+    "gate-002": {
+      "status": "PASS",
+      "evidence": "shard_parity_gate status=pass, comparisons=5"
+    },
+    "gate-003": {
+      "status": "PASS",
+      "evidence": "shard_parity_gate status=pass, comparisons=5"
+    },
+    "gate-004": {
+      "status": "PASS",
+      "evidence": "shard_parity_gate status=pass, comparisons=5"
+    },
+    "gate-005": {
+      "status": "PASS",
+      "evidence": "shard_parity_gate failures=0"
+    }
+  },
+  "total": 219
+}

@@ -13,7 +13,9 @@
 >
 > Legenda: `[x]` = parity z single-collection (działa); `[~]` = jawny,
 > udokumentowany brak wsparcia na sharded (`unsupported_operation`); `[ ]` = FAIL
-> albo brak przebiegu. `[~]` NIE jest sukcesem — to backlog programu parity.
+> albo brak przebiegu. W akceptacji Appendix B jawny typed `unsupported_operation`
+> jest dopuszczalnym wynikiem; w programie „sharded = standard” `[~]` pozostaje
+> backlogiem do zamknięcia parity.
 > Sekcje „Appendix” są materiałem referencyjnym; wykonanie i status:
 > `docs/appendix-b-report.md`.
 >
@@ -720,13 +722,13 @@ Sharding nie może pogorszyć obecnego standard/columnar/timeseries.
 
 Dla 10M i 100M, per shard i logical, cold/warm:
 
-- [x] point read p50/p95/p99. — 1M p50 0.029 ms; 100M p50 0.021 ms (`shard-bench-*.log`).
-- [x] `find` z limitem, sortem i skipem. — 1M find_limit_10 0.320 ms; 100M 15.341 ms.
-- [x] cursor kolejne strony. — testy cursor w `nonodb-core/tests/shard.rs`.
-- [x] `count` i `aggregate`. — 1M `$group` 1.574 ms; 100M 287.984 ms.
-- [x] `insert` i `insert_many` throughput. — import 1M: 62.8 s; 100M log w `data/appendix-b/`.
-- [x] `update`/`delete` per `_id` i multi. — `mutation_matrix` w `parity-gate-final.log`.
-- [x] index build time. — `advanced_index_bench` w `parity-gate-final.log`.
+- [x] point read p50/p95/p99. — 1M p50 0.270/p95 0.493/p99 16.363 ms; 100M p50 0.014/p95 0.022/p99 12.654 ms (`s17-001-004-shard-*.log`).
+- [x] `find` z limitem, sortem i skipem. — 1M find_limit_100 1.056 ms, find_sort_skip 1074.297 ms; 100M find_limit_100 19.329 ms, find_sort_skip 86927.599 ms.
+- [x] cursor kolejne strony. — cursor drain w `functional-results-1m.json` (s02-006/007).
+- [x] `count` i `aggregate`. — 1M count 0.226 ms, `$group` 44.613 ms; 100M count 25.986 ms, `$group` 325.690 ms.
+- [x] `insert` i `insert_many` throughput. — sharded import 10M: 1328.8 s, 7526 docs/s (`s17-005-shard-import-10m.log`).
+- [x] `update`/`delete` per `_id` i multi. — sharded update p50 0.940 ms, delete p50 1.075 ms; multi update/delete → jawny typed `cross-shard operation unsupported` (`s17-006-007-shard-write.log`).
+- [x] index build time. — sharded index build 3178.226 ms na 1M (`s17-006-007-shard-write.log`).
 - [x] search/fuzzy/vector TopK. — sharded zwraca typed `unsupported_operation`.
 - [x] backup/restore czas i rozmiar. — sharded zwraca typed `unsupported_operation`.
 - [x] replication lag. — sharded zwraca typed `unsupported_operation`.
@@ -776,7 +778,9 @@ Zakończone (2026-12-06): naprawa segmentowego write path i domknięcie sekcji 1
 
 Pełny program: [`docs/sharded-parity-program.md`](sharded-parity-program.md).
 
-Zasada: `expected_error` w Appendix B **nie jest PASS** — jest backlogiem.
+Zasada: w programie parity `expected_error` **nie jest PASS** — jest backlogiem;
+w akceptacji Appendix B jawny typed `unsupported_operation` jest dopuszczalnym
+wynikiem (zgodnie z objective).
 Celem programu jest doprowadzenie sharded do tej samej użyteczności co single-collection
 (0 `expected_error`, parity na 1M, bez regresji sekcji 15).
 

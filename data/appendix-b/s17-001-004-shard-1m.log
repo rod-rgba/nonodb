@@ -1,0 +1,6 @@
+count=1000000 ms=0.226
+find_limit_100 rows=100 ms=1.056 p50=1.056 min=0.894 max=11.725 runs=5
+point p50=0.270ms p95=0.493ms p99=16.363ms n=100
+find_sort_skip rows=100 ms=1074.297
+find_filter_sort rows=100 ms=456.489
+aggregate_group rows=1 docs=1000000 ms=44.613 p50=44.613 min=44.613 max=44.613 ns_doc=44.613 runs=1

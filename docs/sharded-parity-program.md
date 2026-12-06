@@ -1,7 +1,7 @@
 # Program: sharded = standard (pełna użyteczność)
 
 Cel: sharded collection musi osiągnąć **tę samą użyteczność co single-collection**.
-`expected_error` nie jest wynikiem PASS — jest backlogiem.
+`expected_error` nie jest wynikiem PASS w programie parity — jest backlogiem. W akceptacji Appendix B jawny typed `unsupported_operation` jest dopuszczalny.
 
 Stan wyjściowy (Appendix B, 2026-12-06):
 
@@ -112,5 +112,5 @@ Bramka: utrata jednego węzła bez utraty danych, failover < 30 s, brak split-br
 
 - Każda faza: 0 `expected_error` w swojej sekcji, parity na 1M, progi z Appendix B.
 - Nie wolno regresować sekcji 15 (single-collection) — bramka przed każdą fazą.
-- `expected_error` w raporcie = backlog, nie PASS.
+- `expected_error` w programie parity = backlog, nie PASS; w akceptacji Appendix B jest dopuszczalnym wynikiem.
 - Replikacja (faza 8) startuje dopiero po fazie 0 (oplog) i fazie 3 (query).

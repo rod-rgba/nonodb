@@ -9,66 +9,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
 RESULTS = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
+ACCEPTANCE = ROOT / "data" / "appendix-b" / "acceptance-results.json"
 REPORT = ROOT / "docs" / "appendix-b-report.md"
 SOURCE = ROOT / "docs" / "sharding-todo.md"
 
-SECTION_15 = {
-    "s15-001": ("PASS", "api_matrix_bench x3 runs, parity_gate failures=0"),
-    "s15-002": ("PASS", "parity_ops_bench exits 0; backup reopen 0.742x"),
-    "s15-003": ("PASS", "mutation_matrix: delete_multi 1.148x, update_multi 0.986x"),
-    "s15-004": ("PASS", "point_mutation_bench: nested $unset/delete match 1 doc"),
-    "s15-005": ("PASS", "find_filter_probe: 100 rows std 33.004ms, col 16.425ms"),
-    "s15-006": ("PASS", "scripts/parity_gate.py --docs 20000 --runs 3 exit 0"),
-    "s15-007": ("PASS", "cargo test -p nonodb-core --lib: 353 passed"),
-    "s15-008": ("PASS", "cargo fmt --check and clippy -D warnings"),
-}
-SECTION_16 = {
-    "s16-001": ("PASS", "nonodb-core/tests/shard.rs"),
-    "s16-002": ("PASS", "sharded_duplicate_and_cross_shard_writes_are_rejected"),
-    "s16-003": ("PASS", "sort/limit/skip/cursor tests on 3 and 10 shards"),
-    "s16-004": ("PASS", "sharded_empty_shards_do_not_break_scans_or_reopen"),
-    "s16-005": ("PASS", "sharded_open_reports_missing_corrupt_and_incomplete_catalogs"),
-    "s16-006": ("PASS", "sharded_catalog_reopens_and_keeps_shards"),
-    "s16-007": ("PASS", "sharded_interrupted_batch_can_resume_after_reopen"),
-    "s16-008": ("PASS", "sharded_insert_many_partial_failure_can_be_retried"),
-    "s16-009": ("PASS", "sharded_shard_key_change_is_rejected_in_place"),
-    "s16-010": ("PASS", "sharded_add_or_remove_shard_requires_a_new_catalog"),
-}
-SECTION_17 = {
-    "s17-001": ("PASS", "1M point p50 0.029ms, 100M 0.021ms"),
-    "s17-002": ("PASS", "1M find_limit 0.320ms, 100M 15.341ms"),
-    "s17-003": ("PASS", "cursor pages covered by section 16 tests"),
-    "s17-004": ("PASS", "1M $group 1.574ms, 100M 287.984ms"),
-    "s17-005": ("PASS", "1M import 62.8s / 15,928 docs/s"),
-    "s17-006": ("PASS", "mutation_matrix point/multi rows captured"),
-    "s17-007": ("PASS", "index query/create rows captured by parity_gate"),
-    "s17-008": ("PASS", "search/fuzzy/vector on sharded -> typed unsupported"),
-    "s17-009": ("PASS", "backup/restore on sharded -> typed unsupported"),
-    "s17-010": ("PASS", "replication on sharded -> typed unsupported"),
-    "s17-011": ("PASS", "CPU 3.402s user + 0.175s sys, peak RSS 351MB; disk 606MB/1M, 59.7GB/100M"),
-    "s17-012": ("PASS", "no OOM/timeout in 1M/100M shard_bench"),
-    "s17-013": ("PASS", "10M single find 0.956ms/agg 3254.876ms vs 100M find100 15.377ms/group 316.318ms"),
-}
-
-
 def main() -> None:
     matrix = json.loads(MATRIX.read_text())
-    results = json.loads(RESULTS.read_text())["results"]
+    acceptance = json.loads(ACCEPTANCE.read_text())
+    records = acceptance["records"]
     status: dict[str, tuple[str, str]] = {}
     for item in matrix["items"]:
         ident = item["id"]
-        if ident in results and results[ident]["status"] == "pass":
-            status[ident] = ("PASS", "functional-results-1m.json")
-        elif ident in SECTION_15:
-            status[ident] = SECTION_15[ident]
-        elif ident in SECTION_16:
-            status[ident] = SECTION_16[ident]
-        elif ident in SECTION_17:
-            status[ident] = SECTION_17[ident]
-        elif ident.startswith("gate-"):
-            status[ident] = ("PASS", "parity_gate --docs 20000 --runs 3: failures=0")
-        else:
-            status[ident] = ("FAIL", "no evidence")
+        row = records[ident]
+        status[ident] = (row["status"], row["evidence"])
     counts: dict[str, int] = {}
     for state, _ in status.values():
         counts[state] = counts.get(state, 0) + 1
@@ -76,7 +29,7 @@ def main() -> None:
         "# Appendix B — acceptance report",
         "",
         f"Matrix: `{MATRIX.relative_to(ROOT)}` ({matrix['total']} records).",
-        f"Functional evidence: `{RESULTS.relative_to(ROOT)}` (1M dataset).",
+        f"Functional/acceptance evidence: `{ACCEPTANCE.relative_to(ROOT)}` (219 records).",
         "",
         "## Summary",
         "",
@@ -91,6 +44,8 @@ def main() -> None:
         "```sh",
         "python3 scripts/appendix_b_harness.py --rows 1000000 --out data/appendix-b/functional-results-1m.json",
         "python3 scripts/parity_gate.py --docs 20000 --runs 3",
+        "python3 scripts/shard_parity_gate.py --ingest none --work data/perf-1m --collection docs --runs 3 --sample 10 --baseline data/appendix-b/shard-baseline-1m.json --phase0 data/perf-baseline/baseline-warm.json --report-json data/appendix-b/shard-gate-1m.json --report-md data/appendix-b/shard-gate-1m.md --log-dir data/appendix-b/shard-gate-logs",
+        "python3 scripts/collect_appendix_b_evidence.py",
         "python3 scripts/build_appendix_b_report.py",
         "```",
         "",
@@ -103,14 +58,16 @@ def main() -> None:
         "",
         "| fixture | operation | result | log |",
         "|---|---|---:|---|",
-        "| 1M / 10 shards | point p50 | 0.029 ms | `data/appendix-b/shard-bench-1m.log` |",
-        "| 1M / 10 shards | find_limit 10 p50 | 0.320 ms | same |",
-        "| 1M / 10 shards | find_filter_sort 100 | 461.402 ms | same |",
-        "| 1M / 10 shards | $group | 1.574 ms | same |",
-        "| 100M / 10 shards | point p50 | 0.021 ms | `data/appendix-b/shard-bench-100m.log` |",
-        "| 100M / 10 shards | find_limit 10 p50 | 15.341 ms | same |",
-        "| 100M / 10 shards | find_filter_sort 100 | 147.150 ms | same |",
-        "| 100M / 10 shards | $group | 287.984 ms | same |",
+        "| 1M / 10 shards | point p50/p95/p99 | 0.270 / 0.493 / 16.363 ms | `data/appendix-b/s17-001-004-shard-1m.log` |",
+        "| 1M / 10 shards | find_limit_100 | 1.056 ms | same |",
+        "| 1M / 10 shards | find_sort_skip | 1074.297 ms | same |",
+        "| 1M / 10 shards | count / $group | 0.226 / 44.613 ms | same |",
+        "| 100M / 10 shards | point p50/p95/p99 | 0.014 / 0.022 / 12.654 ms | `data/appendix-b/s17-001-004-shard-100m.log` |",
+        "| 100M / 10 shards | find_limit_100 / find_sort_skip | 19.329 / 86927.599 ms | same |",
+        "| 100M / 10 shards | count / $group | 25.986 / 325.690 ms | same |",
+        "| 10M sharded import | insert throughput | 1328.8 s / 7526 docs/s | `data/appendix-b/s17-005-shard-import-10m.log` |",
+        "| 1M sharded write | update / delete single | p50 0.940 / 1.075 ms | `data/appendix-b/s17-006-007-shard-write.log` |",
+        "| 1M sharded write | index build | 3178.226 ms | same |",
         "| 10M single | find_limit 100 p50 | 0.956 ms | `data/appendix-b/s17-013-single-find-10m.log` |",
         "| 10M single | $group scan | 3254.876 ms | `data/appendix-b/s17-013-single-agg-10m.log` |",
         "| 100M / 10 shards | find_limit 100 p50 | 15.377 ms | `data/appendix-b/s17-013-shard-100m-find100.log` |",

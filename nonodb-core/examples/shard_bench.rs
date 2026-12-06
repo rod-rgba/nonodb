@@ -146,12 +146,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         points.sort_unstable();
         if !points.is_empty() {
             println!(
-                "point p50={:.3}ms p95={:.3}ms n={}",
+                "point p50={:.3}ms p95={:.3}ms p99={:.3}ms n={}",
                 ms(points[points.len() / 2]),
                 ms(points[(points.len() * 95) / 100]),
+                ms(points[(points.len() * 99) / 100]),
                 points.len()
             );
         }
+        let started = Instant::now();
+        let rows = docs.find(&FindQuery {
+            filter: json!({}),
+            sort: vec![("ts".into(), -1)],
+            skip: 10,
+            limit: Some(100),
+            ..Default::default()
+        })?;
+        println!(
+            "find_sort_skip rows={} ms={:.3}",
+            rows.len(),
+            ms(started.elapsed())
+        );
 
         if env_flag("SHARD_BENCH_SKIP_FILTER") {
             return Ok(());
@@ -265,6 +279,34 @@ fn run_writes(docs: &ShardedCollection) -> Result<(), Box<dyn std::error::Error>
         ms(total_many) / many.len().max(1) as f64
     );
 
+    // Multi delete confined to one shard (cross-shard multi writes are rejected).
+    let extra: Vec<_> = (0..50)
+        .map(|i| json!({"_id": format!("perf-{stamp}-multi-{i}"), "perf": true, "multi": i}))
+        .collect();
+    let extra_ids = docs.insert_many(&extra)?;
+    if let Some((_shard, same_shard)) = extra_ids
+        .iter()
+        .fold(
+            std::collections::BTreeMap::<usize, Vec<&String>>::new(),
+            |mut by, id| {
+                by.entry(docs.route_shard(id)).or_default().push(id);
+                by
+            },
+        )
+        .into_iter()
+        .find(|(_, ids)| ids.len() >= 2)
+    {
+        let ids: Vec<&str> = same_shard.iter().map(|id| id.as_str()).collect();
+        let started = Instant::now();
+        match docs.delete(&json!({"_id": {"$in": ids}}), true) {
+            Ok(deleted) => println!(
+                "write_delete_multi docs={deleted} ms={:.3}",
+                ms(started.elapsed())
+            ),
+            Err(error) => println!("write_delete_multi error={error}"),
+        }
+    }
+
     let update_n = inserted.len().min(200);
     let mut updates = Vec::with_capacity(update_n);
     for id in inserted.iter().take(update_n) {
@@ -279,6 +321,48 @@ fn run_writes(docs: &ShardedCollection) -> Result<(), Box<dyn std::error::Error>
     }
     let (update_p50, update_p95) = p50_p95(updates);
     println!("write_update_single p50={update_p50:.3}ms p95={update_p95:.3}ms n={update_n}");
+
+    // Multi update/delete confined to one shard. The sharded contract rejects
+    // cross-shard multi writes, so pick a shard with at least two fresh ids.
+    if let Some((_shard, same_shard)) = inserted
+        .iter()
+        .take(update_n)
+        .fold(
+            std::collections::BTreeMap::<usize, Vec<&String>>::new(),
+            |mut by, id| {
+                by.entry(docs.route_shard(id)).or_default().push(id);
+                by
+            },
+        )
+        .into_iter()
+        .find(|(_, ids)| ids.len() >= 2)
+    {
+        let ids: Vec<&str> = same_shard.iter().take(50).map(|id| id.as_str()).collect();
+        let filter = json!({"_id": {"$in": ids}});
+        let started = Instant::now();
+        match docs.update(&filter, &json!({"$set": {"perf_multi": true}}), true) {
+            Ok(changed) => println!(
+                "write_update_multi docs={changed} ms={:.3}",
+                ms(started.elapsed())
+            ),
+            Err(error) => println!("write_update_multi error={error}"),
+        }
+    }
+
+    if env_flag("SHARD_BENCH_WRITE_INDEX") {
+        let started = Instant::now();
+        docs.create_index(&IndexSpec {
+            name: "perf_idx".into(),
+            fields: vec!["perf".into()],
+            directions: vec![1],
+            unique: false,
+            sparse: false,
+            partial_filter_expression: None,
+            include: Vec::new(),
+            geo: false,
+        })?;
+        println!("write_index_build ms={:.3}", ms(started.elapsed()));
+    }
 
     let mut deletes = Vec::with_capacity(inserted.len());
     for id in &inserted {

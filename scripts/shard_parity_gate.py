@@ -58,7 +58,7 @@ STATS_RE = re.compile(
 )
 COUNT_RE = re.compile(r"^count=(?P<rows>\d+)\s+ms=(?P<ms>[0-9.eE+-]+)\s*$")
 FIND_LIMIT_RE = re.compile(
-    r"^find_limit_(?P<sample>\d+)\s+rows=(?P<rows>\d+)\s+ms=(?P<ms>[0-9.eE+-]+)\s*$"
+    r"^find_limit_(?P<sample>\d+)\s+rows=(?P<rows>\d+)\s+ms=(?P<ms>[0-9.eE+-]+)"
 )
 POINT_RE = re.compile(
     r"^point p50=(?P<p50>[0-9.eE+-]+)ms p95=(?P<p95>[0-9.eE+-]+)ms n=(?P<n>\d+)\s*$"

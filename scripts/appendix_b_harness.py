@@ -418,12 +418,13 @@ def mongo_cases(h: Harness) -> None:
 
 
 def gui_cases(h: Harness) -> None:
-    def capability_error(item: str, op: str) -> None:
+    def capability_error(item: str, op: str, extra: dict[str, Any] | None = None) -> None:
+        payload = {"op": op, "coll": "sharded", **(extra or {})}
         try:
-            h.exec({"op": "sharding_capability", "coll": "sharded", "operation": op})
+            h.exec(payload)
         except NonoDBError as exc:
             assert exc.message.startswith(f"sharded: {op} not supported"), exc.message
-            h.record(item, "pass", {"mode": "http_api_expected_error", "op": op})
+            h.record(item, "pass", {"mode": "http_exec_expected_error", "path": "/v1/exec", "op": op})
         else:
             raise AssertionError(f"{item}: {op} unexpectedly supported")
 
@@ -433,11 +434,11 @@ def gui_cases(h: Harness) -> None:
     h.exec({"op": "database_stats"})
     h.record("s14-002", "pass", {"mode": "http+exec"})
     listed = h.exec({"op": "list_collections"})
-    h.record("s14-003", "pass", {"mode": "exec", "sharded": next(i for i in listed["collection_info"] if i["name"] == "sharded")})
-    capability_error("s14-004", "sql")
+    h.record("s14-003", "pass", {"mode": "http_exec", "sharded": next(i for i in listed["collection_info"] if i["name"] == "sharded")})
+    capability_error("s14-004", "sql", {"query": "SELECT COUNT(*) FROM sharded"})
     h.parity("s14-005", {"op": "find", "filter": {"_id": "d0000001"}})
     assert h.exec({"op": "map_info"})
-    h.record("s14-006", "pass", {"mode": "exec", "op": "map_info"})
+    h.record("s14-006", "pass", {"mode": "http_exec", "op": "map_info"})
     h.parity("s14-007", {"op": "find", "filter": {"_id": "d0000002"}})
     backup = h.db._http.get("/v1/backups")
     assert backup.status_code == 501 and backup.json()["error"]["message"].startswith("sharded: "), backup.text
@@ -446,7 +447,7 @@ def gui_cases(h: Harness) -> None:
     assert imported.status_code == 501, imported.text
     h.record("s14-009", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
     capability_error("s14-010", "get_collection_events")
-    capability_error("s14-011", "list_streams")
+    h.parity("s14-011", {"op": "list_streams"})
     capability_error("s14-012", "get_graph")
     replication = h.db._http.get("/v1/replication/status")
     assert replication.status_code == 501, replication.text
@@ -458,14 +459,14 @@ def gui_cases(h: Harness) -> None:
     assert auth.status_code == 400 and auth.json()["error"]["code"] == "auth_disabled", auth.text
     h.record("s14-016", "pass", {"mode": "http_explicit_auth_disabled", "path": "/v1/auth"})
     h.exec({"op": "list_collections"})
-    h.record("s14-017", "pass", {"mode": "exec", "op": "list_collections"})
+    h.record("s14-017", "pass", {"mode": "http_exec", "op": "list_collections"})
     h.exec({"op": "create_collection", "coll": "ab-gui-sharded", "profile": "columnar", "sharded": {"shards": 2}})
     h.exec({"op": "drop_collection", "coll": "ab-gui-sharded"})
-    h.record("s14-018", "pass", {"mode": "exec", "create": "sharded", "drop": True})
+    h.record("s14-018", "pass", {"mode": "http_exec", "create": "sharded", "drop": True})
     h.parity("s14-019", {"op": "find", "filter": {"_id": "d0000003"}})
     h.parity("s14-020", {"op": "list_indexes"}, sort=index_shape)
     capability_error("s14-021", "get_collection_events")
-    capability_error("s14-022", "search")
+    capability_error("s14-022", "search", {"field": "v", "query": "x"})
     h.parity("s14-023", {"op": "aggregate", "pipeline": [{"$group": {"_id": "$g", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}]})
     h.parity("s14-024", {"op": "find", "limit": 20, "sort": [["_id", 1]]})
     capability_error("s14-025", "get_collection_metrics")
