@@ -191,10 +191,17 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
     let spec = match op {
         // P0-3 point surface is wired below. Cross-shard filters are rejected
         // by `ShardedCollection`; find/count may scatter-gather.
-        "lookup" | "explain_lookup" | "history" | "get_version" | "find_and_modify"
-        | "write_batch" => UnsupportedSpec {
-            group: "point_read",
-            reason: "sharded_point_reader_not_wired",
+        "lookup" | "explain_lookup" | "history" | "get_version" | "find_and_modify" => {
+            UnsupportedSpec {
+                group: "point_read",
+                reason: "sharded_point_reader_not_wired",
+            }
+        }
+        // Multi-write must not ride on the point-read path: a shard-scoped
+        // reader would silently accept a non-atomic cross-shard batch.
+        "write_batch" => UnsupportedSpec {
+            group: "multi_write",
+            reason: "cross_shard_atomicity_not_wired",
         },
         "sql" | "explain_sql" => UnsupportedSpec {
             group: "sql",

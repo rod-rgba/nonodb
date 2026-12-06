@@ -835,7 +835,8 @@ branchingu, workers, shadow mode, mTLS, limitów, TCK ani klientów. Żeby mieć
 | C.24 limity i durability | 0 | 16 |
 | C.25 monitoring | 4 | 5 |
 | C.26 szyfrowanie/wolumen | 0 | 6 |
-| **razem** | **157** | **190** |
+| C.28 semantyka multi-write | 3 | 6 |
+| **razem** | **157** | **196** |
 
 Pozostałe 62 pozycje Appendix B (progi gate, sekcje 15–17, wiersze HTTP/Mongo/GUI)
 nie należą do żadnego obszaru C — dlatego kolumna B sumuje się do 157, a nie 219.
@@ -1127,6 +1128,27 @@ Każda komenda musi mieć werdykt dla sharded (dziś: 0 pokrycia):
 - [ ] `vault-000`: model per-field z `upstream/main` (poza zakresem do sync).
 - [ ] Shard key = pole tenanta dla kolekcji vault (projekt fazy 0/2).
 - [ ] Sprawdzenie, że materiał vault nie trafia do logów, eventów i zmian.
+
+### C.28 Semantyka multi-write (6)
+
+Stan dzisiaj (`nonodb-core/src/shard.rs:914`): `insert_many` grupuje po shardzie, każdej grupie robi **osobny `write_txn` i osobny commit**, zbiera błędy i zwraca
+pierwszy z nich jako zwykły `Err`. Skutki: częściowy zapis bez informacji dla
+klienta, `_id` zwracane w kolejności shardów (nie wejścia), retry po błędzie
+tworzy duplikaty. Typ `partial_commit` istnieje w `protocol.rs`, ale sharded go
+nie używa. Dodatkowo `write_batch` jest w grupie `point_read`
+(`sharded_point_reader_not_wired`) — naprawa point readera „ożywiłaby"
+nieatomowy zapis multi-shard po cichu.
+
+- [ ] `partial_commit` z raportem per shard (`written: [{shard, ids}]`,
+      `failed: {shard, code}`) zamiast gołego błędu w `insert_many`.
+- [ ] Zwracane `_id` w kolejności wejścia, nie w kolejności shardów.
+- [ ] Idempotencja: klient podaje `_id` lub `idempotency_key`; retry nie duplikuje.
+- [ ] `write_batch` w osobnej grupie `multi_write` z werdyktem: best-effort +
+      `partial_commit` (jak MongoDB) czy all-or-nothing po outbox/2PC.
+- [ ] Cross-shard `update_multi` / `delete_multi`: raport per shard (ile
+      zmienionych/usuniętych, które shardy padły).
+- [ ] Limit operacji na batch i zachowanie przy przekroczeniu (rozbić czy
+      odrzucić) — spójnie z C.24.
 
 ### C.27 Deployment (informacyjnie, bez pozycji)
 
