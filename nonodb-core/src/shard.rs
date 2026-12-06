@@ -1265,13 +1265,9 @@ impl ShardedCollection {
                     limit = Some(value.as_u64().unwrap_or(0) as usize);
                 }
                 other => {
-                    return Err(Error::UnsupportedOperation {
-                        operation: "aggregate".into(),
-                        group: "aggregate".into(),
-                        reason: format!("stage `{other}` is not mergeable across shards"),
-                        alternatives: vec![
-                            "$match, $group, $sort, $skip, $limit are supported".into()
-                        ],
+                    return Err(Error::ShardedUnsupported {
+                        operation: other.to_string(),
+                        reason: "stage is not mergeable across shards".into(),
                     })
                 }
             }
@@ -1559,11 +1555,9 @@ fn build_group_plan(group: &Value) -> Result<(Value, Vec<GroupPlan>)> {
                 GroupMerge::Avg { sum, count }
             }
             other => {
-                return Err(Error::UnsupportedOperation {
-                    operation: "aggregate".into(),
-                    group: "aggregate".into(),
-                    reason: format!("$group accumulator `{other}` is not mergeable"),
-                    alternatives: vec!["$sum, $count, $min, $max, $avg".into()],
+                return Err(Error::ShardedUnsupported {
+                    operation: other.to_string(),
+                    reason: "$group accumulator is not mergeable".into(),
                 })
             }
         };

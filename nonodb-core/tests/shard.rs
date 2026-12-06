@@ -169,7 +169,7 @@ fn sharded_aggregation_merges_groups_across_shards() {
     for stage in ["$unwind", "$lookup", "$facet", "$bucket"] {
         let error = docs.aggregate(&[json!({stage: {}})]).unwrap_err();
         assert!(
-            matches!(error, Error::UnsupportedOperation { .. }),
+            matches!(error, Error::ShardedUnsupported { .. }),
             "stage {stage}: {error}"
         );
     }
@@ -185,7 +185,7 @@ fn sharded_aggregation_merges_groups_across_shards() {
             .aggregate(&[json!({"$group": {"_id": "$status", "x": {op: "$amount"}}})])
             .unwrap_err();
         assert!(
-            matches!(error, Error::UnsupportedOperation { .. }),
+            matches!(error, Error::ShardedUnsupported { .. }),
             "accumulator {op}: {error}"
         );
     }
@@ -627,4 +627,30 @@ fn catalog_lock_blocks_a_second_writer_and_recovery_finishes_building() {
         report.health.state,
         nonodb_core::shard::ShardHealthState::Ok
     );
+}
+
+
+#[test]
+fn sharded_sorted_limit_does_not_share_bucket_cache_across_shards() {
+    // Regression: every shard uses the same logical collection name, so the
+    // decoded-bucket cache must be scoped by environment identity. A name-only
+    // scope made concurrent shard finds see zero/stale rows and broke the
+    // global sorted top-k merge.
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    for index in 0..80_000 {
+        docs.insert_one(doc(&format!("d{index:06}"), index)).unwrap();
+    }
+    let page = docs
+        .find(&FindQuery {
+            filter: json!({"v": {"$gte": 100}}),
+            sort: vec![("v".into(), 1)],
+            limit: Some(5_000),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(page.len(), 5_000);
+    assert_eq!(page[0]["v"], 100);
+    assert_eq!(page[1]["v"], 101);
+    assert_eq!(page.last().unwrap()["v"], 5_099);
 }

@@ -12135,12 +12135,19 @@ impl<'e> Collection<'e> {
     fn ensure_find_budget(&self, query: &FindQuery) -> Result<Option<crate::memory::Reservation>> {
         let mut total = 0usize;
         if query.limit.is_none() {
-            total = self.count(&Value::Object(Map::new()))?;
-            let budget = max_find_docs();
-            if total > budget {
-                return Err(Error::Query(format!(
-                    "unbounded find would materialize {total} documents (budget {budget}); set limit or use find_stream/for_each_find"
-                )));
+            // Exact `_id` equality / bounded `_id` ranges cannot materialize
+            // the whole collection, even when the collection is large.
+            let bounded_by_id = direct_id(&query.filter).is_some()
+                || direct_ids_in(&query.filter).is_some()
+                || id_bounds(&query.filter).is_some();
+            if !bounded_by_id {
+                total = self.count(&Value::Object(Map::new()))?;
+                let budget = max_find_docs();
+                if total > budget {
+                    return Err(Error::Query(format!(
+                        "unbounded find would materialize {total} documents (budget {budget}); set limit or use find_stream/for_each_find"
+                    )));
+                }
             }
         }
         if self.profile.is_columnar() && query.limit.is_some() {

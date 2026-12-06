@@ -752,6 +752,18 @@ async fn dispatch_command(
         if let Err(error) = validate_mongo_bson_values(command, body) {
             return mongo_error(&error);
         }
+        let has_sharded = state
+            .store
+            .sharded_names()
+            .map(|names| !names.is_empty())
+            .unwrap_or(false);
+        if has_sharded && sharded_mongo_command_unsupported(command) {
+            return mongo_error(&ApiError {
+                code: "unsupported_operation".to_string(),
+                message: format!("sharded: {command} not supported"),
+                details: None,
+            });
+        }
     }
     let result = match command {
         Some("saslStart") => sasl_start_command(auth, session, body),
@@ -802,6 +814,25 @@ async fn dispatch_command(
         Ok(reply) => reply,
         Err(error) => mongo_error(&error),
     }
+}
+
+fn sharded_mongo_command_unsupported(command: &str) -> bool {
+    !matches!(
+        command,
+        "hello"
+            | "isMaster"
+            | "ismaster"
+            | "ping"
+            | "buildInfo"
+            | "buildinfo"
+            | "getParameter"
+            | "connectionStatus"
+            | "saslStart"
+            | "saslContinue"
+            | "logout"
+            | "endSessions"
+            | "refreshSessions"
+    )
 }
 
 fn sasl_start_command(

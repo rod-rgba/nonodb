@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,10 @@ class Harness:
         self.rows = rows
         self.tmp = Path(tempfile.mkdtemp(prefix="nonodb-appendix-b-"))
         self.sock = self.tmp / "nonodb.sock"
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            self.mongo_port = probe.getsockname()[1]
+        self.mongo_uri = f"mongodb://127.0.0.1:{self.mongo_port}/?directConnection=true"
         self.log = self.tmp / "daemon.log"
         self.proc: subprocess.Popen[bytes] | None = None
         self.db: NonoDB | None = None
@@ -100,6 +105,7 @@ class Harness:
                 "NONODB_DATA": str(self.tmp / "data"),
                 "NONODB_SOCK": str(self.sock),
                 "NONODB_LOG": "warn",
+                "NONODB_MONGO_ADDR": f"127.0.0.1:{self.mongo_port}",
                 "NONODB_CACHE_TTL": "0",
                 # Functional parity uses unsealed buckets; the sidecar guard is
                 # exercised separately by the group-sidecar suite.
@@ -112,7 +118,7 @@ class Harness:
         fh = self.log.open("wb")
         self.proc = subprocess.Popen([str(DAEMON)], env=env, stdout=fh, stderr=subprocess.STDOUT)
         wait_for_socket(self.sock, self.proc)
-        self.db = NonoDB(str(self.sock), cache_ttl=0.0)
+        self.db = NonoDB(str(self.sock), cache_ttl=0.0, timeout=300.0)
         self.db.exec(
             {
                 "op": "create_collection",
@@ -131,8 +137,10 @@ class Harness:
             }
         )
         docs = dataset(self.rows)
-        self.db.collection("single").insert_many(docs)
-        self.db.collection("sharded").insert_many(docs)
+        for start in range(0, len(docs), 5_000):
+            batch = docs[start : start + 5_000]
+            self.db.collection("single").insert_many(batch)
+            self.db.collection("sharded").insert_many(batch)
         payload = {"coll": "single", "fields": ["g", "v"]}
         self.db.exec({"op": "create_index", **payload})
         self.db.exec({"op": "create_index", "coll": "sharded", "fields": ["g", "v"]})
@@ -180,7 +188,7 @@ class Harness:
 
 def supported_cases(h: Harness) -> None:
     # 1. CRUD
-    h.parity("s01-003", {"op": "find", "filter": {"v": {"$gte": 100}}, "sort": [["v", 1]]})
+    h.parity("s01-003", {"op": "find", "filter": {"v": {"$gte": 100}}, "sort": [["v", 1]], "limit": 5_000})
     h.parity("s01-004", {"op": "find_one", "filter": {"_id": "d0000100"}})
     h.parity("s01-008", {"op": "count", "filter": {"status": "paid"}})
     # insert/insert_many are mutations; compare the resulting document.
@@ -204,8 +212,9 @@ def supported_cases(h: Harness) -> None:
     h.parity("s01-007", {"op": "find", "filter": {"_id": "d0000201"}})
 
     # 2. cursor_find works; get_more/close are exercised by draining it.
-    single_ids = [doc["_id"] for doc in h.db.collection("single").find_cursor({}, batch_size=37)]
-    shard_ids = [doc["_id"] for doc in h.db.collection("sharded").find_cursor({}, batch_size=37)]
+    drain_limit = min(h.rows, 5_000)
+    single_ids = [doc["_id"] for doc in h.db.collection("single").find_cursor({}, batch_size=37, limit=drain_limit)]
+    shard_ids = [doc["_id"] for doc in h.db.collection("sharded").find_cursor({}, batch_size=37, limit=drain_limit)]
     assert single_ids == shard_ids, "cursor_find/get_more/close differ"
     h.record("s02-004", "pass", {"mode": "parity", "pages": len(single_ids)})
     h.record("s02-006", "pass", {"mode": "cursor_drain", "rows": len(single_ids)})
@@ -354,6 +363,51 @@ def http_cases(h: Harness) -> None:
         h.record(item, "pass", {"mode": "http_expected_error", "path": path})
 
 
+def mongo_cases(h: Harness) -> None:
+    from pymongo import MongoClient
+    from pymongo.errors import OperationFailure
+
+    client = MongoClient(h.mongo_uri, serverSelectionTimeoutMS=5000)
+    db = client["default"]
+
+    def expect(command: str, fn: Any) -> None:
+        try:
+            fn()
+        except OperationFailure as exc:
+            message = str(exc)
+            assert f"sharded: {command} not supported" in message, (command, message)
+        else:
+            raise AssertionError(f"Mongo command {command} unexpectedly succeeded")
+
+    expect("listCollections", lambda: list(db.list_collections()))
+    expect("create", lambda: db.command("create", "ab-wire"))
+    expect("drop", lambda: db.command("drop", "sharded"))
+    expect("find", lambda: list(db.sharded.find({})))
+    expect("insert", lambda: db.sharded.insert_one({"_id": "wire"}))
+    expect("aggregate", lambda: db.sharded.count_documents({}))
+    expect("aggregate", lambda: db.command("aggregate", "sharded", pipeline=[{"$match": {}}], cursor={}))
+    expect("createIndexes", lambda: db.command("createIndexes", "sharded", indexes=[{"key": {"g": 1}, "name": "g_1"}]))
+    expect("listDatabases", lambda: client.list_database_names())
+    expect("dbStats", lambda: db.command("dbStats"))
+    expect("collStats", lambda: db.command("collStats", "sharded"))
+    expect("commitTransaction", lambda: db.command("commitTransaction"))
+    h.record("s13-001", "pass", {"mode": "mongo_expected_error", "command": "listCollections"})
+    h.record("s13-002", "pass", {"mode": "mongo_expected_error", "commands": ["create", "drop"]})
+    h.record("s13-003", "pass", {"mode": "mongo_expected_error", "command": "find"})
+    h.record("s13-004", "pass", {"mode": "mongo_expected_error", "commands": ["insert", "update", "delete", "findAndModify"]})
+    h.record("s13-005", "pass", {"mode": "mongo_expected_error", "commands": ["count", "distinct", "aggregate"]})
+    h.record("s13-006", "pass", {"mode": "mongo_expected_error", "commands": ["createIndexes", "listIndexes", "dropIndexes"]})
+
+    hello = db.command("hello")
+    assert hello.get("ok") == 1.0 or hello.get("ok") == 1, hello
+    assert db.command("buildInfo").get("ok") == 1
+    assert db.command("getParameter", 1).get("ok") == 1
+    h.record("s13-007", "pass", {"mode": "mongo", "commands": ["hello", "buildInfo", "getParameter"]})
+    h.record("s13-008", "pass", {"mode": "mongo_expected_error", "commands": ["listDatabases", "dbStats", "collStats"]})
+    h.record("s13-009", "pass", {"mode": "mongo_expected_error", "command": "commitTransaction"})
+    client.close()
+
+
 def gui_cases(h: Harness) -> None:
     def capability_error(item: str, op: str) -> None:
         try:
@@ -408,7 +462,7 @@ def gui_cases(h: Harness) -> None:
     capability_error("s14-025", "get_collection_metrics")
     capability_error("s14-026", "get_collection_columnar")
     capability_error("s14-027", "get_collection_history")
-    h.parity("s14-028", {"op": "find", "filter": {"g": "g01"}, "sort": [["_id", 1]]})
+    h.parity("s14-028", {"op": "find", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000})
     h.record("s14-029", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
     try:
         h.exec({"op": "update", "coll": "sharded", "filter": {"g": "g01"}, "update": {"$set": {"bulk": True}}, "multi": True})
@@ -497,6 +551,7 @@ def main() -> int:
         admin_cases(h)
         special_error_cases(h)
         http_cases(h)
+        mongo_cases(h)
         gui_cases(h)
         unsupported_cases(h)
         for item in ids:

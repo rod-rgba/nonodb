@@ -1738,7 +1738,7 @@ impl From<nonodb_core::Error> for ApiError {
             E::Timeout(_) => "timeout",
             E::CrossShard(_) => "cross_shard",
             E::ResourceExhausted { .. } => "resource_exhausted",
-            E::UnsupportedOperation { .. } => "unsupported_operation",
+            E::ShardedUnsupported { .. } | E::UnsupportedOperation { .. } => "unsupported_operation",
             E::UnavailableShard { .. } => "unavailable_shard",
             E::PartialCommit { .. } => "partial_commit",
             E::Sql(_) => "invalid_sql",
@@ -1778,6 +1778,12 @@ impl From<nonodb_core::Error> for ApiError {
                 "requested_bytes": requested_bytes,
                 "used_bytes": used_bytes,
                 "limit_bytes": limit_bytes,
+            })),
+            E::ShardedUnsupported { operation, reason } => Some(serde_json::json!({
+                "operation": operation,
+                "group": "sharded",
+                "reason": reason,
+                "alternatives": [],
             })),
             E::UnsupportedOperation {
                 operation,

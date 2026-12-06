@@ -6,6 +6,8 @@
 //! processes) connect through `/run/nonodb.sock` (paths configurable via
 //! `NONODB_SOCK` i `NONODB_DATA`).
 
+#[cfg(test)]
+mod appendix_b_parity;
 mod analytics;
 mod audit;
 mod auth;

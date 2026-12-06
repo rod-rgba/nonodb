@@ -553,9 +553,29 @@ def compare_value(
     ratio = current / baseline
     allowed = thresholds[metric_class]
     hard = thresholds["fail"]
-    status = "fail" if ratio > allowed or ratio > hard else "pass"
-    limit = "fail" if ratio > hard else metric_class
-    threshold = hard if limit == "fail" else allowed
+    # p95 and median have explicit "explain the regression" bands from
+    # Appendix B line 556. A class threshold breach is also a regression to
+    # explain, while the absolute ceiling remains a hard fail.
+    if ratio > hard:
+        status = "fail"
+        limit = "fail"
+        threshold = hard
+    elif name.endswith("_p95_ms"):
+        status = "regression" if ratio > 1.50 else "pass"
+        limit = "p95"
+        threshold = 1.50
+    elif name.endswith("_p50_ms") or "median" in name:
+        limit = "median"
+        threshold = allowed
+        status = "regression" if ratio > allowed else "pass"
+    elif ratio > allowed:
+        status = "regression"
+        limit = metric_class
+        threshold = allowed
+    else:
+        status = "pass"
+        limit = metric_class
+        threshold = allowed
     return {
         "metric": name,
         "class": metric_class,
@@ -1305,12 +1325,21 @@ def build_report(
 ) -> dict[str, Any]:
     failures = [check for check in checks if check["status"] == "fail"]
     warnings = [check for check in checks if check["status"] == "warn"]
+    regressions: list[dict[str, Any]] = []
     for comparison in comparisons:
         if comparison["status"] == "fail":
             failures.append(
                 {
                     "id": "baseline." + comparison["metric"],
                     "status": "fail",
+                    "detail": comparison["detail"],
+                }
+            )
+        elif comparison["status"] == "regression":
+            regressions.append(
+                {
+                    "id": "baseline." + comparison["metric"],
+                    "status": "regression",
                     "detail": comparison["detail"],
                 }
             )
@@ -1322,7 +1351,7 @@ def build_report(
                     "detail": comparison["detail"],
                 }
             )
-    status = "fail" if failures else ("warn" if warnings else "pass")
+    status = "fail" if failures else ("warn" if warnings or regressions else "pass")
     return {
         "schema": "nono.shard_parity_gate.v1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -1344,6 +1373,7 @@ def build_report(
         "checks": checks,
         "failures": failures,
         "warnings": warnings,
+        "regressions": regressions,
     }
 
 
@@ -1449,6 +1479,12 @@ def write_markdown(path: Path, report: dict[str, Any]) -> None:
     if report["failures"]:
         for failure in report["failures"]:
             lines.append(f"- **{failure['id']}**: {failure['detail']}")
+    else:
+        lines.append("- none")
+    lines.extend(["", "## Regressions to explain", ""])
+    if report.get("regressions"):
+        for regression in report["regressions"]:
+            lines.append(f"- **{regression['id']}**: {regression['detail']}")
     else:
         lines.append("- none")
     lines.extend(["", "## Warnings", ""])

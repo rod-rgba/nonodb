@@ -14,9 +14,72 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "sharding-todo.md"
 OUT = ROOT / "docs" / "appendix-b-matrix.json"
 
+# Operations without a collection-scoped sharded implementation. Everything
+# else in sections 1-10 and 13-17 has a sharded path; section 11/12/14 are
+# handled explicitly because they mix global HTTP and sharded-specific pages.
+NO_SHARDED_PATH = {
+    1: {"batch", "find_and_modify", "write_batch"},
+    2: {"lookup", "explain_lookup", "explain", "cursor_aggregate", "watch"},
+    3: {"sql", "explain_sql", "$lookup cross-shard", "rollupy timeseries"},
+    4: {
+        "create_text_index", "drop_text_index", "list_text_indexes",
+        "create_fuzzy_index", "drop_fuzzy_index", "list_fuzzy_indexes",
+        "create_vector_index", "drop_vector_index", "list_vector_indexes",
+        "vector_search", "search", "search_all", "fuzzy", "hybrid_search",
+        "reindex", "index_status",
+    },
+    5: None,
+    6: None,
+    7: None,
+    8: None,
+    9: None,
+    10: set(),
+    11: {
+        "/v1/backups", "/v1/backups/jobs", "/v1/backups/jobs/:id/run",
+        "/v1/backups/keygen, /secret", "/v1/import",
+        "/v1/import/browse, /run, /status",
+        "/v1/restore/preflight, /v1/restore",
+        "Backup/restore verification: count, checksum, katalog, brakujące shardy",
+    },
+    12: None,
+    13: {
+        "listCollections", "create, drop", "find, getMore, killCursors",
+        "insert, update, delete, findAndModify", "count, distinct, aggregate",
+        "createIndexes, listIndexes, dropIndexes",
+        "listDatabases, dbStats, collStats", "Transakcje cross-shard",
+    },
+    14: {
+        "Playground SQL", "Database export/import", "Backups", "Import",
+        "Eventing", "Streams", "Graph", "Replication", "Cluster",
+        "Collection Changes", "Collection Search", "Collection Metrics",
+        "Collection Settings", "Collection History",
+        "Collection Import JSON/NDJSON/CSV", "Bulk delete / bulk set field",
+    },
+    15: set(),
+    16: set(),
+    17: {"backup/restore czas i rozmiar", "replication lag"},
+}
+
+# HTTP/database pages in sections 11/14 that are genuinely global.
+GLOBAL_HTTP_PATHS = {
+    11: {
+        "/healthz, /readyz, /readyz/write", "/metrics, /metrics/prometheus",
+        "/v1/capabilities", "/v1/server", "/v1/network, firewall", "/v1/auth",
+    },
+}
+
 
 def clean(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip()).rstrip(".")
+
+
+def capability_for(section: int, name: str) -> str:
+    if section in GLOBAL_HTTP_PATHS and name in GLOBAL_HTTP_PATHS[section]:
+        return "tak"
+    unsupported = NO_SHARDED_PATH.get(section)
+    if unsupported is None:
+        return "nie"
+    return "nie" if name in unsupported else "tak"
 
 
 def main() -> None:
@@ -56,6 +119,7 @@ def main() -> None:
                     "performance": True,
                     "surface": "gate",
                     "expected": "gate_threshold",
+                    "capability": "n/a",
                     "status": "pending",
                     "evidence": [],
                 }
@@ -86,6 +150,7 @@ def main() -> None:
                 "performance": performance,
                 "surface": surface,
                 "expected": "parity_or_typed_error",
+                "capability": capability_for(section, name),
                 "status": "pending",
                 "evidence": [],
             }
@@ -95,6 +160,9 @@ def main() -> None:
     assert len(per_section) == 17, f"expected 17 sections, got {len(per_section)}"
     assert thresholds == 5, f"expected 5 gate thresholds, got {thresholds}"
     assert len({row["id"] for row in records}) == 219
+    assert all(row.get("capability") in ("tak", "nie", "n/a") for row in records)
+    assert sum(row["capability"] == "tak" for row in records) > 0
+    assert sum(row["capability"] == "nie" for row in records) > 0
     expected_per_section = {
         1: 10, 2: 8, 3: 5, 4: 21, 5: 19, 6: 5, 7: 12, 8: 16, 9: 10,
         10: 12, 11: 14, 12: 12, 13: 9, 14: 30, 15: 8, 16: 10, 17: 13,

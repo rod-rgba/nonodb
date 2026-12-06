@@ -225,8 +225,11 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     hash
 }
 
-fn cache_scope(name: &str) -> u64 {
-    fnv1a64(name.as_bytes())
+fn cache_scope(env: &Env, name: &str) -> u64 {
+    // Every shard uses the same logical collection name (`docs`). The decoded
+    // bucket cache must therefore include the environment identity, otherwise
+    // concurrent shard reads share rows by bucket number.
+    fnv1a64(format!("{}:{}", env_identity(env), name).as_bytes())
 }
 
 fn bucket_key(id: u64) -> Vec<u8> {
@@ -2425,7 +2428,7 @@ fn matching_located_filter(
     let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
         return Ok(Some(Vec::new()));
     };
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     if let Some(locators) = locate_filter_sealed(rtxn, env, name, filter)? {
         use std::collections::HashMap;
         let mut grouped: HashMap<u64, Vec<(usize, Locator)>> = HashMap::new();
@@ -2767,7 +2770,7 @@ fn existing_batch_entries_txn(
 }
 
 fn existing_batch_entries(env: &Env, name: &str, ids: &[String]) -> Result<Vec<BatchIdCheck>> {
-    let cache_key = cache_scope(name);
+    let cache_key = cache_scope(env, name);
     let sequential = || -> Result<Vec<BatchIdCheck>> {
         let rtxn = env.read_txn()?;
         let Some(db) = env.open_database::<Bytes, Bytes>(&rtxn, Some(&db_name(name)))? else {
@@ -2941,7 +2944,7 @@ pub(crate) fn insert_batch_borrowed(
     let checks = if trusted_inserts() {
         trusted_batch_checks(&ids)
     } else {
-        existing_batch_entries_txn(env, name, cache_scope(name), &*wtxn, &db, &ids)?
+        existing_batch_entries_txn(env, name, cache_scope(env, name), &*wtxn, &db, &ids)?
     };
     let mut seen = std::collections::HashSet::with_capacity(ids.len());
     for (id, (_, _, duplicate)) in ids.iter().zip(checks) {
@@ -3071,7 +3074,7 @@ pub fn insert_batch(
             let checks = if trusted_inserts() {
                 trusted_batch_checks(&ids)
             } else {
-                existing_batch_entries_txn(env, name, cache_scope(name), &*wtxn, &db, &ids)?
+                existing_batch_entries_txn(env, name, cache_scope(env, name), &*wtxn, &db, &ids)?
             };
             let mut seen = std::collections::HashSet::with_capacity(ids.len());
             for (id, (_, _, duplicate)) in ids.iter().zip(checks) {
@@ -4030,7 +4033,7 @@ pub fn find_by_id_cached(
     let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
         return Ok(None);
     };
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     if cache.missing.contains(id) {
         return Ok(None);
     }
@@ -4140,7 +4143,7 @@ pub(crate) fn find_by_id_in_db_mode(
     if let Some(raw) = db.get(rtxn, &raw_doc_key(raw_bucket))? {
         return Ok(Some(serde_json::from_slice(raw)?));
     }
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     for locator in read_id_locators(rtxn, db, id)? {
         let Some(row) = read_doc_at(env, name, scope, rtxn, db, locator)? else {
             continue;
@@ -4173,7 +4176,7 @@ pub(crate) fn find_many_by_ids(
     let Some(db) = env.open_database::<Bytes, Bytes>(txn, Some(&db_name(name)))? else {
         return Ok(std::collections::HashMap::new());
     };
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let mut candidates: Vec<(String, Vec<Locator>)> = Vec::with_capacity(ids.len());
     for id in ids {
         let mut locators = Vec::new();
@@ -4223,7 +4226,7 @@ pub fn replace_by_id(
     doc: &Map<String, Value>,
 ) -> Result<()> {
     let db = env.create_database::<Bytes, Bytes>(wtxn, Some(&db_name(name)))?;
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let Some((locator, _)) = find_located_id(env, name, scope, &*wtxn, &db, id)? else {
         return Err(Error::Query(format!("document `{id}` disappeared")));
     };
@@ -9090,7 +9093,7 @@ fn plan_update(
     let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
         return Err(corrupt("missing columnar database"));
     };
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let exact = if multi { None } else { exact_id_filter(filter) };
     let direct = match &exact {
         Some(id) => find_located_id(env, name, scope, rtxn, &db, id)?,
@@ -9346,7 +9349,7 @@ pub(crate) fn update_ids_with_changes(
     let Some(db) = env.open_database::<Bytes, Bytes>(wtxn, Some(&db_name(name)))? else {
         return Ok((0, 0, Vec::new()));
     };
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let mut candidates: Vec<(&String, Vec<Locator>)> = Vec::with_capacity(ids.len());
     for id in ids {
         let guard_locator = db
@@ -9429,7 +9432,7 @@ pub(crate) fn update_id_fast(
         Some(locator) => vec![locator],
         None => read_id_locators(&*wtxn, &db, id)?,
     };
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     // Decode only the requested row instead of the whole sealed bucket.
     let owned = id.to_string();
     let candidates = [(&owned, locators.clone())];
@@ -9534,7 +9537,7 @@ pub(crate) fn delete_ids_with_docs(
         return Ok(Vec::new());
     };
     mark_has_deletions(env, name, &db, wtxn)?;
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let mut removed = Vec::new();
     let mut compact_buckets: std::collections::HashMap<u64, bool> =
         std::collections::HashMap::new();
@@ -9666,7 +9669,7 @@ pub(crate) fn find_located_doc(
     let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
         return Ok(None);
     };
-    find_located_id(env, name, cache_scope(name), rtxn, &db, id)
+    find_located_id(env, name, cache_scope(env, name), rtxn, &db, id)
 }
 
 /// Cheap existence probe for ids that have a direct guard, open-doc or raw
@@ -9870,7 +9873,7 @@ pub(crate) fn delete_id_projected(
         return Ok(None);
     };
     mark_has_deletions(env, name, &db, wtxn)?;
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let guard_locator = db
         .get(&*wtxn, &guard_key(id))?
         .map(decode_raw_locator)
@@ -9987,7 +9990,7 @@ pub(crate) fn delete_with_docs(
         return Ok(Vec::new());
     };
     mark_has_deletions(env, name, &db, wtxn)?;
-    let scope = cache_scope(name);
+    let scope = cache_scope(env, name);
     let exact = if multi { None } else { exact_id_filter(filter) };
     let direct = match &exact {
         Some(id) => find_located_id(env, name, scope, &*wtxn, &db, id)?,

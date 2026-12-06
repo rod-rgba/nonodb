@@ -34,6 +34,7 @@
       "performance": true,
       "surface": "gate",
       "expected": "gate_threshold",
+      "capability": "n/a",
       "status": "pending",
       "evidence": []
     },
@@ -48,6 +49,7 @@
       "performance": true,
       "surface": "gate",
       "expected": "gate_threshold",
+      "capability": "n/a",
       "status": "pending",
       "evidence": []
     },
@@ -62,6 +64,7 @@
       "performance": true,
       "surface": "gate",
       "expected": "gate_threshold",
+      "capability": "n/a",
       "status": "pending",
       "evidence": []
     },
@@ -76,6 +79,7 @@
       "performance": true,
       "surface": "gate",
       "expected": "gate_threshold",
+      "capability": "n/a",
       "status": "pending",
       "evidence": []
     },
@@ -90,6 +94,7 @@
       "performance": true,
       "surface": "gate",
       "expected": "gate_threshold",
+      "capability": "n/a",
       "status": "pending",
       "evidence": []
     },
@@ -104,6 +109,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -118,6 +124,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -132,6 +139,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -146,6 +154,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -160,6 +169,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -174,6 +184,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -188,6 +199,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -202,6 +214,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -216,6 +229,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -230,6 +244,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -244,6 +259,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -258,6 +274,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -272,6 +289,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -286,6 +304,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -300,6 +319,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -314,6 +334,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -328,6 +349,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -342,6 +364,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -356,6 +379,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -370,6 +394,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -384,6 +409,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -398,6 +424,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -412,6 +439,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -426,6 +454,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -440,6 +469,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -454,6 +484,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -468,6 +499,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -482,6 +514,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -496,6 +529,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -510,6 +544,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -524,6 +559,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -538,6 +574,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -552,6 +589,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -566,6 +604,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -580,6 +619,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -594,6 +634,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -608,6 +649,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -622,6 +664,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -636,6 +679,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -650,6 +694,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -664,6 +709,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -678,6 +724,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -692,6 +739,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -706,6 +754,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -720,6 +769,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -734,6 +784,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -748,6 +799,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -762,6 +814,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -776,6 +829,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -790,6 +844,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -804,6 +859,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -818,6 +874,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -832,6 +889,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -846,6 +904,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -860,6 +919,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -874,6 +934,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -888,6 +949,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -902,6 +964,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -916,6 +979,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -930,6 +994,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -944,6 +1009,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -958,6 +1024,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -972,6 +1039,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -986,6 +1054,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1000,6 +1069,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1014,6 +1084,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1028,6 +1099,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1042,6 +1114,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1056,6 +1129,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1070,6 +1144,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1084,6 +1159,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1098,6 +1174,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1112,6 +1189,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1126,6 +1204,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1140,6 +1219,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1154,6 +1234,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1168,6 +1249,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1182,6 +1264,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1196,6 +1279,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1210,6 +1294,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1224,6 +1309,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1238,6 +1324,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1252,6 +1339,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1266,6 +1354,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1280,6 +1369,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1294,6 +1384,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1308,6 +1399,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1322,6 +1414,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1336,6 +1429,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1350,6 +1444,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1364,6 +1459,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1378,6 +1474,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1392,6 +1489,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1406,6 +1504,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1420,6 +1519,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1434,6 +1534,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1448,6 +1549,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1462,6 +1564,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1476,6 +1579,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1490,6 +1594,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1504,6 +1609,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1518,6 +1624,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1532,6 +1639,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1546,6 +1654,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1560,6 +1669,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1574,6 +1684,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1588,6 +1699,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1602,6 +1714,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1616,6 +1729,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1630,6 +1744,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1644,6 +1759,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1658,6 +1774,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1672,6 +1789,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1686,6 +1804,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1700,6 +1819,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1714,6 +1834,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1728,6 +1849,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1742,6 +1864,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1756,6 +1879,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1770,6 +1894,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1784,6 +1909,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1798,6 +1924,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1812,6 +1939,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1826,6 +1954,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -1840,6 +1969,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1854,6 +1984,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1868,6 +1999,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1882,6 +2014,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1896,6 +2029,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1910,6 +2044,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1924,6 +2059,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1938,6 +2074,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1952,6 +2089,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1966,6 +2104,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1980,6 +2119,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -1994,6 +2134,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2008,6 +2149,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2022,6 +2164,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2036,6 +2179,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2050,6 +2194,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2064,6 +2209,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2078,6 +2224,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2092,6 +2239,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2106,6 +2254,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2120,6 +2269,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2134,6 +2284,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2148,6 +2299,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2162,6 +2314,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2176,6 +2329,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2190,6 +2344,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2204,6 +2359,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2218,6 +2374,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2232,6 +2389,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2246,6 +2404,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2260,6 +2419,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2274,6 +2434,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2288,6 +2449,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2302,6 +2464,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2316,6 +2479,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2330,6 +2494,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2344,6 +2509,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2358,6 +2524,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2372,6 +2539,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2386,6 +2554,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2400,6 +2569,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2414,6 +2584,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2428,6 +2599,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2442,6 +2614,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2456,6 +2629,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2470,6 +2644,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2484,6 +2659,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2498,6 +2674,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2512,6 +2689,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2526,6 +2704,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2540,6 +2719,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2554,6 +2734,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2568,6 +2749,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2582,6 +2764,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2596,6 +2779,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2610,6 +2794,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2624,6 +2809,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2638,6 +2824,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2652,6 +2839,7 @@
       "performance": true,
       "surface": "http",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -2666,6 +2854,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2680,6 +2869,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2694,6 +2884,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2708,6 +2899,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2722,6 +2914,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2736,6 +2929,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2750,6 +2944,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2764,6 +2959,7 @@
       "performance": false,
       "surface": "regression",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2778,6 +2974,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2792,6 +2989,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2806,6 +3004,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2820,6 +3019,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2834,6 +3034,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2848,6 +3049,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2862,6 +3064,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2876,6 +3079,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2890,6 +3094,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2904,6 +3109,7 @@
       "performance": false,
       "surface": "api",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2918,6 +3124,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2932,6 +3139,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2946,6 +3154,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2960,6 +3169,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2974,6 +3184,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -2988,6 +3199,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -3002,6 +3214,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -3016,6 +3229,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -3030,6 +3244,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -3044,6 +3259,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
@@ -3058,6 +3274,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -3072,6 +3289,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     },
@@ -3086,6 +3304,7 @@
       "performance": true,
       "surface": "performance",
       "expected": "parity_or_typed_error",
+      "capability": "tak",
       "status": "pending",
       "evidence": []
     }

@@ -560,6 +560,8 @@ Różne shardy to różne `Env`, więc mogą pisać równolegle.
 
 ## Appendix B — Macierz wszystkich funkcji: czy działa i czy nie pogarsza parametrów
 
+Jawne luki capability: [`sharding-capability-gaps.md`](sharding-capability-gaps.md).
+
 Dla każdej funkcji obowiązują dwa testy:
 
 - **F — funkcjonalny:** wynik identyczny z single-collection na tym samym zbiorze,
