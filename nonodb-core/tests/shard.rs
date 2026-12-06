@@ -788,6 +788,36 @@ fn sharded_lookup_matches_single_on_ten_shards() {
     let (single_rows, single_stats) = single.lookup_fields_report(&by, &values, None).unwrap();
     let (sharded_rows, sharded_stats) = sharded.lookup_fields_report(&by, &values, None).unwrap();
     assert_eq!(sharded_rows, single_rows);
+    // Compare the exact JSON token order and numeric/JSON type shape too, not
+    // only object equality (serde_json maps are key-sorted without
+    // `preserve_order`; both paths must still serialize byte-for-byte alike).
+    fn shape(value: &Value) -> Value {
+        match value {
+            Value::Null => json!("null"),
+            Value::Bool(_) => json!("bool"),
+            Value::String(_) => json!("string"),
+            Value::Number(number) if number.is_i64() => json!("i64"),
+            Value::Number(number) if number.is_u64() => json!("u64"),
+            Value::Number(_) => json!("f64"),
+            Value::Array(items) => json!(["array", items.iter().map(shape).collect::<Vec<_>>()]),
+            Value::Object(map) => json!([
+                "object",
+                map.iter()
+                    .map(|(key, value)| json!([key, shape(value)]))
+                    .collect::<Vec<_>>()
+            ]),
+        }
+    }
+    fn row_shape(value: &Option<Value>) -> Value {
+        value.as_ref().map(shape).unwrap_or_else(|| json!("null"))
+    }
+    for (single_row, sharded_row) in single_rows.iter().zip(&sharded_rows) {
+        assert_eq!(
+            serde_json::to_string(single_row).unwrap(),
+            serde_json::to_string(sharded_row).unwrap()
+        );
+        assert_eq!(row_shape(single_row), row_shape(sharded_row));
+    }
     assert_eq!(sharded_stats.found, single_stats.found);
     assert_eq!(sharded_stats.missing, single_stats.missing);
     assert_eq!(sharded_stats.selected_index, "_id_");

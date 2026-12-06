@@ -18,9 +18,9 @@ OUT = ROOT / "docs" / "appendix-b-matrix.json"
 # else in sections 1-10 and 13-17 has a sharded path; section 11/12/14 are
 # handled explicitly because they mix global HTTP and sharded-specific pages.
 NO_SHARDED_PATH = {
-    1: {"batch", "find_and_modify", "write_batch"},
-    2: {"lookup", "explain_lookup", "explain", "cursor_aggregate", "watch"},
-    3: {"sql", "explain_sql", "$lookup cross-shard", "rollupy timeseries"},
+    1: {"batch", "write_batch"},
+    2: {"explain", "cursor_aggregate", "watch"},
+    3: {"sql", "explain_sql", "Cross-shard $lookup", "timeseries rollups"},
     4: {
         "unique index",
         "create_text_index", "drop_text_index", "list_text_indexes",
@@ -30,7 +30,7 @@ NO_SHARDED_PATH = {
         "reindex", "index_status",
     },
     5: None,
-    6: None,
+    6: {"History after a metaField/time change in timeseries"},
     7: None,
     8: None,
     9: None,
@@ -40,21 +40,21 @@ NO_SHARDED_PATH = {
         "/v1/backups/keygen, /secret", "/v1/import",
         "/v1/import/browse, /run, /status",
         "/v1/restore/preflight, /v1/restore",
-        "Backup/restore verification: count, checksum, katalog, brakujące shardy",
+        "Backup/restore verification: count, checksum, catalog, missing shards",
     },
     12: None,
     13: {
         "listCollections", "create, drop", "find, getMore, killCursors",
         "insert, update, delete, findAndModify", "count, distinct, aggregate",
         "createIndexes, listIndexes, dropIndexes",
-        "listDatabases, dbStats, collStats", "Transakcje cross-shard",
+        "listDatabases, dbStats, collStats", "Cross-shard transactions",
     },
     14: {
         "Playground SQL", "Dashboard", "Storage", "Database settings",
         "Database export/import", "Backups", "Import",
         "Eventing", "Streams", "Graph", "Replication", "Cluster",
         "Collection Changes", "Collection Search", "Collection Metrics",
-        "Collection Settings", "Collection History",
+        "Collection Settings", "Collection Export JSON/CSV",
         "Collection Import JSON/NDJSON/CSV", "Bulk delete / bulk set field",
     },
     15: set(),
@@ -87,7 +87,9 @@ def capability_for(section: int, name: str) -> str:
 def main() -> None:
     source = DOC.read_text(encoding="utf-8")
     appendix = source[source.index("## Appendix B") :]
-    appendix = appendix[: appendix.index("## Znane słabe punkty")]
+    end_markers = ("## Known weaknesses / risks", "## Znane słabe punkty")
+    end = min(appendix.index(marker) for marker in end_markers if marker in appendix)
+    appendix = appendix[:end]
 
     section: int | None = None
     title = ""
@@ -128,7 +130,7 @@ def main() -> None:
                 }
             )
             continue
-        name = clean(raw.split(" — ", 1)[0]).replace("`", "")
+        name = clean(re.split(r"\s+(?:—|-)\s+", raw, maxsplit=1)[0]).replace("`", "")
         per_section[section] = per_section.get(section, 0) + 1
         functional = section in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16)
         performance = "F/P" in raw or section == 17

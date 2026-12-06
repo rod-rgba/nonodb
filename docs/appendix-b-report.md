@@ -1,16 +1,16 @@
 # Appendix B — acceptance report (option C)
 
 Matrix: `docs/appendix-b-matrix.json` (219 records).
-Primary functional artifact: `data/appendix-b/functional-results-1m.json` (SHA256 `cf358316e7a52fb50bcfa33ab6ba1e8c906370a567e8291a674071f8c1b00ca4`).
-Artifact/log evidence for sections 15-17 and gates: `data/appendix-b/acceptance-results.json` (SHA256 `7db03b900705386069cef53de2a9fc0b7027021f8d40f0bc40e228d6a070f25c`).
+Primary functional artifact: `data/appendix-b/functional-results-1m.json` (SHA256 `c1325712d96b5f99b9159d891007922d716dca3eeeeb179dca65d1ff91218197`).
+Artifact/log evidence for sections 15-17 and gates: `data/appendix-b/acceptance-results.json` (SHA256 `b12a2260e0563b325bb4d23dfe8f84ec8d5461b58bd29157016d9cdc9238bba4`).
 Original-baseline gate ratios: `data/appendix-b/gate-original-baseline-comparison.json` (SHA256 `c898b4bb66ae9aab59c66b1cf1ccd4206e27392b44a2abb3eea4fa088490a000`), computed from `shard-gate-1m.json` medians and the restored `single-1m-baseline.json`.
 
 ## Summary
 
 | category | count |
 |---|---:|
-| parity | **52** |
-| unsupported_operation | **145** |
+| parity | **60** |
+| unsupported_operation | **137** |
 | FAIL | **22** |
 | **total** | **219** |
 
@@ -67,13 +67,13 @@ python3 scripts/build_appendix_b_report.py
 | s01-003 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"v": {"$gte": 100}}, "limit": 5000, "op": "find", "sort": [["v", 1]]}} |
 | s01-004 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "d0000100"}, "op": "find_one"}} |
 | s01-005 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "d0000200"}, "op": "find"}} |
-| s01-006 | 1 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: find_and_modify not supported (sharded_point_reader_not_wired)", "mode": "expected_error"} |
+| s01-006 | 1 | tak | **parity** | functional: parity {"value": {"_id": "d0000300", "fam": true, "g": "g11", "status": "paid", "ts": 1700000000300, "v": 300}} |
 | s01-007 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "d0000201"}, "op": "find"}} |
 | s01-008 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"status": "paid"}, "op": "count"}} |
 | s01-009 | 1 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: batch not supported (single_read_txn_cannot_span_shards)", "mode": "expected_error"} |
 | s01-010 | 1 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: write_batch not supported (cross_shard_atomicity_not_wired)", "mode": "expected_error"} |
-| s02-001 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: lookup not supported (sharded_point_reader_not_wired)", "mode": "expected_error", "op": "lookup"} |
-| s02-002 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: explain_lookup not supported (sharded_point_reader_not_wired)", "mode": "expected_error", "op": "explain_lookup"} |
+| s02-001 | 2 | tak | **parity** | functional: parity {"payload": {"op": "lookup", "values": ["d0000001", "d0000002", "missing"]}} |
+| s02-002 | 2 | tak | **parity** | functional: parity {"selected_index": "_id_"} |
 | s02-003 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: explain not supported (no_global_plan)", "mode": "expected_error", "op": "explain"} |
 | s02-004 | 2 | tak | **parity** | functional: parity {"pages": 5000} |
 | s02-005 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: cursor_aggregate not supported (aggregate_cursor_needs_catalog_resume_token)", "mode": "expected_error", "op": "cursor_aggregate"} |
@@ -125,11 +125,11 @@ python3 scripts/build_appendix_b_report.py
 | s05-017 | 5 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: graph_rebuild_status not supported (cross_shard_traversal)", "mode": "expected_error", "op": "graph_rebuild_status"} |
 | s05-018 | 5 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: cancel_graph_rebuild not supported (cross_shard_traversal)", "mode": "expected_error", "op": "cancel_graph_rebuild"} |
 | s05-019 | 5 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: cypher not supported (cross_shard_traversal)", "mode": "expected_error", "op": "cypher"} |
-| s06-001 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: history not supported (sharded_point_reader_not_wired)", "mode": "expected_error", "op": "history"} |
-| s06-002 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_version not supported (sharded_point_reader_not_wired)", "mode": "expected_error", "op": "get_version"} |
-| s06-003 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_history not supported (catalog_history_not_wired)", "mode": "expected_error", "op": "set_collection_history"} |
-| s06-004 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_history not supported (catalog_history_not_wired)", "mode": "expected_error", "op": "get_collection_history"} |
-| s06-005 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: history not supported (sharded_point_reader_not_wired)", "mode": "expected_error", "op": "history"} |
+| s06-001 | 6 | tak | **parity** | functional: parity {"revisions": 1} |
+| s06-002 | 6 | tak | **parity** | functional: parity {"rev": 1} |
+| s06-003 | 6 | tak | **parity** | functional: parity {"max_versions": 5} |
+| s06-004 | 6 | tak | **parity** | functional: parity {"max_versions": 5} |
+| s06-005 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`)", "mode": "expected_error"} |
 | s07-001 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_timeseries not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "get_collection_timeseries"} |
 | s07-002 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_columnar not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "get_collection_columnar"} |
 | s07-003 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_columnar not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "set_collection_columnar"} |
@@ -168,7 +168,7 @@ python3 scripts/build_appendix_b_report.py
 | s09-008 | 9 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: list_webhook_deliveries not supported (no_global_sequence)", "mode": "expected_error", "op": "list_webhook_deliveries"} |
 | s09-009 | 9 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: retry_webhook_delivery not supported (no_global_sequence)", "mode": "expected_error", "op": "retry_webhook_delivery"} |
 | s09-010 | 9 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_subscription not supported (no_global_sequence)", "mode": "expected_error", "op": "create_subscription"} |
-| s10-001 | 10 | tak | **parity** | functional: parity {"sharded": {"catalog_version": 1, "columnar": {"bucket_max_bytes": 65536, "bucket_max_docs": 64, "compression": "balanced", "storage": "segment"}, "health": {"active_catalog_version": 1, "repair_required": false, "shards_failed": 0, "sh... |
+| s10-001 | 10 | tak | **parity** | functional: parity {"sharded": {"catalog_version": 2, "columnar": {"bucket_max_bytes": 65536, "bucket_max_docs": 64, "compression": "balanced", "storage": "segment"}, "health": {"active_catalog_version": 2, "repair_required": false, "shards_failed": 0, "sh... |
 | s10-002 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: database_stats not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-003 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_quota not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-004 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_quota not supported (database contains sharded collections)", "mode": "expected_error"} |
@@ -241,8 +241,8 @@ python3 scripts/build_appendix_b_report.py
 | s14-024 | 14 | tak | **parity** | functional: parity {"schema_fields": ["_id", "g", "status", "ts", "v"]} |
 | s14-025 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "get_collection_metrics", "path": "/v1/exec"} |
 | s14-026 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "get_collection_columnar", "path": "/v1/exec"} |
-| s14-027 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "get_collection_history", "path": "/v1/exec"} |
-| s14-028 | 14 | tak | **FAIL** | backlog: JSON rows were exercised, not CSV without offset (T17b) |
+| s14-027 | 14 | tak | **parity** | functional: parity {"max_versions": 5} |
+| s14-028 | 14 | nie | **FAIL** | backlog: JSON rows were exercised, not CSV without offset (T17b) |
 | s14-029 | 14 | nie | **unsupported_operation** | functional: http_expected_error {"mode": "http_expected_error", "path": "/v1/import"} |
 | s14-030 | 14 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: update not supported (without exact `_id` touches multiple shards (multi=true))", "mode": "expected_error"} |
 | s15-001 | 15 | tak | **parity** | artifact: parity-gate-final.log |
@@ -271,7 +271,7 @@ python3 scripts/build_appendix_b_report.py
 | s17-006 | 17 | tak | **parity** | artifact: 1M write_update_single p50=0.935ms p95=1.388ms n=200; write_delete_single p50=1.089ms p95=1.587ms n=1000; write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true)); write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true)); 100M update write_update_single p50=0.842ms p95=1.134ms n=200; delete write_delete_single p50=1.085ms p95=1.661ms n=1000 |
 | s17-007 | 17 | tak | **parity** | artifact: 1M write_index_build ms=3040.877; 100M write_index_build ms=246707.747 |
 | s17-008 | 17 | tak | **FAIL** | backlog T19b: real fuzzy/vector was not exercised beyond the capability probe |
-| s17-009 | 17 | nie | **unsupported_operation** | artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013) |
+| s17-009 | 17 | tak | **unsupported_operation** | artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013) |
 | s17-010 | 17 | nie | **unsupported_operation** | artifact: replication HTTP 501 typed unsupported (s12-001) |
 | s17-011 | 17 | tak | **FAIL** | backlog T19b: CPU/RSS measured only at 1M; 100M CPU/RSS missing |
 | s17-012 | 17 | tak | **parity** | artifact: shard_bench 1M/100M read+write logs contain no Error/panic/OOM/timeout |

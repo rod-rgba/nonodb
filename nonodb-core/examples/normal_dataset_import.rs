@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use nonodb_core::columnar::Settings as ColumnarSettings;
 use nonodb_core::shard::{ShardOptions, ShardedCollection};
-use nonodb_core::{CollectionProfile, Store};
+use nonodb_core::{CollectionProfile, IndexSpec, Store};
 use serde_json::{json, Value};
 
 fn doc(index: usize) -> Value {
@@ -50,6 +50,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(64usize * 1024 * 1024 * 1024);
+    let benchmark_index =
+        (std::env::var("IMPORT_INDEX").ok().as_deref() == Some("1")).then(|| IndexSpec {
+            name: "by_status_ts".into(),
+            fields: vec!["status".into(), "ts".into()],
+            directions: vec![1, -1],
+            unique: false,
+            sparse: false,
+            partial_filter_expression: None,
+            include: Vec::new(),
+            geo: false,
+        });
     if profile == "sharded" {
         let sharded = ShardedCollection::create(
             dir,
@@ -74,6 +85,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     started.elapsed().as_secs_f64()
                 );
             }
+        }
+        if std::env::var("IMPORT_SEAL").ok().as_deref() == Some("1") {
+            sharded.seal()?;
+            sharded.compact()?;
+        }
+        if let Some(spec) = &benchmark_index {
+            sharded.create_index(spec)?;
         }
         let stats = sharded.stats()?;
         println!(
@@ -118,6 +136,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     store.force_sync()?;
+    if std::env::var("IMPORT_SEAL").ok().as_deref() == Some("1") {
+        store.seal_columnar(name)?;
+        store.compact_columnar(name)?;
+    }
+    if let Some(spec) = &benchmark_index {
+        coll.create_indexes(std::slice::from_ref(spec))?;
+        store.force_sync()?;
+    }
     let elapsed = started.elapsed().as_secs_f64();
     let txn = store.read_txn()?;
     let stats = coll.storage_stats(&txn)?;

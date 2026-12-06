@@ -210,6 +210,20 @@ def supported_cases(h: Harness) -> None:
     h.exec({"op": "delete", "coll": "single", "filter": {"_id": "d0000201"}})
     h.exec({"op": "delete", "coll": "sharded", "filter": {"_id": "d0000201"}})
     h.parity("s01-007", {"op": "find", "filter": {"_id": "d0000201"}})
+    fam = {"op": "find_and_modify", "filter": {"_id": "d0000300"}, "update": {"$set": {"fam": True}}, "new": True}
+    single_fam, sharded_fam = h.both({**fam, "coll": "single"}, {**fam, "coll": "sharded"})
+    assert single_fam == sharded_fam, f"find_and_modify differs: {single_fam!r} {sharded_fam!r}"
+    h.record("s01-006", "pass", {"mode": "parity", "value": sharded_fam["value"]})
+
+    lookup = {"op": "lookup", "values": ["d0000001", "d0000002", "missing"]}
+    h.parity("s02-001", lookup)
+    explain_lookup = {"op": "explain_lookup", "values": ["d0000001", "missing"]}
+    single_plan, sharded_plan = h.both(
+        {**explain_lookup, "coll": "single"}, {**explain_lookup, "coll": "sharded"}
+    )
+    for key in ("selected_index", "index", "covering", "key_counts", "found", "missing"):
+        assert single_plan[key] == sharded_plan[key], f"explain_lookup {key}: {single_plan} {sharded_plan}"
+    h.record("s02-002", "pass", {"mode": "parity", "selected_index": sharded_plan["selected_index"]})
 
     # 2. cursor_find works; get_more/close are exercised by draining it.
     drain_limit = min(h.rows, 5_000)
@@ -219,6 +233,41 @@ def supported_cases(h: Harness) -> None:
     h.record("s02-004", "pass", {"mode": "parity", "pages": len(single_ids)})
     h.record("s02-006", "pass", {"mode": "parity", "rows": len(single_ids)})
     h.record("s02-007", "pass", {"mode": "parity", "rows": len(single_ids)})
+
+    history_meta = {"op": "set_collection_history", "max_versions": 5}
+    single_meta, sharded_meta = h.both(
+        {**history_meta, "coll": "single"}, {**history_meta, "coll": "sharded"}
+    )
+    assert single_meta["max_versions"] == sharded_meta["max_versions"] == 5
+    h.record("s06-003", "pass", {"mode": "parity", "max_versions": 5})
+    read_meta = {"op": "get_collection_history"}
+    single_meta, sharded_meta = h.both(
+        {**read_meta, "coll": "single"}, {**read_meta, "coll": "sharded"}
+    )
+    assert single_meta["max_versions"] == sharded_meta["max_versions"] == 5
+    h.record("s06-004", "pass", {"mode": "parity", "max_versions": 5})
+    for coll in ("single", "sharded"):
+        h.exec({"op": "update", "coll": coll, "filter": {"_id": "d0000301"}, "update": {"$set": {"hist": True}}})
+    history_payload = {"op": "history", "id": "d0000301", "include_docs": True}
+    single_history, sharded_history = h.both(
+        {**history_payload, "coll": "single"}, {**history_payload, "coll": "sharded"}
+    )
+    def history_shape(value: Any) -> Any:
+        return [
+            {"op": entry["op"], "deleted": entry["deleted"], "doc": entry.get("doc")}
+            for entry in value["revisions"]
+        ]
+    assert history_shape(single_history) == history_shape(sharded_history), (
+        f"history differs: {single_history!r} {sharded_history!r}"
+    )
+    h.record("s06-001", "pass", {"mode": "parity", "revisions": len(sharded_history["revisions"])})
+    rev = single_history["revisions"][0]["rev"]
+    version_payload = {"op": "get_version", "id": "d0000301", "version": rev}
+    single_version, sharded_version = h.both(
+        {**version_payload, "coll": "single"}, {**version_payload, "coll": "sharded"}
+    )
+    assert history_shape({"revisions": [single_version]}) == history_shape({"revisions": [sharded_version]})
+    h.record("s06-002", "pass", {"mode": "parity", "rev": rev})
 
     # 3. aggregate
     pipeline = [
@@ -269,6 +318,7 @@ def special_error_cases(h: Harness) -> None:
         assert exc.code == "unsupported_operation", exc
         assert exc.message.startswith("sharded: create_collection not supported"), exc.message
         h.record("s03-005", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
+        h.record("s06-005", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
     else:
         raise AssertionError("sharded timeseries unexpectedly succeeded")
 
@@ -494,7 +544,12 @@ def gui_cases(h: Harness) -> None:
     h.record("s14-024", "pass", {"mode": "parity", "schema_fields": sorted(schema(schema_docs[0]))})
     capability_error("s14-025", "get_collection_metrics")
     capability_error("s14-026", "get_collection_columnar")
-    capability_error("s14-027", "get_collection_history")
+    single_history_meta, sharded_history_meta = h.both(
+        {"op": "get_collection_history", "coll": "single"},
+        {"op": "get_collection_history", "coll": "sharded"},
+    )
+    assert single_history_meta["max_versions"] == sharded_history_meta["max_versions"]
+    h.record("s14-027", "pass", {"mode": "parity", "max_versions": sharded_history_meta["max_versions"]})
     export_docs = h.both(
         {"op": "find", "coll": "single", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000},
         {"op": "find", "coll": "sharded", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000},
@@ -516,7 +571,6 @@ def gui_cases(h: Harness) -> None:
 def unsupported_cases(h: Harness) -> None:
     # Request shapes are intentionally minimal but valid for deserialization.
     cases = {
-        "s01-006": {"op": "find_and_modify", "filter": {"_id": "d1"}, "update": {"$set": {"v": 1}}},
         "s01-009": {"op": "batch", "ops": [{"op": "count", "coll": "sharded"}]},
         "s01-010": {"op": "write_batch", "ops": [{"op": "insert", "coll": "sharded", "doc": {"_id": "x"}}]},
     }
@@ -528,8 +582,7 @@ def unsupported_cases(h: Harness) -> None:
     # typed, documented error per matrix row without inventing a fake payload
     # for every feature.
     simple = {
-        "s02-001": "lookup", "s02-002": "explain_lookup", "s02-003": "explain",
-        "s02-005": "cursor_aggregate", "s02-008": "watch",
+        "s02-003": "explain", "s02-005": "cursor_aggregate", "s02-008": "watch",
         "s03-002": "sql", "s03-003": "explain_sql",
         "s04-005": "create_text_index", "s04-006": "drop_text_index",
         "s04-007": "list_text_indexes", "s04-008": "index_status",
@@ -546,9 +599,6 @@ def unsupported_cases(h: Harness) -> None:
         "s05-013": "neighbors", "s05-014": "set_graph", "s05-015": "drop_graph",
         "s05-016": "reindex_graph", "s05-017": "graph_rebuild_status",
         "s05-018": "cancel_graph_rebuild", "s05-019": "cypher",
-        "s06-001": "history", "s06-002": "get_version",
-        "s06-003": "set_collection_history", "s06-004": "get_collection_history",
-        "s06-005": "history",
         "s07-001": "get_collection_timeseries", "s07-002": "get_collection_columnar",
         "s07-003": "set_collection_columnar", "s07-004": "set_collection_timeseries",
         "s07-005": "set_collection_ttl", "s07-006": "set_collection_ttl_after",

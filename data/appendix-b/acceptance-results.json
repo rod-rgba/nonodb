@@ -27,8 +27,8 @@
     },
     "s01-006": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"value\": {\"_id\": \"d0000300\", \"fam\": true, \"g\": \"g11\", \"status\": \"paid\", \"ts\": 1700000000300, \"v\": 300}})"
     },
     "s01-007": {
       "status": "PASS",
@@ -52,13 +52,13 @@
     },
     "s02-001": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"payload\": {\"op\": \"lookup\", \"values\": [\"d0000001\", \"d0000002\", \"missing\"]}})"
     },
     "s02-002": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"selected_index\": \"_id_\"})"
     },
     "s02-003": {
       "status": "PASS",
@@ -317,23 +317,23 @@
     },
     "s06-001": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"revisions\": 1})"
     },
     "s06-002": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"rev\": 1})"
     },
     "s06-003": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"max_versions\": 5})"
     },
     "s06-004": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"max_versions\": 5})"
     },
     "s06-005": {
       "status": "PASS",
@@ -533,7 +533,7 @@
     "s10-001": {
       "status": "PASS",
       "category": "parity",
-      "evidence": "functional: parity ({\"sharded\": {\"catalog_version\": 1, \"columnar\": {\"bucket_max_bytes\": 65536, \"bucket_max_docs\": 64, \"compression\": \"balanced\", \"storage\": \"segment\"}, \"health\": {\"active_catalog_version\": 1, \"repair_required\": false, \"shards_failed\": 0, \"shards_missing\": 0, \"shards_open\": 3, \"shards_total\": 3, \"state\": \"ok\"}, \"name\": \"sharded\", \"profile\": \"columnar\", \"shard_count\": 3, \"shard_key\": \"hash\", \"sharded\": true}})"
+      "evidence": "functional: parity ({\"sharded\": {\"catalog_version\": 2, \"columnar\": {\"bucket_max_bytes\": 65536, \"bucket_max_docs\": 64, \"compression\": \"balanced\", \"storage\": \"segment\"}, \"health\": {\"active_catalog_version\": 2, \"repair_required\": false, \"shards_failed\": 0, \"shards_missing\": 0, \"shards_open\": 3, \"shards_total\": 3, \"state\": \"ok\"}, \"name\": \"sharded\", \"profile\": \"columnar\", \"shard_count\": 3, \"shard_key\": \"hash\", \"sharded\": true}})"
     },
     "s10-002": {
       "status": "PASS",
@@ -897,8 +897,8 @@
     },
     "s14-027": {
       "status": "PASS",
-      "category": "unsupported_operation",
-      "evidence": "functional: http_exec_expected_error"
+      "category": "parity",
+      "evidence": "functional: parity ({\"max_versions\": 5})"
     },
     "s14-028": {
       "status": "FAIL",

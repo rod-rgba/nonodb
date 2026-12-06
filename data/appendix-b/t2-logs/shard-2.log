@@ -1,7 +1,7 @@
-stats shards=10 rows=1000000 buckets=1670 data_bytes=185628932 id_bytes=23952000 open_bytes=185628932 sealed_bytes=184892865
-count=1000000 ms=1.132
-find_limit_100 rows=100 ms=0.257 p50=0.257 min=0.243 max=4.112 runs=5
-point p50=0.004ms p95=0.015ms p99=1.954ms n=100
-lookup p50=0.007ms p95=0.013ms p99=0.022ms n=1000
-find_sort_skip rows=100 ms=1613.982
-find_filter_sort rows=100 ms=883.563
+stats shards=10 rows=996000 buckets=1660 data_bytes=184892865 id_bytes=24100000 open_bytes=184892865 sealed_bytes=184892865
+count=1000000 ms=0.116
+find_limit_100 rows=100 ms=0.251 p50=0.251 min=0.243 max=3.818 runs=5
+point p50=0.005ms p95=0.005ms p99=2.007ms n=100
+lookup p50=0.006354ms p95=0.011846ms p99=0.018071ms n=5000
+find_sort_skip rows=0 ms=13.136
+find_filter_sort rows=100 ms=11.822

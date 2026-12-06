@@ -173,7 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         lookups.sort_unstable();
         if !lookups.is_empty() {
             println!(
-                "lookup p50={:.3}ms p95={:.3}ms p99={:.3}ms n={}",
+                "lookup p50={:.6}ms p95={:.6}ms p99={:.6}ms n={}",
                 ms(lookups[lookups.len() / 2]),
                 ms(lookups[(lookups.len() * 95) / 100]),
                 ms(lookups[(lookups.len() * 99) / 100]),

@@ -48,10 +48,12 @@ fn open_pair() -> (tempfile::TempDir, Collection<'static>, ShardedCollection) {
     let dir = tempfile::tempdir().unwrap();
     let store: &'static Store =
         Box::leak(Box::new(Store::open(dir.path().join("single")).unwrap()));
-    let single = store
+    store
         .create_columnar_collection("docs", &nonodb_core::columnar::Settings::default())
         .unwrap();
-    let sharded = ShardedCollection::create(
+    store.set_collection_history("docs", 5).unwrap();
+    let single = store.collection("docs").unwrap();
+    let mut sharded = ShardedCollection::create(
         dir.path().join("sharded"),
         "docs",
         ShardOptions {
@@ -61,6 +63,7 @@ fn open_pair() -> (tempfile::TempDir, Collection<'static>, ShardedCollection) {
         },
     )
     .unwrap();
+    sharded.set_history(5).unwrap();
     for i in 0..120 {
         let doc = seeded_doc(i);
         single.insert_one(doc.clone()).unwrap();
@@ -87,6 +90,94 @@ fn insert_many_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Val
         .map(|doc| single.insert_one(doc.clone()).unwrap())
         .collect();
     let b = sharded.insert_many(&docs).unwrap();
+    json!({"single": a, "sharded": b})
+}
+
+fn find_and_modify_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    let options = |collection: &Collection<'_>| {
+        collection
+            .find_and_modify(&nonodb_core::FindAndModifyOptions {
+                filter: &json!({"_id": "d0001"}),
+                update: Some(&json!({"$set": {"fam": true}})),
+                sort: &[],
+                new: true,
+                upsert: false,
+                remove: false,
+                array_filters: &[],
+                projection: None,
+            })
+            .unwrap()
+    };
+    let a = options(single);
+    let b = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"_id": "d0001"}),
+            update: Some(&json!({"$set": {"fam": true}})),
+            sort: &[],
+            new: true,
+            upsert: false,
+            remove: false,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap();
+    json!({"single": a.value, "sharded": b.value})
+}
+
+fn lookup_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    let values = vec![json!("d0001"), json!("d0002"), json!("missing")];
+    let by = vec!["_id".to_string()];
+    let a = single.lookup_fields(&by, &values, None).unwrap();
+    let b = sharded.lookup_fields(&by, &values, None).unwrap();
+    json!({"single": a, "sharded": b})
+}
+
+fn explain_lookup_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    let values = vec![json!("d0001"), json!("missing")];
+    let by = vec!["_id".to_string()];
+    let (_, a) = single.lookup_fields_report(&by, &values, None).unwrap();
+    let (_, b) = sharded.lookup_fields_report(&by, &values, None).unwrap();
+    json!({
+        "single": {
+            "selected_index": a.selected_index,
+            "fields": a.index_fields,
+            "primary": a.primary,
+            "found": a.found,
+            "missing": a.missing,
+        },
+        "sharded": {
+            "selected_index": b.selected_index,
+            "fields": b.index_fields,
+            "primary": b.primary,
+            "found": b.found,
+            "missing": b.missing,
+        }
+    })
+}
+
+fn history_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    single
+        .update(
+            &json!({"_id": "d0002"}),
+            &json!({"$set": {"hist": true}}),
+            false,
+        )
+        .unwrap();
+    sharded
+        .update(
+            &json!({"_id": "d0002"}),
+            &json!({"$set": {"hist": true}}),
+            false,
+        )
+        .unwrap();
+    let shape = |entries: Vec<nonodb_core::HistoryEntry>| {
+        entries
+            .into_iter()
+            .map(|entry| json!({"op": entry.op, "deleted": entry.deleted, "doc": entry.doc}))
+            .collect::<Vec<_>>()
+    };
+    let a = shape(single.history("d0002", None, true).unwrap());
+    let b = shape(sharded.history("d0002", None, true).unwrap());
     json!({"single": a, "sharded": b})
 }
 
@@ -228,6 +319,10 @@ const SUPPORTED: &[Case] = &[
         run: update_exact,
     },
     Case {
+        id: "s01-006",
+        run: find_and_modify_pair,
+    },
+    Case {
         id: "s01-007",
         run: delete_exact,
     },
@@ -246,6 +341,30 @@ const SUPPORTED: &[Case] = &[
     Case {
         id: "s02-007",
         run: cursor_drain,
+    },
+    Case {
+        id: "s02-001",
+        run: lookup_pair,
+    },
+    Case {
+        id: "s02-002",
+        run: explain_lookup_pair,
+    },
+    Case {
+        id: "s06-001",
+        run: history_pair,
+    },
+    Case {
+        id: "s06-002",
+        run: history_pair,
+    },
+    Case {
+        id: "s06-003",
+        run: history_pair,
+    },
+    Case {
+        id: "s06-004",
+        run: history_pair,
     },
     Case {
         id: "s03-001",
@@ -324,8 +443,6 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
         "hybrid_search",
         "reindex",
         "index_status",
-        "set_collection_history",
-        "get_collection_history",
         "set_collection_ttl",
         "set_collection_ttl_after",
         "get_collection_ttl",
@@ -397,8 +514,8 @@ const ADMIN: &[&str] = &[
 ];
 const HTTP: &[&str] = &[
     "s11-001", "s11-002", "s11-003", "s11-004", "s11-005", "s11-006", "s14-001", "s14-002",
-    "s14-003", "s14-005", "s14-006", "s14-015", "s14-016", "s14-017", "s14-018", "s14-019",
-    "s14-020", "s14-023", "s14-024", "s14-028",
+    "s14-027", "s14-003", "s14-005", "s14-006", "s14-015", "s14-016", "s14-017", "s14-018",
+    "s14-019", "s14-020", "s14-023", "s14-024", "s14-028",
 ];
 const CURSOR: &[&str] = &["s02-006", "s02-007"];
 const MONGO: &[&str] = &["s13-007"];

@@ -99,6 +99,41 @@
         }
       }
     },
+    "s01-006": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "value": {
+          "_id": "d0000300",
+          "fam": true,
+          "g": "g11",
+          "status": "paid",
+          "ts": 1700000000300,
+          "v": 300
+        }
+      }
+    },
+    "s02-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "payload": {
+          "op": "lookup",
+          "values": [
+            "d0000001",
+            "d0000002",
+            "missing"
+          ]
+        }
+      }
+    },
+    "s02-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "selected_index": "_id_"
+      }
+    },
     "s02-004": {
       "status": "pass",
       "evidence": {
@@ -118,6 +153,34 @@
       "evidence": {
         "mode": "parity",
         "rows": 5000
+      }
+    },
+    "s06-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "max_versions": 5
+      }
+    },
+    "s06-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "max_versions": 5
+      }
+    },
+    "s06-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "revisions": 1
+      }
+    },
+    "s06-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "rev": 1
       }
     },
     "s03-001": {
@@ -199,7 +262,7 @@
       "evidence": {
         "mode": "parity",
         "sharded": {
-          "catalog_version": 1,
+          "catalog_version": 2,
           "columnar": {
             "bucket_max_bytes": 65536,
             "bucket_max_docs": 64,
@@ -207,7 +270,7 @@
             "storage": "segment"
           },
           "health": {
-            "active_catalog_version": 1,
+            "active_catalog_version": 2,
             "repair_required": false,
             "shards_failed": 0,
             "shards_missing": 0,
@@ -310,6 +373,14 @@
       }
     },
     "s03-005": {
+      "status": "pass",
+      "evidence": {
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`)"
+      }
+    },
+    "s06-005": {
       "status": "pass",
       "evidence": {
         "mode": "expected_error",
@@ -918,9 +989,8 @@
     "s14-027": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
-        "op": "get_collection_history"
+        "mode": "parity",
+        "max_versions": 5
       }
     },
     "s14-028": {
@@ -946,14 +1016,6 @@
         "message": "sharded: update not supported (without exact `_id` touches multiple shards (multi=true))"
       }
     },
-    "s01-006": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: find_and_modify not supported (sharded_point_reader_not_wired)"
-      }
-    },
     "s01-009": {
       "status": "pass",
       "evidence": {
@@ -968,24 +1030,6 @@
         "mode": "expected_error",
         "code": "unsupported_operation",
         "message": "sharded: write_batch not supported (cross_shard_atomicity_not_wired)"
-      }
-    },
-    "s02-001": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "lookup",
-        "code": "unsupported_operation",
-        "message": "sharded: lookup not supported (sharded_point_reader_not_wired)"
-      }
-    },
-    "s02-002": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "explain_lookup",
-        "code": "unsupported_operation",
-        "message": "sharded: explain_lookup not supported (sharded_point_reader_not_wired)"
       }
     },
     "s02-003": {
@@ -1346,51 +1390,6 @@
         "op": "cypher",
         "code": "unsupported_operation",
         "message": "sharded: cypher not supported (cross_shard_traversal)"
-      }
-    },
-    "s06-001": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "history",
-        "code": "unsupported_operation",
-        "message": "sharded: history not supported (sharded_point_reader_not_wired)"
-      }
-    },
-    "s06-002": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "get_version",
-        "code": "unsupported_operation",
-        "message": "sharded: get_version not supported (sharded_point_reader_not_wired)"
-      }
-    },
-    "s06-003": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "set_collection_history",
-        "code": "unsupported_operation",
-        "message": "sharded: set_collection_history not supported (catalog_history_not_wired)"
-      }
-    },
-    "s06-004": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "get_collection_history",
-        "code": "unsupported_operation",
-        "message": "sharded: get_collection_history not supported (catalog_history_not_wired)"
-      }
-    },
-    "s06-005": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "history",
-        "code": "unsupported_operation",
-        "message": "sharded: history not supported (sharded_point_reader_not_wired)"
       }
     },
     "s07-001": {

@@ -24,7 +24,6 @@ scan; it does not enable any row below.
 | `index_status`, text/fuzzy/vector index/search/reindex | `sharded: <fn> not supported (search/... )` | parity table; harness `s04-005..s04-020` |
 | `$lookup`, `$unwind`, `$facet`, `$bucket` and non-mergeable `$group` accumulators | `sharded: <stage> not supported (...)` | `nonodb-core/tests/shard.rs`; harness `s03-004` |
 | graph (`get_graph`, `traverse`, `shortest_path`, `cypher`, jobs, `neighbors`, ...) | `sharded: <fn> not supported (cross_shard_traversal)` | parity table; harness graph rows |
-| history (`history`, `get_version`, `set/get_collection_history`) | `sharded: <fn> not supported (catalog_history_not_wired)` | parity table |
 | TTL/timeseries metadata (`set/get_collection_ttl`, `backfill_collection_ttl`, `retain_timeseries`, timeseries/columnar metadata) | `sharded: <fn> not supported (catalog_ttl_not_wired/admin)` | parity table; harness `s07-*` |
 | events/subscriptions/webhooks (`set/get_collection_events`, `create_subscription`, webhooks, ...) | `sharded: <fn> not supported (no_global_sequence)` | parity table; harness `s09-*` |
 | streams (`create_stream`, groups, dead-letter, stats, ...) | `sharded: <fn> not supported (no_global_sequence)` | parity table; harness `s08-*` |

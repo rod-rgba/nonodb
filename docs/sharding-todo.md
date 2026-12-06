@@ -476,16 +476,16 @@ is a separate goal, without redefining the baseline or thresholds:
 - [x] `find` - F/P, targeted and scatter.
 - [x] `find_one` - F/P.
 - [x] `update` - F/P, exact `_id`, nested `$set`/`$unset`, upsert.
-- [~] `find_and_modify` - F/P. - not supported: `sharded_point_reader_not_wired`
+- [x] `find_and_modify` - F/P; one-shard transaction, before/after, upsert. - `tests/shard.rs::sharded_find_and_modify_is_shard_atomic_and_upserts`
 - [x] `delete` - F/P, exact `_id` and multi.
 - [x] `count` - F/P, with and without a filter.
 - [~] `batch` - F/P. - not supported: `single_read_txn_cannot_span_shards`
-- [~] `write_batch` - F/P; cross-shard must be explicitly rejected. - not supported: `sharded_point_reader_not_wired`
+- [~] `write_batch` - F/P; cross-shard must be explicitly rejected. - not supported: `cross_shard_atomicity_not_wired`
 
 ### 2. Query, cursor, lookup, watch
 
-- [~] `lookup` - F/P. - not supported: `sharded_point_reader_not_wired`
-- [~] `explain_lookup` - F/P. - not supported: `sharded_point_reader_not_wired`
+- [x] `lookup` - F/P; `_id` routes to one shard, input order preserved, 10k/64MiB enforced. - `tests/shard.rs::sharded_lookup_matches_single_on_ten_shards`
+- [x] `explain_lookup` - F/P; same counters as single. - `scripts/appendix_b_harness.py` s02-002
 - [~] `explain` - F/P; the plan must show targeted/scatter and shards. - not supported: `no_global_plan`
 - [x] `cursor_find` - F/P; stable order and no offset.
 - [~] `cursor_aggregate` - F/P. - not supported: `aggregate_cursor_needs_catalog_resume_token`
@@ -549,11 +549,11 @@ is a separate goal, without redefining the baseline or thresholds:
 
 ### 6. History and versions
 
-- [~] `history` - F/P; route by `_id`. - not supported: `sharded_point_reader_not_wired`
-- [~] `get_version` - F/P. - not supported: `sharded_point_reader_not_wired`
-- [~] `set_collection_history` - F/P; propagation to shards. - not supported: `catalog_history_not_wired`
-- [~] `get_collection_history` - F/P. - not supported: `catalog_history_not_wired`
-- [~] History after a `metaField`/time change in timeseries - F/P; synthetic `_id`. - not supported: `sharded_point_reader_not_wired`
+- [x] `history` - F/P; one merged per-shard timeline. - `tests/shard.rs::sharded_history_and_get_version_merge_one_timeline`
+- [x] `get_version` - F/P; exact revision from the merged timeline. - `tests/shard.rs::sharded_history_and_get_version_merge_one_timeline`
+- [x] `set_collection_history` - F/P; propagates max_versions to every shard and the catalog. - `nonodb-daemon/src/sharding.rs::set_sharded_history`
+- [x] `get_collection_history` - F/P; reads the catalog history limit. - `nonodb-daemon/src/sharding.rs::try_execute`
+- [~] History after a `metaField`/time change in timeseries - not applicable: sharded timeseries is not supported (T20), explicit `unsupported_operation`.
 
 ### 7. TTL, profile and collection settings
 
@@ -689,7 +689,7 @@ is a separate goal, without redefining the baseline or thresholds:
 - [x] Collection Schema - F/P.
 - [~] Collection Metrics - F/P. - not supported: `unsupported_operation`
 - [~] Collection Settings - F/P. - not supported: `unsupported_operation`
-- [~] Collection History - F/P. - not supported: `unsupported_operation`
+- [x] Collection History - F/P; `get_collection_history` is wired for sharded.
 - [ ] Collection Export JSON/CSV - F/P; without offset. - GUI backlog: real CSV without offset (T17b).
 - [~] Collection Import JSON/NDJSON/CSV - F/P. - not supported: `unsupported_operation`
 - [~] Bulk delete / bulk set field - F/P; batch by `_id`. - not supported: `cross_shard`
@@ -755,7 +755,7 @@ For 10M and 100M, per shard and logical, cold/warm:
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,
       `index_query/descending_ts` 1.017x; nested `$unset` and backup reopen
       pass. Evidence: `docs/appendix-b-report.md`.
-- [ ] 145 Appendix B items are an explicit typed lack of support on sharded (`[~]`).
+- [ ] 137 Appendix B items are an explicit typed lack of support on sharded (`[~]`).
       In the option C report they are counted as `unsupported_operation`, not as PASS;
       in the parity program they remain backlog - see `docs/sharded-parity-program.md`.
 - [ ] **`vault-000` - vault out of acceptance scope until sync with
@@ -1149,9 +1149,9 @@ Current state (`nonodb-core/src/shard.rs:914`): `insert_many` groups by shard, p
 the first one as a plain `Err`. Consequences: partial write without information for
 the client, `_id`s returned in shard order (not input order), retry after an error
 creates duplicates. The `partial_commit` type exists in `protocol.rs`, but sharded
-does not use it. In addition, `write_batch` is in the `point_read` group
-(`sharded_point_reader_not_wired`) - fixing the point reader would silently "revive"
-non-atomic multi-shard writes.
+does not use it. In addition, `write_batch` remains in the separate `multi_write` group
+(`cross_shard_atomicity_not_wired`), so the point-reader work cannot silently
+"revive" non-atomic multi-shard writes.
 
 - [ ] `partial_commit` with a per-shard report (`written: [{shard, ids}]`,
       `failed: {shard, code}`) instead of a bare error in `insert_many`.

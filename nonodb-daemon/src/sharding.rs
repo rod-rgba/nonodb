@@ -232,10 +232,6 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "search",
             reason: "merge_or_recall_semantics_undefined",
         },
-        "set_collection_history" | "get_collection_history" => UnsupportedSpec {
-            group: "history",
-            reason: "catalog_history_not_wired",
-        },
         "set_collection_ttl"
         | "set_collection_ttl_after"
         | "get_collection_ttl"
@@ -420,6 +416,20 @@ fn invalidate_sharded(root: &Path, coll: &str) {
     }
 }
 
+/// Applies a sharded history limit to every physical shard and publishes it in
+/// the logical catalog. The cached handles are dropped first because they cache
+/// the history setting from their open-time metadata.
+fn set_sharded_history(store: &Store, coll: &str, max_versions: usize) -> Result<(), ApiError> {
+    let root = store.env().path();
+    invalidate_sharded(root, coll);
+    let mut collection = ShardedCollection::open(root, coll)?;
+    collection.set_history(max_versions)?;
+    store.register_sharded(coll, collection.catalog())?;
+    drop(collection);
+    invalidate_sharded(root, coll);
+    Ok(())
+}
+
 /// Additive catalogue metadata for `list_collections`. Kept here so the daemon
 /// and future writer share one representation.
 #[allow(dead_code)]
@@ -515,6 +525,23 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             }
         }
         return Ok(Some(json!({ "dropped": removed })));
+    }
+    if let Request::SetCollectionHistory { max_versions, .. } = req {
+        set_sharded_history(store, coll, *max_versions)?;
+        return Ok(Some(json!({
+            "coll": coll,
+            "max_versions": max_versions,
+        })));
+    }
+    if matches!(req, Request::GetCollectionHistory { .. }) {
+        let max_versions = store
+            .sharded_catalog(coll)?
+            .and_then(|catalog| catalog.history_max_versions)
+            .unwrap_or(0);
+        return Ok(Some(json!({
+            "coll": coll,
+            "max_versions": max_versions,
+        })));
     }
 
     let collection = cached_sharded(store.env().path(), coll)?;
@@ -853,6 +880,22 @@ mod tests {
         store.register_sharded("docs", sharded.catalog()).unwrap();
         drop(sharded);
 
+        let set_history: Request = serde_json::from_value(json!({
+            "op": "set_collection_history",
+            "coll": "docs",
+            "max_versions": 5
+        }))
+        .unwrap();
+        let out = try_execute(&store, &set_history).unwrap().unwrap();
+        assert_eq!(out["max_versions"], 5);
+        let get_history: Request = serde_json::from_value(json!({
+            "op": "get_collection_history",
+            "coll": "docs"
+        }))
+        .unwrap();
+        let out = try_execute(&store, &get_history).unwrap().unwrap();
+        assert_eq!(out["max_versions"], 5);
+
         let insert: Request = serde_json::from_value(json!({
             "op": "insert",
             "coll": "docs",
@@ -905,6 +948,28 @@ mod tests {
         let out = try_execute(&store, &fam).unwrap().unwrap();
         assert_eq!(out["value"]["n"], 5);
         assert_eq!(out["modified"], 1);
+
+        let history_req: Request = serde_json::from_value(json!({
+            "op": "history",
+            "coll": "docs",
+            "id": "doc-1"
+        }))
+        .unwrap();
+        let out = try_execute(&store, &history_req).unwrap().unwrap();
+        let revisions = out["revisions"].as_array().unwrap();
+        assert_eq!(revisions.len(), 2);
+        assert_eq!(revisions[0]["op"], "update");
+        assert_eq!(revisions[1]["op"], "insert");
+
+        let version_req: Request = serde_json::from_value(json!({
+            "op": "get_version",
+            "coll": "docs",
+            "id": "doc-1",
+            "version": revisions[1]["rev"].as_u64().unwrap()
+        }))
+        .unwrap();
+        let out = try_execute(&store, &version_req).unwrap().unwrap();
+        assert_eq!(out["rev"], revisions[1]["rev"]);
 
         let count: Request = serde_json::from_value(json!({
             "op": "count",
@@ -1046,7 +1111,6 @@ mod tests {
             ("cursor_aggregate", "cursors"),
             ("index_status", "index"),
             ("search", "search"),
-            ("set_collection_history", "history"),
             ("set_collection_ttl", "ttl"),
             ("watch", "events"),
             ("create_stream", "streams"),
@@ -1071,6 +1135,8 @@ mod tests {
         assert!(unsupported_for_op("find_and_modify").is_none());
         assert!(unsupported_for_op("history").is_none());
         assert!(unsupported_for_op("get_version").is_none());
+        assert!(unsupported_for_op("set_collection_history").is_none());
+        assert!(unsupported_for_op("get_collection_history").is_none());
         assert!(unsupported_for_op("list_collections").is_none());
         assert!(unsupported_for_op("sync").is_none());
         assert!(unsupported_for_op("insert").is_none());

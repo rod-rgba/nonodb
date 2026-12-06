@@ -78,10 +78,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             limit: Some(100),
             ..Default::default()
         })?;
-        if std::env::var("SINGLE_BENCH_SKIP_FILTER").ok().as_deref() != Some("1") {
-            assert!(!rows.is_empty());
-            filtered.push(ms(started.elapsed()));
-        }
+        assert!(!rows.is_empty());
+        filtered.push(ms(started.elapsed()));
     }
     println!(
         "{}",

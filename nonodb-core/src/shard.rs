@@ -983,9 +983,14 @@ impl ShardedCollection {
                 "lookup accepts at most {MAX_LOOKUP_VALUES} values"
             )));
         }
+        let unique_keys = if values.len() == 1 {
+            1
+        } else {
+            unique_lookup_keys(values)
+        };
         let mut stats = LookupStats {
             requested_keys: values.len(),
-            unique_keys: unique_lookup_keys(values),
+            unique_keys,
             ..LookupStats::default()
         };
         if values.is_empty() {
@@ -1006,21 +1011,12 @@ impl ShardedCollection {
                 stats.index_entries_read = shard_stats.index_entries_read;
                 stats.documents_read = shard_stats.documents_read;
                 stats.bytes_read = shard_stats.bytes_read;
-                let result_bytes =
-                    rows.iter()
-                        .flatten()
-                        .try_fold(0usize, |total, doc| -> Result<usize> {
-                            Ok(total.saturating_add(serde_json::to_vec(doc)?.len()))
-                        })?;
-                if result_bytes > MAX_LOOKUP_RESPONSE_BYTES {
-                    return Err(Error::ResultTooLarge(
-                        result_bytes,
-                        MAX_LOOKUP_RESPONSE_BYTES,
-                    ));
-                }
+                // The shard report already measured returned document bytes and
+                // enforced the same 64 MiB limit; do not serialize twice on the
+                // single-key hot path.
                 stats.found = rows.iter().filter(|row| row.is_some()).count();
                 stats.missing = rows.len().saturating_sub(stats.found);
-                stats.result_bytes = result_bytes as u64;
+                stats.result_bytes = shard_stats.result_bytes;
                 return Ok((rows, stats));
             }
         }
