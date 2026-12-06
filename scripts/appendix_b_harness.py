@@ -266,7 +266,8 @@ def special_error_cases(h: Harness) -> None:
     try:
         h.exec({"op": "create_collection", "coll": "ab-ts", "profile": "timeseries", "timeseries": {"timeField": "ts"}, "sharded": {"shards": 2}})
     except NonoDBError as exc:
-        assert exc.code == "invalid_collection_profile", exc
+        assert exc.code == "unsupported_operation", exc
+        assert exc.message.startswith("sharded: create_collection not supported"), exc.message
         h.record("s03-005", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
     else:
         raise AssertionError("sharded timeseries unexpectedly succeeded")
@@ -443,7 +444,7 @@ def gui_cases(h: Harness) -> None:
     assert imported.status_code == 501, imported.text
     h.record("s14-009", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
     capability_error("s14-010", "get_collection_events")
-    h.parity("s14-011", {"op": "list_streams"})
+    h.unsupported("s14-011", {"op": "list_streams"})
     capability_error("s14-012", "get_graph")
     replication = h.db._http.get("/v1/replication/status")
     assert replication.status_code == 501, replication.text
@@ -473,7 +474,8 @@ def gui_cases(h: Harness) -> None:
     try:
         h.exec({"op": "update", "coll": "sharded", "filter": {"g": "g01"}, "update": {"$set": {"bulk": True}}, "multi": True})
     except NonoDBError as exc:
-        assert exc.code == "cross_shard", exc
+        assert exc.code == "unsupported_operation", exc
+        assert exc.message.startswith("sharded: update not supported"), exc.message
         h.record("s14-030", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
     else:
         raise AssertionError("cross-shard bulk update unexpectedly succeeded")

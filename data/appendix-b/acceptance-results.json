@@ -654,7 +654,7 @@
     },
     "s14-011": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: expected_error"
     },
     "s14-012": {
       "status": "PASS",
@@ -822,15 +822,15 @@
     },
     "s17-005": {
       "status": "PASS",
-      "evidence": "write_insert_many docs=800 batches=1 total_ms=10.813 per_batch_ms=10.813"
+      "evidence": "write_insert_many docs=800 batches=1 total_ms=69.174 per_batch_ms=69.174"
     },
     "s17-006": {
       "status": "PASS",
-      "evidence": "write_update_single p50=0.940ms p95=1.463ms n=200; write_delete_single p50=1.075ms p95=1.619ms n=1000; write_update_multi error=cross-shard operation unsupported: update without exact `_id` touches multiple shards (multi=true); write_delete_multi error=cross-shard operation unsupported: delete without exact `_id` touches multiple shards (multi=true)"
+      "evidence": "write_update_single p50=0.935ms p95=1.388ms n=200; write_delete_single p50=1.089ms p95=1.587ms n=1000; write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true)); write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true))"
     },
     "s17-007": {
       "status": "PASS",
-      "evidence": "write_index_build ms=3178.226"
+      "evidence": "write_index_build ms=3040.877"
     },
     "s17-008": {
       "status": "PASS",
@@ -874,7 +874,7 @@
     },
     "gate-005": {
       "status": "PASS",
-      "evidence": "shard_parity_gate failures=0"
+      "evidence": "shard_gate_failures=0, workspace_ok=True, parity_failures=0=True, no_oom_timeout=True"
     }
   },
   "total": 219

@@ -77,7 +77,7 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | gate-002 | gate | n/a | **PASS** | shard_parity_gate status=pass, comparisons=5 |
 | gate-003 | gate | n/a | **PASS** | shard_parity_gate status=pass, comparisons=5 |
 | gate-004 | gate | n/a | **PASS** | shard_parity_gate status=pass, comparisons=5 |
-| gate-005 | gate | n/a | **PASS** | shard_parity_gate failures=0 |
+| gate-005 | gate | n/a | **PASS** | shard_gate_failures=0, workspace_ok=True, parity_failures=0=True, no_oom_timeout=True |
 | s01-001 | 1 | tak | **PASS** | functional: parity |
 | s01-002 | 1 | tak | **PASS** | functional: parity |
 | s01-003 | 1 | tak | **PASS** | functional: parity |
@@ -241,7 +241,7 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s14-008 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-009 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-010 | 14 | nie | **PASS** | functional: http_exec_expected_error |
-| s14-011 | 14 | nie | **PASS** | functional: parity |
+| s14-011 | 14 | nie | **PASS** | functional: expected_error |
 | s14-012 | 14 | nie | **PASS** | functional: http_exec_expected_error |
 | s14-013 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-014 | 14 | nie | **PASS** | functional: http_expected_error |
@@ -283,9 +283,9 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s17-002 | 17 | tak | **PASS** | 1M find_sort_skip rows=100 ms=1074.297; 100M find_limit_100 find_limit_100 rows=100 ms=19.329 p50=19.329 min=16.906 max=23.320 runs=5 |
 | s17-003 | 17 | tak | **PASS** | cursor drain: functional s02-006/s02-007 |
 | s17-004 | 17 | tak | **PASS** | 1M aggregate_group rows=1 docs=1000000 ms=44.613 p50=44.613 min=44.613 max=44.613 ns_doc=44.613 runs=1; 100M aggregate_group rows=4 docs=99999995 ms=325.690 p50=325.690 min=325.690 max=325.690 ns_doc=3.257 runs=1 |
-| s17-005 | 17 | tak | **PASS** | write_insert_many docs=800 batches=1 total_ms=10.813 per_batch_ms=10.813 |
-| s17-006 | 17 | tak | **PASS** | write_update_single p50=0.940ms p95=1.463ms n=200; write_delete_single p50=1.075ms p95=1.619ms n=1000; write_update_multi error=cross-shard operation unsupported: update without exact `_id` touches multiple shards (multi=true); write_delete_multi error=cross-shard operation unsupported: delete without exact `_id` touches multiple shards (multi=true) |
-| s17-007 | 17 | tak | **PASS** | write_index_build ms=3178.226 |
+| s17-005 | 17 | tak | **PASS** | write_insert_many docs=800 batches=1 total_ms=69.174 per_batch_ms=69.174 |
+| s17-006 | 17 | tak | **PASS** | write_update_single p50=0.935ms p95=1.388ms n=200; write_delete_single p50=1.089ms p95=1.587ms n=1000; write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true)); write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true)) |
+| s17-007 | 17 | tak | **PASS** | write_index_build ms=3040.877 |
 | s17-008 | 17 | tak | **PASS** | search via /v1/exec returns typed sharded unsupported (s14-022) |
 | s17-009 | 17 | nie | **PASS** | backup/restore HTTP 501 typed unsupported (s11-007/s11-013) |
 | s17-010 | 17 | nie | **PASS** | replication HTTP 501 typed unsupported (s12-001) |

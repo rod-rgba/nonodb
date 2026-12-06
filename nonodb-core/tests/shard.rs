@@ -274,9 +274,9 @@ fn sharded_duplicate_and_cross_shard_writes_are_rejected() {
     let error = docs
         .update(&json!({"v": {"$gte": 0}}), &json!({"$set": {"v": 3}}), true)
         .unwrap_err();
-    assert!(matches!(error, Error::CrossShard(_)), "{error}");
+    assert!(matches!(error, Error::ShardedUnsupported { .. }), "{error}");
     let error = docs.delete(&json!({"v": 1}), true).unwrap_err();
-    assert!(matches!(error, Error::CrossShard(_)), "{error}");
+    assert!(matches!(error, Error::ShardedUnsupported { .. }), "{error}");
 }
 
 #[test]

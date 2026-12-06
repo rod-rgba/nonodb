@@ -65,9 +65,9 @@ impl ShardedOptions {
         // the wire; sharding is a separate axis.
         if !profile.is_columnar() {
             return Err(ApiError::new(
-                "invalid_collection_profile",
+                "unsupported_operation",
                 format!(
-                    "profile `{}` cannot be sharded in P0; use `columnar`",
+                    "sharded: create_collection not supported (profile `{}` cannot be sharded in P0; use `columnar`)",
                     profile.as_str()
                 ),
             )
@@ -371,6 +371,19 @@ pub fn preflight_request(store: &Store, req: &Request) -> Result<(), ApiError> {
         }
         if unsupported_for_op(req.op_name()).is_some() {
             return Err(unsupported_error(req, &catalog));
+        }
+    }
+    // Some guarded operations (streams, webhooks) are database-global and
+    // carry no collection, so the loop above never sees them. If the database
+    // contains any sharded collection, reject them with the same typed error
+    // instead of silently running the standard global path.
+    if req.collections().is_empty() && unsupported_for_op(req.op_name()).is_some() {
+        if let Ok(names) = store.sharded_names() {
+            if let Some(name) = names.first() {
+                if let Ok(Some(catalog)) = store.sharded_catalog(name) {
+                    return Err(unsupported_op_error(req.op_name(), &catalog));
+                }
+            }
         }
     }
     Ok(())
@@ -817,7 +830,8 @@ mod tests {
         }))
         .unwrap();
         let err = try_execute(&store, &cross).unwrap_err();
-        assert_eq!(err.code, "cross_shard");
+        assert_eq!(err.code, "unsupported_operation");
+        assert!(err.message.starts_with("sharded: delete not supported"));
 
         let delete: Request = serde_json::from_value(json!({
             "op": "delete",
@@ -967,7 +981,10 @@ mod tests {
             let err = ShardedOptions::default()
                 .validate(Some(profile))
                 .unwrap_err();
-            assert_eq!(err.code, "invalid_collection_profile");
+            assert_eq!(err.code, "unsupported_operation");
+            assert!(err
+                .message
+                .starts_with("sharded: create_collection not supported"));
             assert_eq!(
                 err.details.as_ref().and_then(|value| value.get("sharded")),
                 Some(&Value::Bool(true))

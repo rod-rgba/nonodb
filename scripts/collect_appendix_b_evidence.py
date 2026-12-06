@@ -118,9 +118,21 @@ def main() -> int:
     gate_detail = f"shard_parity_gate status={shard_gate.get('status')}, comparisons={len(comparisons)}"
     for ident in ("gate-001", "gate-002", "gate-003", "gate-004"):
         rows[ident] = {"status": "PASS" if gate_ok and comparisons else "FAIL", "evidence": gate_detail}
+    workspace_ok = "test result: FAILED" not in text("workspace-test-final.log")
+    parity_ok = "Failures: 0" in text("parity-gate-summary.md")
+    no_oom = not any(
+        marker in text(name)
+        for name in ("s17-001-004-shard-1m.log", "s17-001-004-shard-100m.log", "s17-006-007-shard-write.log")
+        for marker in ("OOM", "out of memory", "timed out", "timeout", "panicked")
+    )
+    gate5_ok = gate_ok and not shard_gate.get("failures") and workspace_ok and parity_ok and no_oom
     rows["gate-005"] = {
-        "status": "PASS" if gate_ok and not shard_gate.get("failures") else "FAIL",
-        "evidence": f"shard_parity_gate failures={len(shard_gate.get('failures') or [])}",
+        "status": "PASS" if gate5_ok else "FAIL",
+        "evidence": (
+            f"shard_gate_failures={len(shard_gate.get('failures') or [])}, "
+            f"workspace_ok={workspace_ok}, parity_failures=0={parity_ok}, "
+            f"no_oom_timeout={no_oom}"
+        ),
     }
 
     expected = {item["id"] for item in MATRIX["items"]}

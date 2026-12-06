@@ -1440,9 +1440,10 @@ impl ShardedCollection {
 
     pub fn update(&self, filter: &Value, update: &Value, multi: bool) -> Result<usize> {
         let Some(id) = direct_id(filter) else {
-            return Err(Error::CrossShard(format!(
-                "update without exact `_id` touches multiple shards (multi={multi})"
-            )));
+            return Err(Error::ShardedUnsupported {
+                operation: "update".into(),
+                reason: format!("without exact `_id` touches multiple shards (multi={multi})"),
+            });
         };
         self.collection(self.shard_for(&id))?
             .update(filter, update, multi)
@@ -1450,9 +1451,10 @@ impl ShardedCollection {
 
     pub fn delete(&self, filter: &Value, multi: bool) -> Result<usize> {
         let Some(id) = direct_id(filter) else {
-            return Err(Error::CrossShard(format!(
-                "delete without exact `_id` touches multiple shards (multi={multi})"
-            )));
+            return Err(Error::ShardedUnsupported {
+                operation: "delete".into(),
+                reason: format!("without exact `_id` touches multiple shards (multi={multi})"),
+            });
         };
         self.collection(self.shard_for(&id))?.delete(filter, multi)
     }

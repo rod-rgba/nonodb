@@ -1,7 +1,7 @@
-write_insert_single p50=1.093ms p95=2.677ms n=200
-write_insert_many docs=800 batches=1 total_ms=10.813 per_batch_ms=10.813
-write_delete_multi error=cross-shard operation unsupported: delete without exact `_id` touches multiple shards (multi=true)
-write_update_single p50=0.940ms p95=1.463ms n=200
-write_update_multi error=cross-shard operation unsupported: update without exact `_id` touches multiple shards (multi=true)
-write_index_build ms=3178.226
-write_delete_single p50=1.075ms p95=1.619ms n=1000
+write_insert_single p50=1.150ms p95=4.565ms n=200
+write_insert_many docs=800 batches=1 total_ms=69.174 per_batch_ms=69.174
+write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true))
+write_update_single p50=0.935ms p95=1.388ms n=200
+write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true))
+write_index_build ms=3040.877
+write_delete_single p50=1.089ms p95=1.587ms n=1000

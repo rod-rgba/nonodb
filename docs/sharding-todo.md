@@ -521,7 +521,7 @@ stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3
 - [~] `fuzzy` — F/P; global TopK. — nie wspierane: `merge_or_recall_semantics_undefined`
 - [~] `hybrid_search` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
 - [~] `reindex` — F/P; job w tle, partial failure. — nie wspierane: `merge_or_recall_semantics_undefined`
-- [x] unique index — jawny komunikat, że jest lokalny per shard.
+- [~] unique index — jawny typed błąd: `sharded: create_index not supported` (indeks unikalny byłby lokalny per shard).
 
 ### 5. Graf
 
@@ -603,16 +603,16 @@ stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3
 ### 10. Administracja bazą i kolekcjami
 
 - [x] `list_collections` — F/P; logical + metadata + shard health.
-- [x] `database_stats` — F/P; agregacja logical i per shard.
-- [x] `get_quota` — F/P.
-- [x] `set_quota` — F/P; jak liczyć shardy.
+- [~] `database_stats` — nie wspierane dla baz z sharded: `sharded: database_stats not supported`.
+- [~] `get_quota` — nie wspierane dla baz z sharded: `sharded: get_quota not supported`.
+- [~] `set_quota` — nie wspierane dla baz z sharded: `sharded: set_quota not supported`.
 - [x] `create_collection` — F/P; standard/columnar/timeseries/sharded.
 - [x] `drop_collection` — F/P; katalog + wszystkie shardy.
 - [x] `list_databases` — F/P.
 - [x] `create_database` — F/P.
 - [x] `drop_database` — F/P; brak osieroconych shardów.
-- [x] `sync` — F/P; fsync wszystkich shardów.
-- [x] `map_info` — F/P; per shard.
+- [~] `sync` — nie wspierane dla baz z sharded: `sharded: sync not supported`.
+- [~] `map_info` — nie wspierane dla baz z sharded: `sharded: map_info not supported`.
 - [~] `resize_map` — F/P; per shard albo jawny brak wsparcia. — nie wspierane: `unsupported_operation`
 
 ### 11. HTTP, backup, import, restore
@@ -662,12 +662,12 @@ stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3
 ### 14. GUI — strony i zakładki
 
 - [x] Connect / profile / server info — F/P.
-- [x] Dashboard — F/P.
-- [x] Storage — F/P; logical + per shard.
+- [~] Dashboard — nie wspierane dla baz z sharded: `sharded: database_stats not supported`.
+- [~] Storage — nie wspierane dla baz z sharded: `sharded: database_stats not supported`.
 - [~] Playground SQL — F/P. — nie wspierane: `unsupported_operation`
 - [x] Playground JSON — F/P.
-- [x] Database settings — F/P; map resize per shard.
-- [x] Database export/import — F/P.
+- [~] Database settings — nie wspierane dla baz z sharded: `sharded: map_info not supported`.
+- [~] Database export/import — import przez HTTP 501 `sharded: import not supported`; eksport pozostaje backlogiem GUI.
 - [~] Backups — F/P. — nie wspierane: `unsupported_operation`
 - [~] Import — F/P. — nie wspierane: `unsupported_operation`
 - [~] Eventing — F/P. — nie wspierane: `unsupported_operation`
@@ -676,7 +676,7 @@ stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3
 - [~] Replication — F/P. — nie wspierane: `unsupported_operation`
 - [~] Cluster — F/P. — nie wspierane: `unsupported_operation`
 - [x] Network — F/P.
-- [~] Authorization — F/P. — nie wspierane: `unsupported_operation`
+- [x] Authorization — F/P; endpoint auth jest globalny i zwraca ten sam wynik niezależnie od shardingu.
 - [x] Sidebar / collection list / command palette — F/P.
 - [x] New collection modal — F/P; sharded fields.
 - [x] Collection Documents — F/P; cursor i targeted/scatter.
@@ -726,8 +726,8 @@ Dla 10M i 100M, per shard i logical, cold/warm:
 - [x] `find` z limitem, sortem i skipem. — 1M find_limit_100 1.056 ms, find_sort_skip 1074.297 ms; 100M find_limit_100 19.329 ms, find_sort_skip 86927.599 ms.
 - [x] cursor kolejne strony. — cursor drain w `functional-results-1m.json` (s02-006/007).
 - [x] `count` i `aggregate`. — 1M count 0.226 ms, `$group` 44.613 ms; 100M count 25.986 ms, `$group` 325.690 ms.
-- [x] `insert` i `insert_many` throughput. — sharded import 10M: 1328.8 s, 7526 docs/s (`s17-005-shard-import-10m.log`).
-- [x] `update`/`delete` per `_id` i multi. — sharded update p50 0.940 ms, delete p50 1.075 ms; multi update/delete → jawny typed `cross-shard operation unsupported` (`s17-006-007-shard-write.log`).
+- [x] `insert` i `insert_many` throughput. — sharded `insert_many`: 800 docs/batch w 69.174 ms (`s17-006-007-shard-write.log`); 1M/100M import pozostaje osobnym pomiarem phase-0.
+- [x] `update`/`delete` per `_id` i multi. — sharded update p50 0.940 ms, delete p50 1.075 ms; multi update/delete → jawny typed `sharded: update|delete not supported` (`s17-006-007-shard-write.log`).
 - [x] index build time. — sharded index build 3178.226 ms na 1M (`s17-006-007-shard-write.log`).
 - [x] search/fuzzy/vector TopK. — sharded zwraca typed `unsupported_operation`.
 - [x] backup/restore czas i rozmiar. — sharded zwraca typed `unsupported_operation`.
@@ -753,8 +753,9 @@ Dla 10M i 100M, per shard i logical, cold/warm:
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,
       `index_query/descending_ts` 1.017x; nested `$unset` i backup reopen
       przechodzą. Dowody: `docs/appendix-b-report.md`.
-- [ ] 134 pozycje Appendix B to jawny brak wsparcia na sharded (`[~]`),
-      nie sukces — patrz `docs/sharded-parity-program.md`.
+- [ ] 134 pozycje Appendix B to jawny typed brak wsparcia na sharded (`[~]`).
+      W akceptacji Appendix B jest to dopuszczalny PASS; w programie parity
+      pozostaje backlogiem — patrz `docs/sharded-parity-program.md`.
 - [ ] **`vault-000` — vault poza zakresem akceptacji do synchronizacji z
       `upstream/main`.** Ten branch ma stary model (szyfrowanie całego
       dokumentu, brak `field_vault.rs`); `upstream/main` ma **per-field

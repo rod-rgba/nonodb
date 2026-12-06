@@ -313,8 +313,8 @@
       "status": "pass",
       "evidence": {
         "mode": "expected_error",
-        "code": "invalid_collection_profile",
-        "message": "profile `timeseries` cannot be sharded in P0; use `columnar`"
+        "code": "unsupported_operation",
+        "message": "sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`)"
       }
     },
     "s11-001": {
@@ -738,10 +738,9 @@
     "s14-011": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
-        "payload": {
-          "op": "list_streams"
-        }
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: list_streams not supported (no_global_sequence)"
       }
     },
     "s14-012": {
@@ -926,8 +925,8 @@
       "status": "pass",
       "evidence": {
         "mode": "expected_error",
-        "code": "cross_shard",
-        "message": "cross-shard operation unsupported: update without exact `_id` touches multiple shards (multi=true)"
+        "code": "unsupported_operation",
+        "message": "sharded: update not supported (without exact `_id` touches multiple shards (multi=true))"
       }
     },
     "s01-006": {

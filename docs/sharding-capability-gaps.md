@@ -46,8 +46,27 @@ and auth summary endpoints remain available.
 | `/v1/replication*` | `sharded: replication not supported` | harness `s12-*`, `s14-013..s14-014` |
 | `/gui/cluster/status` | served by the replication guard above (no silent cluster view) | harness `s12-010` |
 
-## Intentional typed non-capability errors
+## Admin / storage metadata
 
-`cross_shard` is returned when a write needs an exact `_id`/single shard
-(upsert, multi-shard update/delete, duplicate `_id`). It is documented and
-tested rather than treated as a capability gap.
+When the database contains at least one sharded collection, these global
+handlers would otherwise read only the main `Store` and silently omit shard
+data. They now fail closed with the exact typed prefix instead:
+
+| Operation | Error |
+|---|---|
+| `database_stats` | `sharded: database_stats not supported` |
+| `get_quota` | `sharded: get_quota not supported` |
+| `set_quota` | `sharded: set_quota not supported` |
+| `sync` | `sharded: sync not supported` |
+| `map_info` | `sharded: map_info not supported` |
+| `resize_map` | `sharded: resize_map not supported` |
+| unique `create_index` / `create_indexes` | `sharded: create_index(es) not supported` |
+
+GUI Dashboard/Storage/settings inherit these errors instead of showing
+incomplete main-store numbers.
+
+## Intentional typed errors
+
+`cross_shard` remains for upsert and duplicate `_id` conflicts that need an
+exact single shard. Multi-shard `update`/`delete` now return
+`sharded: update|delete not supported`. These are documented and tested.
