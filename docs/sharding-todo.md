@@ -809,7 +809,7 @@ branchingu, workers, shadow mode, mTLS, limitów, TCK ani klientów. Żeby mieć
 
 | obszar | w Appendix B | nowe pozycje C |
 |---|---|---|
-| C.1 stages agregacji | 3 | 24 |
+| C.1 stages agregacji | 3 | 25 |
 | C.2 funkcje okna i analityczne | 0 | 12 |
 | C.3 operatory wyrażeń | 0 | 12 |
 | C.4 operatory filtrów | 4 | 11 |
@@ -836,7 +836,11 @@ branchingu, workers, shadow mode, mTLS, limitów, TCK ani klientów. Żeby mieć
 | C.25 monitoring | 4 | 5 |
 | C.26 szyfrowanie/wolumen | 0 | 6 |
 | C.28 semantyka multi-write | 3 | 6 |
-| **razem** | **157** | **196** |
+| C.29 timeseries na sharded | 3 | 12 |
+| C.30 migracja z MongoDB | 0 | 7 |
+| C.31 adaptive writer / profil zapisu | 0 | 5 |
+| C.32 non-goals: identyczne odrzucenie | 0 | 8 |
+| **razem** | **157** | **229** |
 
 Pozostałe 62 pozycje Appendix B (progi gate, sekcje 15–17, wiersze HTTP/Mongo/GUI)
 nie należą do żadnego obszaru C — dlatego kolumna B sumuje się do 157, a nie 219.
@@ -870,6 +874,8 @@ single-collection albo jawne `unsupported_operation` z wpisem w backlogu".
 - [ ] `$replaceRoot` / `$replaceWith`.
 - [ ] `$sample` (jednolity rozkład z N shardów).
 - [ ] `$facet` (każdy facet osobno scatter-gather).
+- [ ] `$lookup` (join cross-shard: budżet 64 MiB, 10 000 wartości, kierunek
+      pushdown per shard).
 - [ ] `$unionWith` (ta sama i inna kolekcja, też sharded).
 - [ ] `$graphLookup` (cross-shard, limit głębokości).
 - [ ] `$setWindowFields` (partycjonowanie cross-shard = kolejność globalna).
@@ -1149,6 +1155,64 @@ nieatomowy zapis multi-shard po cichu.
       zmienionych/usuniętych, które shardy padły).
 - [ ] Limit operacji na batch i zachowanie przy przekroczeniu (rozbić czy
       odrzucić) — spójnie z C.24.
+
+### C.29 Timeseries na sharded (12)
+
+Parity znaczy: **te same operacje i te same ograniczenia co single** — m.in.
+brak historii dokumentów i brak TTL na bucketach (`docs/timeseries.md`).
+
+- [ ] `create_collection` z `timeseries: {timeField, metaField, granularity}`.
+- [ ] `insert`/`insert_many`/`write_batch` do kolekcji timeseries (bucket per shard).
+- [ ] `find`, `find_raw`, `count`, `explain`, projekcje, sort, `skip`/`limit`, `maxTimeMS`, hinty.
+- [ ] `expireAfterSeconds` (read-time) per shard: brak duplikatów, brak wycieku.
+- [ ] `retain_timeseries` + kompakcja bucketów na N shardach.
+- [ ] Indeksy na timeseries: `create/drop/reindex`, unique, text/fuzzy/geo/vector.
+- [ ] `$search`, `$searchMeta`, `$vectorSearch` jako stages na timeseries.
+- [ ] `delete` po filtrze i `_id` (bitmap + locator) na sharded.
+- [ ] `findAndModify` (`remove: true` i update z przeniesieniem wiersza).
+- [ ] Rollupy/gapfill: `$timeBucketGapfill`, `$densify`, `$fill` cross-shard.
+- [ ] `verify_data_dir`/`seg verify` na bucketach wszystkich shardów.
+- [ ] Format bucketów i rozmiar na dysku: identyczna kompresja, brak split-bucketów.
+
+### C.30 Migracja z MongoDB (7)
+
+`docs/migration.md`: automatyczny importer NDJSON z manifestem. Na sharded musi
+działać tak samo, włącznie z walidacją i cutover.
+
+- [ ] NDJSON → sharded: partycjonowanie po shard key, nie po pliku.
+- [ ] Manifest: checksumy, liczba dokumentów, resume po przerwaniu.
+- [ ] Walidacja po imporcie: `count` + checksum per shard vs manifest.
+- [ ] Cutover: brak zapisów w trakcie, spójny punkt startu.
+- [ ] Migracja kolekcji vault (po `vault-000`).
+- [ ] Migracja timeseries (bucketowanie po stronie docelowej).
+- [ ] Limity i raport błędów (`docs/migration.md` → Important limits).
+
+### C.31 Adaptive writer / wybór profilu zapisu (5)
+
+`docs/adaptive-writer.md`: wybór ścieżki zapisu na podstawie obserwowanego
+obciążenia. Na sharded decyzja musi być **spójna dla całej kolekcji**, nie per
+shard według kaprysu.
+
+- [ ] Wybór profilu (standard/columnar/segment) zapisywany w katalogu.
+- [ ] Decyzja per kolekcja, propagowana na wszystkie shardy (brak dryfu).
+- [ ] Metryki wyboru ścieżki per shard i w agregacie.
+- [ ] Benchmark: tryb adaptacyjny na sharded nie jest gorszy niż ręczny wybór.
+- [ ] Zmiana profilu w locie: brak utraty danych, brak mieszanych formatów.
+
+### C.32 Non-goals: identyczne odrzucenie jak single (8)
+
+`docs/roadmap.md` (Non-goals) i `docs/mongodb-compatibility.md` deklarują, czego
+produkt **nie robi** także na single-collection. Na sharded kryterium nie jest
+„ma działać", a **„odrzuca tak samo"**.
+
+- [ ] `$where`, `$function` (brak JS) — ten sam błąd co single.
+- [ ] Collation per query/index — ten sam błąd.
+- [ ] Sessions, retryable writes, multi-document transactions — ten sam błąd.
+- [ ] Change streams (jako Mongo feature) — ten sam błąd.
+- [ ] Server-side JavaScript — ten sam błąd.
+- [ ] Cross-database queries/transactions — ten sam błąd (dotyczy C.20).
+- [ ] Network filesystem jako root instancji — ten sam błąd.
+- [ ] `mongosh` jako klient — ta sama odpowiedź co single.
 
 ### C.27 Deployment (informacyjnie, bez pozycji)
 
