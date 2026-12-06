@@ -126,6 +126,21 @@ def main() -> int:
     expected = {item["id"] for item in MATRIX["items"]}
     assert set(rows) == expected, (expected - set(rows), set(rows) - expected)
     OUT.write_text(json.dumps({"records": rows, "total": len(rows)}, indent=2) + "\n")
+    row_lines = []
+    by_id = {item["id"]: item for item in MATRIX["items"]}
+    for ident in [item["id"] for item in MATRIX["items"]]:
+        item = by_id[ident]
+        row = rows[ident]
+        row_lines.append(json.dumps({
+            "id": ident,
+            "section": item.get("section"),
+            "surface": item.get("surface"),
+            "capability": item.get("capability"),
+            "status": row["status"].lower(),
+            "measured": row["evidence"],
+            "artifact": "data/appendix-b/acceptance-results.json",
+        }, ensure_ascii=False))
+    (BASE / "row-evidence.jsonl").write_text("\n".join(row_lines) + "\n")
     counts = {"PASS": 0, "FAIL": 0}
     for row in rows.values():
         counts[row["status"]] = counts.get(row["status"], 0) + 1
