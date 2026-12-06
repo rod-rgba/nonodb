@@ -654,3 +654,105 @@ fn sharded_sorted_limit_does_not_share_bucket_cache_across_shards() {
     assert_eq!(page[1]["v"], 101);
     assert_eq!(page.last().unwrap()["v"], 5_099);
 }
+
+#[test]
+fn sharded_interrupted_batch_can_resume_after_reopen() {
+    let root = tempfile::tempdir().unwrap();
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+        for index in 0..12 {
+            docs.insert_one(doc(&format!("resume-{index:02}"), index))
+                .unwrap();
+        }
+        assert_eq!(docs.count(&json!({})).unwrap(), 12);
+    }
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    for index in 12..24 {
+        docs.insert_one(doc(&format!("resume-{index:02}"), index))
+            .unwrap();
+    }
+    assert_eq!(docs.count(&json!({})).unwrap(), 24);
+    assert_eq!(docs.find_by_key("resume-23").unwrap().unwrap()["v"], 23);
+}
+
+#[test]
+fn sharded_insert_many_partial_failure_can_be_retried() {
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let mut batch: Vec<Value> = (0..12)
+        .map(|index| doc(&format!("partial-{index:02}"), index))
+        .collect();
+    batch.push(doc("partial-03", 99));
+    let error = docs.insert_many(&batch).unwrap_err();
+    assert!(
+        matches!(&error, Error::DuplicateKey(id) if id == "partial-03"),
+        "{error}"
+    );
+    let after_failure = docs.count(&json!({})).unwrap();
+    assert!(
+        after_failure > 0,
+        "at least one healthy shard should commit"
+    );
+
+    for index in 0..12 {
+        let id = format!("partial-{index:02}");
+        if docs.find_by_key(&id).unwrap().is_none() {
+            docs.insert_one(doc(&id, index)).unwrap();
+        }
+    }
+    assert_eq!(docs.count(&json!({})).unwrap(), 12);
+}
+
+#[test]
+fn sharded_shard_key_change_is_rejected_in_place() {
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(2)).unwrap();
+    docs.insert_one(doc("key-1", 1)).unwrap();
+
+    let mut changed = options(2);
+    changed.key = nonodb_core::shard::ShardKey::Suffix;
+    let error = ShardedCollection::create(root.path(), "docs", changed).unwrap_err();
+    assert!(
+        matches!(&error, Error::Query(message) if message.contains("already exists")),
+        "shard-key changes must fail explicitly: {error}"
+    );
+    assert_eq!(docs.find_by_key("key-1").unwrap().unwrap()["v"], 1);
+}
+
+#[test]
+fn sharded_add_or_remove_shard_requires_a_new_catalog() {
+    let root = tempfile::tempdir().unwrap();
+    let shard_root = root.path().join("independent");
+    std::fs::create_dir_all(&shard_root).unwrap();
+    let mut paths = Vec::new();
+    for shard in 0..3 {
+        let path = shard_root.join(format!("s{shard}"));
+        std::fs::create_dir_all(&path).unwrap();
+        let store = Store::open_with_map_size(&path, options(3).map_size).unwrap();
+        let coll = store
+            .create_columnar_collection("docs", &nonodb_core::columnar::Settings::default())
+            .unwrap();
+        for row in 0..5 {
+            coll.insert_one(doc(&format!("s{shard}-{row}"), shard * 10 + row))
+                .unwrap();
+        }
+        store.seal_columnar("docs").unwrap();
+        store.compact_columnar("docs").unwrap();
+        drop(store);
+        paths.push(path);
+    }
+
+    let attach_root = root.path().join("attached");
+    let added =
+        ShardedCollection::attach_existing(&attach_root, "docs3", &paths, options(3)).unwrap();
+    assert_eq!(added.shard_count(), 3);
+    assert_eq!(added.count(&json!({})).unwrap(), 15);
+
+    let removed =
+        ShardedCollection::attach_existing(&attach_root, "docs2", &paths[..2], options(2)).unwrap();
+    assert_eq!(removed.shard_count(), 2);
+    assert_eq!(removed.count(&json!({})).unwrap(), 10);
+    // The old catalog is untouched: adding/removing shards is a new-catalog
+    // operation, never an in-place catalog mutation.
+    assert_eq!(added.count(&json!({})).unwrap(), 15);
+}

@@ -130,7 +130,11 @@ def run_api_matrix(work: Path, std: Path, col: Path, docs: int, runs: int) -> di
                 "docs",
                 str(base),
             ],
-            env={"API_PROFILE": "both", "API_INDEX_CREATE_ITERS": "11"},
+            env={
+                "API_PROFILE": "both",
+                "API_INDEX_CREATE_ITERS": "11",
+                "NONODB_AGGREGATE_ALLOW_SCAN": "1",
+            },
             capture=True,
         )
         standard = read_api_tsv(Path(f"{base}.standard.tsv"))
@@ -201,6 +205,7 @@ def run_sql(work: Path, docs: int, iters: int) -> str:
     shutil.rmtree(col, ignore_errors=True)
     return run(
         [binary("sql_parity_bench"), str(std), str(col), str(docs), str(iters)],
+        env={"NONODB_AGGREGATE_ALLOW_SCAN": "1"},
         capture=True,
     )
 
@@ -402,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.report_only:
             return 1
     else:
-        print("parity gate: all medians <= 1.0x standard", flush=True)
+        print("parity gate: all metrics within configured thresholds", flush=True)
     return 0
 
 

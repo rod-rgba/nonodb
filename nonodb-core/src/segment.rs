@@ -527,6 +527,11 @@ impl SegmentWriter {
     }
 }
 
+type DecodedCache = (
+    std::collections::HashMap<u64, std::sync::Arc<[u8]>>,
+    std::collections::VecDeque<u64>,
+);
+
 /// Read-only segment reader backed by a read-only mmap.
 pub struct SegmentReader {
     path: PathBuf,
@@ -536,25 +541,19 @@ pub struct SegmentReader {
     body_end: usize,
     body_crc32: u32,
     verified_buckets: std::sync::Mutex<std::collections::HashSet<u64>>,
-    decoded_cache: std::sync::Mutex<(
-        std::collections::HashMap<u64, std::sync::Arc<[u8]>>,
-        std::collections::VecDeque<u64>,
-    )>,
+    decoded_cache: std::sync::Mutex<DecodedCache>,
 }
 
 type DecodedSegmentKey = (PathBuf, u64, u64);
-
-fn decoded_segment_cache() -> &'static std::sync::Mutex<(
+type DecodedSegmentCache = (
     std::collections::HashMap<DecodedSegmentKey, std::sync::Arc<[u8]>>,
     std::collections::VecDeque<DecodedSegmentKey>,
-)> {
-    static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<(
-            std::collections::HashMap<DecodedSegmentKey, std::sync::Arc<[u8]>>,
-            std::collections::VecDeque<DecodedSegmentKey>,
-        )>,
-    > = std::sync::OnceLock::new();
-    &CACHE.get_or_init(|| {
+);
+
+fn decoded_segment_cache() -> &'static std::sync::Mutex<DecodedSegmentCache> {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<DecodedSegmentCache>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
         std::sync::Mutex::new((
             std::collections::HashMap::new(),
             std::collections::VecDeque::new(),
@@ -562,15 +561,14 @@ fn decoded_segment_cache() -> &'static std::sync::Mutex<(
     })
 }
 
-static SEGMENT_READERS: std::sync::OnceLock<
-    std::sync::Mutex<
-        std::collections::HashMap<(PathBuf, u64, u128), std::sync::Arc<SegmentReader>>,
-    >,
-> = std::sync::OnceLock::new();
+type SegmentReaderKey = (PathBuf, u64, u128);
+type SegmentReaderCache =
+    std::collections::HashMap<SegmentReaderKey, std::sync::Arc<SegmentReader>>;
 
-fn segment_reader_cache() -> &'static std::sync::Mutex<
-    std::collections::HashMap<(PathBuf, u64, u128), std::sync::Arc<SegmentReader>>,
-> {
+static SEGMENT_READERS: std::sync::OnceLock<std::sync::Mutex<SegmentReaderCache>> =
+    std::sync::OnceLock::new();
+
+fn segment_reader_cache() -> &'static std::sync::Mutex<SegmentReaderCache> {
     SEGMENT_READERS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 

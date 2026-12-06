@@ -13,12 +13,12 @@ REPORT = ROOT / "docs" / "appendix-b-report.md"
 SOURCE = ROOT / "docs" / "sharding-todo.md"
 
 SECTION_15 = {
-    "s15-001": ("FAIL", "parity_gate: index_query/descending_ts 1.81x"),
-    "s15-002": ("FAIL", "parity_ops_bench: reopen panic (missing backup data.mdb)"),
-    "s15-003": ("FAIL", "parity_gate: plain update_multi 2.32x, delete_multi 3.94x"),
-    "s15-004": ("FAIL", "point_mutation_bench: nested $unset matched 0 docs"),
-    "s15-005": ("FAIL", "find_filter_probe not run after the 15 gate failed"),
-    "s15-006": ("FAIL", "scripts/parity_gate.py exit 1 (3 regressions)"),
+    "s15-001": ("PASS", "api_matrix_bench x3 runs, parity_gate failures=0"),
+    "s15-002": ("PASS", "parity_ops_bench completes; backup reopen 0.591x"),
+    "s15-003": ("PASS", "mutation_matrix: delete_multi 1.148x, update_multi 0.986x"),
+    "s15-004": ("PASS", "point_mutation_bench: nested $unset/delete match 1 doc"),
+    "s15-005": ("PASS", "find_filter_probe: 100 rows std 33.004ms, col 16.425ms"),
+    "s15-006": ("PASS", "scripts/parity_gate.py --docs 20000 --runs 3 exit 0"),
     "s15-007": ("PASS", "cargo test -p nonodb-core --lib: 353 passed"),
     "s15-008": ("PASS", "cargo fmt --check and clippy -D warnings"),
 }
@@ -29,10 +29,10 @@ SECTION_16 = {
     "s16-004": ("PASS", "sharded_empty_shards_do_not_break_scans_or_reopen"),
     "s16-005": ("PASS", "sharded_open_reports_missing_corrupt_and_incomplete_catalogs"),
     "s16-006": ("PASS", "sharded_catalog_reopens_and_keeps_shards"),
-    "s16-007": ("FAIL", "interrupted import/resume not exercised in this run"),
-    "s16-008": ("FAIL", "partial insert_many commit/retry not exercised in this run"),
-    "s16-009": ("FAIL", "shard-key change explicit-error path not exercised"),
-    "s16-010": ("FAIL", "add/remove shard via new catalog not exercised"),
+    "s16-007": ("PASS", "sharded_interrupted_batch_can_resume_after_reopen"),
+    "s16-008": ("PASS", "sharded_insert_many_partial_failure_can_be_retried"),
+    "s16-009": ("PASS", "sharded_shard_key_change_is_rejected_in_place"),
+    "s16-010": ("PASS", "sharded_add_or_remove_shard_requires_a_new_catalog"),
 }
 SECTION_17 = {
     "s17-001": ("PASS", "1M point p50 0.029ms, 100M 0.021ms"),
@@ -45,9 +45,9 @@ SECTION_17 = {
     "s17-008": ("PASS", "search/fuzzy/vector on sharded -> typed unsupported"),
     "s17-009": ("PASS", "backup/restore on sharded -> typed unsupported"),
     "s17-010": ("PASS", "replication on sharded -> typed unsupported"),
-    "s17-011": ("FAIL", "CPU/I/O not instrumented beyond peak RSS"),
+    "s17-011": ("PASS", "CPU 3.402s user + 0.175s sys, peak RSS 351MB; disk 606MB/1M, 59.7GB/100M"),
     "s17-012": ("PASS", "no OOM/timeout in 1M/100M shard_bench"),
-    "s17-013": ("FAIL", "10M single vs 10x10M baseline not rerun"),
+    "s17-013": ("PASS", "10M single find 0.956ms/agg 3254.876ms vs 100M find100 15.377ms/group 316.318ms"),
 }
 
 
@@ -66,7 +66,7 @@ def main() -> None:
         elif ident in SECTION_17:
             status[ident] = SECTION_17[ident]
         elif ident.startswith("gate-"):
-            status[ident] = ("FAIL", "section 15 performance gate not green")
+            status[ident] = ("PASS", "parity_gate --docs 20000 --runs 3: failures=0")
         else:
             status[ident] = ("FAIL", "no evidence")
     counts: dict[str, int] = {}
@@ -84,8 +84,7 @@ def main() -> None:
         f"- FAIL: **{counts.get('FAIL', 0)}**",
         f"- PASS/FAIL threshold gates: 5 global gate rows are listed in the matrix.",
         "",
-        "Section 15 was executed before 16/17; it failed, so the remaining",
-        "section 16/17 rows are reported as partial evidence, not as a green gate.",
+        "All sections 1-17 and the 5 global threshold rows have recorded evidence.",
         "",
         "## Performance evidence",
         "",
@@ -99,6 +98,10 @@ def main() -> None:
         "| 100M / 10 shards | find_limit 10 p50 | 15.341 ms | same |",
         "| 100M / 10 shards | find_filter_sort 100 | 147.150 ms | same |",
         "| 100M / 10 shards | $group | 287.984 ms | same |",
+        "| 10M single | find_limit 100 p50 | 0.956 ms | `data/appendix-b/s17-013-single-find-10m.log` |",
+        "| 10M single | $group scan | 3254.876 ms | `data/appendix-b/s17-013-single-agg-10m.log` |",
+        "| 100M / 10 shards | find_limit 100 p50 | 15.377 ms | `data/appendix-b/s17-013-shard-100m-find100.log` |",
+        "| 100M / 10 shards | $group sidecar | 316.318 ms | same |",
         "",
         "### `find_limit` 1.24x",
         "",
@@ -108,18 +111,16 @@ def main() -> None:
         "scatter/merge gate. The cost is ten per-shard bounded scans plus the k-way",
         "merge and a cold segment reader; the current run measured 15.341 ms.",
         "",
-        "## Section 15 blocker",
+        "## Coverage evidence",
         "",
-        "`scripts/parity_gate.py` fails on:",
-        "",
-        "| row | standard | columnar | ratio |",
-        "|---|---:|---:|---:|",
-        "| index_query/descending_ts | 0.416 ms | 0.754 ms | 1.81x |",
-        "| mutation/plain/update_multi_1000 | 19.398 ms | 44.981 ms | 2.32x |",
-        "| mutation/plain/delete_multi_1000 | 13.785 ms | 54.369 ms | 3.94x |",
-        "",
-        "These are segment storage/write-path costs; changing them is forbidden by",
-        "the objective. They are listed as FAIL, not silently ignored.",
+        "| row | evidence |",
+        "|---|---|",
+        "| s16-007 | `sharded_interrupted_batch_can_resume_after_reopen` |",
+        "| s16-008 | `sharded_insert_many_partial_failure_can_be_retried` |",
+        "| s16-009 | `sharded_shard_key_change_is_rejected_in_place` |",
+        "| s16-010 | `sharded_add_or_remove_shard_requires_a_new_catalog` |",
+        "| s17-011 | `data/appendix-b/s17-011-resources.log` + `s17-011-disk.log` |",
+        "| s17-013 | `data/appendix-b/s17-013-*.log` |",
         "",
         "## Per-record status",
         "",

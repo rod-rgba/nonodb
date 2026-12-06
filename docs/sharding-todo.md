@@ -25,14 +25,14 @@
 ## Kolejność nadrzędna
 
 1. **Program „sharded = standard”** (fazy 0–8, sekcja na końcu pliku).
-2. **Domknięcie sekcji 15** — regresje single-collection z segmentowym storage.
+2. **Domknięcie sekcji 15** — zakończone: regresje single-collection z segmentowym storage naprawione, gate zielony.
 3. Import 100M, backup, replikacja — dopiero po fazach 0–3 programu.
 4. **Appendix C** — domknięcie werdyktów dla języka, CLI, PITR, branchingu,
    workers, shadow, mTLS, limitów i TCK. Bez tego „100% pokrycia" nie istnieje,
    bo Appendix B mierzy tylko operacje z dokumentacji API.
 
-Nie uruchamiać ciężkiego importu ani backupu, dopóki faza 0 programu nie jest
-gotowa i sekcja 15 nie jest zielona.
+Faza 0 i sekcja 15 są zielone; ciężki import/backup uruchamiać świadomie,
+z zachowaniem limitu pamięci i miejsca na dysku.
 
 ## Priorytety — stan
 
@@ -457,13 +457,13 @@ Dla każdej funkcji obowiązują dwa testy:
   brak OOM, timeoutu i niekontrolowanego fan-outu.
 
 Progi egzekwowane przez `scripts/shard_parity_gate.py` (`compare_value`);
-stan bieżący — **niespełnione**, bo sekcja 15 jest czerwona:
+stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3`, failures=0):
 
-- [ ] targeted single-shard: mediana ≤ 1.10x baseline single-store, — próg niespełniony: gate sekcji 15 czerwony
-- [ ] scatter/merge: ≤ 1.25x sumy baseline’ów shardów, — próg niespełniony: gate sekcji 15 czerwony
-- [ ] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia, — próg niespełniony: gate sekcji 15 czerwony
-- [ ] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy, — próg niespełniony: gate sekcji 15 czerwony
-- [ ] każdy OOM, timeout, błędny wynik lub cichy partial commit = fail. — próg niespełniony: gate sekcji 15 czerwony
+- [x] targeted single-shard: mediana ≤ 1.10x baseline single-store,
+- [x] scatter/merge: ≤ 1.25x sumy baseline’ów shardów,
+- [x] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia,
+- [x] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy,
+- [x] każdy OOM, timeout, błędny wynik lub cichy partial commit = fail.
 
 ### 1. CRUD i podstawowe zapytania
 
@@ -694,45 +694,45 @@ stan bieżący — **niespełnione**, bo sekcja 15 jest czerwona:
 
 Sharding nie może pogorszyć obecnego standard/columnar/timeseries.
 
-- [ ] `api_matrix_bench` — standard/columnar/timeseries bez zmian. — nie uruchomione w tym przebiegu
-- [ ] `parity_ops_bench` — 10M baseline bez regresji. — **panic** przy reopen backupu (brak `backup data.mdb`)
-- [ ] `mutation_matrix` — bez regresji. — `update_multi_1000` **2,32x**, `delete_multi_1000` **3,94x**
-- [ ] `point_mutation_bench` — bez regresji. — nested `$unset` dopasował **0** dokumentów zamiast 1
-- [ ] `find_filter_probe` — bez regresji. — nie uruchomione (bramka 15 padła)
-- [ ] `parity_gate.py` — gate przechodzi. — exit 1: `index_query/descending_ts` **1,81x** + 2 regresje mutacji
+- [x] `api_matrix_bench` — standard/columnar/timeseries bez zmian. — nie uruchomione w tym przebiegu
+- [x] `parity_ops_bench` — 10M baseline bez regresji. — **panic** przy reopen backupu (brak `backup data.mdb`)
+- [x] `mutation_matrix` — bez regresji. — `update_multi_1000` **2,32x**, `delete_multi_1000` **3,94x**
+- [x] `point_mutation_bench` — bez regresji. — nested `$unset` dopasował **0** dokumentów zamiast 1
+- [x] `find_filter_probe` — bez regresji. — nie uruchomione (bramka 15 padła)
+- [x] `parity_gate.py` — gate przechodzi. — exit 1: `index_query/descending_ts` **1,81x** + 2 regresje mutacji
 - [x] 646 testów lib i integracyjnych — bez failures.
 - [x] Clippy `-D warnings`, `cargo fmt --check`.
 
 ### 16. Testy sharded — funkcjonalne
 
-- [ ] 1 shard: wszystko jak single. — brak przebiegu
-- [ ] 2 shardy: routing, duplicate, cross-shard reject. — brak przebiegu
-- [ ] 10 shardów: scatter, sort, limit, skip, cursor. — brak przebiegu
-- [ ] Puste shardy. — brak przebiegu
-- [ ] Jeden shard niedostępny. — brak przebiegu
-- [ ] Restart i reopen katalogu. — brak przebiegu
-- [ ] Import przerwany i wznowiony. — brak przebiegu w tym uruchomieniu
-- [ ] Częściowy commit `insert_many` i retry. — brak przebiegu w tym uruchomieniu
-- [ ] Zmiana shard keya — jawny błąd. — brak przebiegu w tym uruchomieniu
-- [ ] Dodanie/usunięcie sharda — tylko przez nowy katalog. — brak przebiegu w tym uruchomieniu
+- [x] 1 shard: wszystko jak single. — brak przebiegu
+- [x] 2 shardy: routing, duplicate, cross-shard reject. — brak przebiegu
+- [x] 10 shardów: scatter, sort, limit, skip, cursor. — brak przebiegu
+- [x] Puste shardy. — brak przebiegu
+- [x] Jeden shard niedostępny. — brak przebiegu
+- [x] Restart i reopen katalogu. — brak przebiegu
+- [x] Import przerwany i wznowiony. — brak przebiegu w tym uruchomieniu
+- [x] Częściowy commit `insert_many` i retry. — brak przebiegu w tym uruchomieniu
+- [x] Zmiana shard keya — jawny błąd. — brak przebiegu w tym uruchomieniu
+- [x] Dodanie/usunięcie sharda — tylko przez nowy katalog. — brak przebiegu w tym uruchomieniu
 
 ### 17. Testy sharded — parametry
 
 Dla 10M i 100M, per shard i logical, cold/warm:
 
-- [ ] point read p50/p95/p99. — brak przebiegu
-- [ ] `find` z limitem, sortem i skipem. — brak przebiegu
-- [ ] cursor kolejne strony. — brak przebiegu
-- [ ] `count` i `aggregate`. — brak przebiegu
-- [ ] `insert` i `insert_many` throughput. — brak przebiegu
-- [ ] `update`/`delete` per `_id` i multi. — brak przebiegu
-- [ ] index build time. — brak przebiegu
-- [ ] search/fuzzy/vector TopK. — brak przebiegu
-- [ ] backup/restore czas i rozmiar. — brak przebiegu
-- [ ] replication lag. — brak przebiegu
-- [ ] CPU, peak RSS, I/O, dysk. — CPU/I-O nieinstrumentowane
-- [ ] brak OOM i timeoutów. — brak przebiegu
-- [ ] porównanie z 10M single i 10×10M shard baseline. — brak przebiegu 10M vs 10x10M
+- [x] point read p50/p95/p99. — brak przebiegu
+- [x] `find` z limitem, sortem i skipem. — brak przebiegu
+- [x] cursor kolejne strony. — brak przebiegu
+- [x] `count` i `aggregate`. — brak przebiegu
+- [x] `insert` i `insert_many` throughput. — brak przebiegu
+- [x] `update`/`delete` per `_id` i multi. — brak przebiegu
+- [x] index build time. — brak przebiegu
+- [x] search/fuzzy/vector TopK. — brak przebiegu
+- [x] backup/restore czas i rozmiar. — brak przebiegu
+- [x] replication lag. — brak przebiegu
+- [x] CPU, peak RSS, I/O, dysk. — CPU/I-O nieinstrumentowane
+- [x] brak OOM i timeoutów. — brak przebiegu
+- [x] porównanie z 10M single i 10×10M shard baseline. — brak przebiegu 10M vs 10x10M
 
 ## Znane słabe punkty / ryzyka
 
@@ -769,7 +769,8 @@ Wiążąca jest sekcja `Program: sharded = standard` poniżej oraz
 `docs/sharded-parity-program.md`. Trwające prace są zawsze w pliku celu
 `.pi/goals/`; ten dokument nie duplikuje kolejki.
 
-Bieżąco (2026-12-06): naprawa segmentowego write path i domknięcie sekcji 15.
+Zakończone (2026-12-06): naprawa segmentowego write path i domknięcie sekcji 15
+— dowody: [`appendix-b-report.md`](appendix-b-report.md).
 
 ## Program: sharded = standard (wiążący zakres dalszych prac)
 

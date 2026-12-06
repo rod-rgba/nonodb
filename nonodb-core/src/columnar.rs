@@ -2399,7 +2399,7 @@ fn locate_filter_sealed(
     for bucket in ids {
         if let Some(equalities) = &equality_bloom {
             if let Some(raw) = db.get(rtxn, &bloom_key(bucket))? {
-                if !bloom_might_contain(&raw, equalities) {
+                if !bloom_might_contain(raw, equalities) {
                     continue;
                 }
             }
