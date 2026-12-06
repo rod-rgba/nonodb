@@ -874,3 +874,31 @@ Dla 10M i 100M, per shard i logical, cold/warm:
 7. Dopiero potem: import 100M, backup, replikacja, rebalancing.
 
 Ta sekcja jest tylko skrótem; wiążąca jest „Kolejność nadrzędna” na górze.
+
+## Program: sharded = standard (wiążący zakres dalszych prac)
+
+Pełny program: [`docs/sharded-parity-program.md`](sharded-parity-program.md).
+
+Zasada: `expected_error` w Appendix B **nie jest PASS** — jest backlogiem.
+Celem programu jest doprowadzenie sharded do tej samej użyteczności co single-collection
+(0 `expected_error`, parity na 1M, bez regresji sekcji 15).
+
+Stan wyjściowy (2026-12-06): 20 parity, **134 bez wsparcia** (92 `expected_error`,
+25 `http_expected_error`, 9 `http_api_expected_error`, 8 `mongo_expected_error`,
+1 `mongo`), 31 pending/luk pokrycia.
+
+Kolejność faz:
+
+| faza | zakres | sekcje | czas |
+|---|---|---|---|
+0 | fundament: router zdolności, oplog per shard, katalog ze statystykami, globalna unikalność, outbox/2PC | — | ~2 tyg. |
+1 | broadcast: TTL, profil, ustawienia, administracja | s07, s10 | ~1 tyg. |
+2 | indeksy i wyszukiwanie (unique cross-shard) | s04 | ~2 tyg. |
+3 | query/cursor/lookup, agregacje nie-mergeowalne, `$out`/`$merge` | s02, s03 | ~2 tyg. |
+4 | HTTP, Mongo wire, GUI, import z manifestem | s11, s13, s14 | ~2 tyg. |
+5 | streams/watch/subskrypcje/webhooki na oplogu | s08, s09 | ~3 tyg. |
+6 | history i wersje | s06 | ~2 tyg. |
+7 | graf cross-shard (BFS scatter-gather, shortest_path, cypher-podzbiór) | s05 | ~5 tyg. |
+8 | replikacja i klaster (WAL shipping, failover, rebalance) | s12 | ~5 tyg. |
+
+Faza 0 blokuje wszystkie pozostałe. Faza 8 startuje dopiero po 0 i 3.
