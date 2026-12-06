@@ -1,116 +1,116 @@
-# Program: sharded = standard (pełna użyteczność)
+# Program: sharded = standard (full usability)
 
-Cel: sharded collection musi osiągnąć **tę samą użyteczność co single-collection**.
-`expected_error` nie jest wynikiem PASS w programie parity — jest backlogiem. W akceptacji Appendix B jawny typed `unsupported_operation` jest dopuszczalny.
+Goal: a sharded collection must achieve **the same usability as single-collection**.
+`expected_error` is not a PASS result in the parity program - it is backlog. In Appendix B acceptance an explicit typed `unsupported_operation` is acceptable.
 
-Stan wyjściowy (Appendix B, 2026-12-06):
+Initial state (Appendix B, 2026-12-06):
 
-| wynik | ile |
+| result | count |
 |---|---:|
-parity (identyczny wynik) | 20 |
-`expected_error` (jawny brak wsparcia) | 134 |
-pending / luki pokrycia | 31 |
-pozostałe (exec/api/shape/metadata) | 29 |
+parity (identical result) | 20 |
+`expected_error` (explicit lack of support) | 134 |
+pending / coverage gaps | 31 |
+other (exec/api/shape/metadata) | 29 |
 
-Rozkład `expected_error` per sekcja Appendix B:
+Distribution of `expected_error` per Appendix B section:
 
-| sekcja | poz. | zakres | trudność |
+| section | items | scope | difficulty |
 |---|---:|---|---|
-s01 CRUD | 3 | resztki CRUD na sharded | niska |
-s02 query/cursor/lookup/watch | 5 | cursor pagination, $lookup, watch | średnia |
-s03 agregacje | 4 | $lookup/$out/$merge, aggs poza partialami | średnia |
-s04 indeksy i wyszukiwanie | 16 | indeksy per shard, unique cross-shard, search/vector | średnia–wysoka |
-s05 graf | 19 | get_graph, traverse, shortest_path, cypher, neighbors | wysoka |
-s06 history i wersje | 5 | wersje per shard + merge | średnia |
-s07 TTL/profil/ustawienia | 12 | broadcast per shard | niska |
-s08 streams | 16 | change streams, resume token | wysoka |
-s09 subskrypcje i webhooki | 10 | coordinator, dedupe, kolejność | wysoka |
-s10 administracja | 1 | resztka | niska |
-s11 HTTP/backup/import/restore | 8 | endpointy sharded, import z manifestem | średnia |
-s12 replikacja i klaster | 12 | WAL shipping, failover, rebalance | bardzo wysoka |
-s13 Mongo wire | 8 | routing, cursory, $lookup broadcast | średnia–wysoka |
-s14 GUI | 15 | endpointy HTTP wołane przez GUI | niska (po HTTP) |
+s01 CRUD | 3 | CRUD leftovers on sharded | low |
+s02 query/cursor/lookup/watch | 5 | cursor pagination, $lookup, watch | medium |
+s03 aggregations | 4 | $lookup/$out/$merge, aggs beyond partials | medium |
+s04 indexes and search | 16 | per-shard indexes, unique cross-shard, search/vector | medium-high |
+s05 graph | 19 | get_graph, traverse, shortest_path, cypher, neighbors | high |
+s06 history and versions | 5 | per-shard versions + merge | medium |
+s07 TTL/profile/settings | 12 | broadcast per shard | low |
+s08 streams | 16 | change streams, resume token | high |
+s09 subscriptions and webhooks | 10 | coordinator, dedupe, order | high |
+s10 administration | 1 | leftover | low |
+s11 HTTP/backup/import/restore | 8 | sharded endpoints, import with manifest | medium |
+s12 replication and cluster | 12 | WAL shipping, failover, rebalance | very high |
+s13 Mongo wire | 8 | routing, cursors, $lookup broadcast | medium-high |
+s14 GUI | 15 | HTTP endpoints called by the GUI | low (after HTTP) |
 
-## Faza 0 — fundament (blokuje wszystko)
+## Phase 0 - foundation (blocks everything)
 
-Bez tego każda funkcja będzie łatana osobno.
+Without it, every feature will be patched separately.
 
-1. **Router zapytań** — rejestr zdolności per operacja: `single-shard`, `scatter-gather`,
-   `needs-coordinator`, `unsupported`. Dziś decyzja jest rozsiana po `shard.rs`/`columnar.rs`.
-2. **Oplog per shard** — uporządkowany log zmian (seq, ts, op, doc id, payload, retention).
-   Fundament dla s08 (streams), s09 (webhooks), s12 (replikacja), s06 (history).
-3. **Globalny katalog ze statystykami** — per shard: rows, min/max per kolumna, rozmiar,
-   strefy (zone maps). Fundament dla pruning i planisty.
-4. **Globalna unikalność** — rezerwacja klucza (distributed unique) dla unique index
-   i `_id` cross-shard; bez tego s04 i s13 nie mają sensu.
-5. **Cross-shard write protocol** — outbox + idempotent retry (albo 2PC) dla `write_batch`,
-   `$out`, `$merge`, transakcji.
+1. **Query router** - capability registry per operation: `single-shard`, `scatter-gather`,
+   `needs-coordinator`, `unsupported`. Today the decision is scattered across `shard.rs`/`columnar.rs`.
+2. **Per-shard oplog** - an ordered change log (seq, ts, op, doc id, payload, retention).
+   Foundation for s08 (streams), s09 (webhooks), s12 (replication), s06 (history).
+3. **Global catalog with statistics** - per shard: rows, min/max per column, size,
+   zones (zone maps). Foundation for pruning and the planner.
+4. **Global uniqueness** - key reservation (distributed unique) for a unique index
+   and cross-shard `_id`; without it s04 and s13 make no sense.
+5. **Cross-shard write protocol** - outbox + idempotent retry (or 2PC) for `write_batch`,
+   `$out`, `$merge`, transactions.
 
-Bramka fazy 0: `capability` dla każdej pozycji Appendix B jest policzalne z kodu
-(jeden rejestr), nie z dokumentu.
+Phase 0 gate: the `capability` for every Appendix B item is computable from the code
+(one registry), not from the document.
 
-## Faza 1 — broadcast (s07, s10) ~3–5 dni
+## Phase 1 - broadcast (s07, s10) ~3-5 days
 
-TTL, profil, ustawienia kolekcji, administracja bazami: wykonanie na wszystkich shardach,
-agregacja odpowiedzi, jawne różnice (np. TTL per shard może się różnić o sekundy).
-Bramka: 0 `expected_error`, parity odpowiedzi.
+TTL, profile, collection settings, database administration: execution on all shards,
+aggregation of responses, explicit differences (e.g. per-shard TTL may differ by seconds).
+Gate: 0 `expected_error`, response parity.
 
-## Faza 2 — indeksy i wyszukiwanie (s04) ~1–2 tygodnie
+## Phase 2 - indexes and search (s04) ~1-2 weeks
 
-Indeksy per shard z routingiem po polu, `create/drop/list`, unikalność przez rezerwację
-globalną, wyszukiwanie tekstowe/wektorowe jako scatter-gather z k-way merge.
-Wyszukiwanie porównuje **dokumenty i wartości score** (BM25), nie tylko zbiór `_id`.
-Bramka: parity planu i wyników, unique cross-shard egzekwowane.
+Per-shard indexes with routing by field, `create/drop/list`, uniqueness through global
+reservation, text/vector search as scatter-gather with k-way merge.
+Search compares **documents and score values** (BM25), not just the `_id` set.
+Gate: plan and result parity, cross-shard unique enforced.
 
-**Vault: poza zakresem do synchronizacji z `upstream/main`** (`vault-000`).
-`upstream/main` ma per-field encryption z jawnym polem tenanta i
-deterministycznymi indeksami równości — dla sharded oznacza to shard key =
-pole tenanta i indeksy równości per shard. Ten branch ma jeszcze model
-szyfrowania całego dokumentu i nie ma `field_vault.rs`; pozycje vault
-wchodzą do macierzy dopiero po merge z `upstream/main`.
+**Vault: out of scope until sync with `upstream/main`** (`vault-000`).
+`upstream/main` has per-field encryption with an explicit tenant field and
+deterministic equality indexes - for sharded this means shard key =
+tenant field and per-shard equality indexes. This branch still has the whole-document
+encryption model and no `field_vault.rs`; vault items
+enter the matrix only after the merge with `upstream/main`.
 
-## Faza 3 — query, cursor, lookup, agregacje (s02, s03) ~2 tygodnie
+## Phase 3 - query, cursor, lookup, aggregations (s02, s03) ~2 weeks
 
-Cursor pagination z k-way merge i stabilnym sortowaniem, `$lookup` jako broadcast join
-(dla małych prawych stron) albo hash-join z materializacją, `$out`/`$merge` przez
-outbox, agregacje nie-mergeowalne przez coordinator.
-Bramka: parity na 1M dla wszystkich kształtów, `$lookup` cross-shard z testem na 2 shardach.
+Cursor pagination with k-way merge and stable sorting, `$lookup` as a broadcast join
+(for small right sides) or a hash join with materialization, `$out`/`$merge` through
+the outbox, non-mergeable aggregations through the coordinator.
+Gate: parity on 1M for all shapes, cross-shard `$lookup` with a two-shard test.
 
-## Faza 4 — HTTP, GUI, Mongo wire (s11, s14, s13) ~2 tygodnie
+## Phase 4 - HTTP, GUI, Mongo wire (s11, s14, s13) ~2 weeks
 
-Wystawienie routera przez HTTP i Mongo wire: routing zapytań, cursory, `getMore`,
-`$lookup`, błędy. GUI dostaje to samo, bo woła te endpointy.
-Import z manifestem i resume; backup/restore per shard z globalnym snapshotem.
-Bramka: parity ciał odpowiedzi HTTP i Mongo dla tych samych zapytań.
+Exposing the router through HTTP and Mongo wire: query routing, cursors, `getMore`,
+`$lookup`, errors. The GUI gets the same because it calls these endpoints.
+Import with manifest and resume; backup/restore per shard with a global snapshot.
+Gate: parity of HTTP and Mongo response bodies for the same queries.
 
-## Faza 5 — streams, watch, subskrypcje, webhooki (s08, s09) ~3 tygodnie
+## Phase 5 - streams, watch, subscriptions, webhooks (s08, s09) ~3 weeks
 
-Na oplogu z fazy 0: change streams z resume token, watch (single i cross-shard),
-subskrypcje z dedupe i gwarancją kolejności per shard, webhooki z retry i DLQ.
-Bramka: brak zgubionych i zduplikowanych zdarzeń przy restarcie; resume po zerwaniu.
+On the oplog from phase 0: change streams with resume token, watch (single and cross-shard),
+subscriptions with dedupe and per-shard ordering guarantee, webhooks with retry and DLQ.
+Gate: no lost or duplicated events on restart; resume after a disconnect.
 
-## Faza 6 — history i wersje (s06) ~2 tygodnie
+## Phase 6 - history and versions (s06) ~2 weeks
 
-Wersje per shard, zapytania time-travel z merge po ts, retencja.
-Bramka: parity dla `as_of` i listy wersji.
+Per-shard versions, time-travel queries with merge by ts, retention.
+Gate: parity for `as_of` and the version list.
 
-## Faza 7 — graf cross-shard (s05) ~4–6 tygodni
+## Phase 7 - cross-shard graph (s05) ~4-6 weeks
 
-To nie jest `expected_error` do odkręcenia, tylko nowy komponent:
-- krawędzie shardowane po `from`, z repliką odwrotną (albo indeksem dwukierunkowym),
-- BFS scatter-gather z limitem hopów i budżetem (fan-out control),
-- `shortest_path`/`all_shortest_paths` przez bidirekcyjne BFS z koordynatorem,
-- `cypher` jako podzbiór: MATCH z ograniczonym wzorcem, bez nieograniczonych ścieżek.
-Bramka: parity wyników na grafie 1M węzłów / 5M krawędzi, p95 ≤ 2× single.
+This is not an `expected_error` to unwind, but a new component:
+- edges sharded by `from`, with a reverse replica (or a bidirectional index),
+- BFS scatter-gather with a hop limit and a budget (fan-out control),
+- `shortest_path`/`all_shortest_paths` through bidirectional BFS with a coordinator,
+- `cypher` as a subset: MATCH with a bounded pattern, no unbounded paths.
+Gate: result parity on a graph of 1M nodes / 5M edges, p95 <= 2x single.
 
-## Faza 8 — replikacja i klaster (s12) ~4–6 tygodni
+## Phase 8 - replication and cluster (s12) ~4-6 weeks
 
-WAL shipping z oplogu, follower per shard, failover, rebalancing, read preference.
-Bramka: utrata jednego węzła bez utraty danych, failover < 30 s, brak split-brain.
+WAL shipping from the oplog, follower per shard, failover, rebalancing, read preference.
+Gate: loss of one node without data loss, failover < 30 s, no split-brain.
 
-## Zasady programu
+## Program rules
 
-- Każda faza: 0 `expected_error` w swojej sekcji, parity na 1M, progi z Appendix B.
-- Nie wolno regresować sekcji 15 (single-collection) — bramka przed każdą fazą.
-- `expected_error` w programie parity = backlog, nie PASS; w akceptacji Appendix B jest dopuszczalnym wynikiem.
-- Replikacja (faza 8) startuje dopiero po fazie 0 (oplog) i fazie 3 (query).
+- Every phase: 0 `expected_error` in its section, parity on 1M, thresholds from Appendix B.
+- Section 15 (single-collection) must not regress - gate before every phase.
+- `expected_error` in the parity program = backlog, not PASS; in Appendix B acceptance it is an acceptable result.
+- Replication (phase 8) starts only after phase 0 (oplog) and phase 3 (query).
