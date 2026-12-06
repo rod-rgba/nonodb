@@ -1,64 +1,64 @@
 # NonoDB 0.39 RC — sharded storage
 
-Status: **release candidate**, nie stabilna. Linia stabilna bez shardingu to
-`main` (0.38.x). Ten dokument jest wymagany przy każdym tagu `v0.39.0-rc.N`.
+Status: **release candidate**, not stable. The stable line without sharding is
+`main` (0.38.x). This document is required for every `v0.39.0-rc.N` tag.
 
-## Co to jest
+## What this is
 
-`main` + warstwa sharding: katalog sharded, `ShardedCollection`, N niezależnych
-`Store`/LMDB, segmenty `.seg` jako domyślny storage dla nowych kolekcji
-kolumnowych.
+`main` plus the sharding layer: sharded catalog, `ShardedCollection`, N
+independent `Store`/LMDB environments, `.seg` segments as the default storage
+for new columnar collections.
 
-## Parity — liczby, które trzeba znać przed włączeniem
+## Parity — the numbers you must know before enabling
 
-Macierz Appendix B (`docs/appendix-b-report.md`) ma 219 pozycji:
+The Appendix B matrix (`docs/appendix-b-report.md`) has 219 rows:
 
-| wynik | pozycji | znaczenie |
+| outcome | rows | meaning |
 |---|---|---|
-**parity** | 77 | działa identycznie jak single-collection |
-**jawny brak wsparcia** (`unsupported_operation`) | 137 | **nie działa**; zwraca błąd z powodem, nie cichy fallback |
-FAIL | 0 | brak regresji w tym przebiegu |
+**parity** | 77 | behaves exactly like single-collection |
+**explicitly unsupported** (`unsupported_operation`) | 137 | **does not work**; returns an error with a reason, never a silent fallback |
+FAIL | 0 | no regressions in this run |
 
-**137 to nie sukces** — to backlog. Nie wolno czytać „219 PASS" jako „wszystko
-działa"; raport ma kolumnę `capability` (`tak`/`nie`), a nie binarny status.
+**137 is not success** — it is backlog. Never read "219 PASS" as "everything
+works"; the report has a `capability` column (`tak`/`nie`), not a binary status.
 
-Sekcja 15 (regresje single-collection): **8/8 PASS** — segmenty nie psują
+Section 15 (single-collection regressions): **8/8 PASS** — segments do not break
 standard/columnar/timeseries.
 
-## Czego nie ma (świadomie, w RC)
+## What is missing (deliberately, in this RC)
 
-- graf i Cypher (18 pozycji) — `cross_shard_traversal`
-- streams, eventy, subskrypcje, webhooki (27) — brak globalnej sekwencji
-- search: fuzzy / vector / BM25 / hybrid (15) — semantyka merge niezdefiniowana
-- replikacja, PITR, branching, MongoDB shadow — po oplogu
-- timeseries na sharded, workers, migracja z MongoDB, vault (per-field)
-- `write_batch` na sharded — all-or-nothing wymaga 2PC
-- Mongo wire: transakcje cross-shard
+- graph and Cypher (18 rows) — `cross_shard_traversal`
+- streams, events, subscriptions, webhooks (27) — no global sequence
+- search: fuzzy / vector / BM25 / hybrid (15) — merge semantics undefined
+- replication, PITR, branching, MongoDB shadow — after the oplog
+- sharded timeseries, workers, MongoDB migration, vault (per-field)
+- `write_batch` on sharded — all-or-nothing needs 2PC
+- Mongo wire: cross-shard transactions
 
-## Jak włączyć
+## How to enable
 
-Sharding jest **opt-in przez katalog**: kolekcja staje się sharded tylko gdy
-istnieje katalog sharded. Reszta instancji zachowuje się jak 0.38.
+Sharding is **opt-in through the catalog**: a collection becomes sharded only
+when a sharded catalog exists. Every other instance behaves like 0.38.
 
-## Rollback (sprawdzony przed tagiem)
+## Rollback (practised before the tag, not just described)
 
-1. Kolekcja sharded: usunięcie katalogu sharded — dane w shardach zostają na
-   dysku, ale nie są już widoczne przez API. **Nie ma automatycznego scalenia
-   z powrotem do jednego store'a.**
-2. Kolumny: `storage=legacy` zamiast `segment` (rollback w obrębie kolekcji).
-3. Backup: obraz z `docs/appendix-b-report.md` trzeba zachować razem z tagiem.
+1. Sharded collection: remove the sharded catalog — data stays in the shards on
+   disk, but is no longer visible through the API. **There is no automatic
+   merge back into a single store.**
+2. Columns: `storage=legacy` instead of `segment` (per-collection rollback).
+3. Backup: keep the `docs/appendix-b-report.md` artifact together with the tag.
 
-## Bramki promocji do 0.39.0 (stabilna)
+## Promotion gates for 0.39.0 (stable)
 
 1. `scripts/parity_gate.py --docs 20000 --runs 3` → exit 0.
-2. Sekcja 15: 8/8 PASS.
-3. Ten dokument aktualny (tabela 77/137 zgodna z raportem).
-4. Tydzień dogfoodingu: dev123 + masdriv dev.
-5. Rollback przećwiczony na kopii, nie tylko opisany.
+2. Section 15: 8/8 PASS.
+3. This document current (77/137 table matches the report).
+4. One week of dogfooding: dev123 + masdriv dev.
+5. Rollback rehearsed on a copy, not only written down.
 
-## Wersjonowanie
+## Versioning
 
-- tag: `v0.39.0-rc.1`, `-rc.2`, … (`0.39.0rc1` w PEP 440)
-- obrazy: `:rc`, nigdy `:latest`
-- `main` pozostaje 0.38.x do promocji; hotfixy idą do `main` i są merge'owane
-  w górę do `shard/integration`
+- tag: `v0.39.0-rc.1`, `-rc.2`, … (`0.39.0rc1` in PEP 440)
+- images: `:rc`, never `:latest`
+- `main` stays on 0.38.x until promotion; hotfixes go to `main` and are merged
+  up into `shard/integration`
