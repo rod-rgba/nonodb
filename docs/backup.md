@@ -7,8 +7,26 @@ authorization state.
 
 ## What a backup contains
 
-A backup is scoped to one database or to a whole instance. A
-`nonodb-cli backup` produces one database backup:
+A backup is scoped to one database, a whole data root, or a whole instance.
+`nonodb-cli backup ROOT OUT` walks a mixed root and produces one tree:
+
+```text
+manifest.json                  tree with kind, counts, SHA-256 and catalog versions
+app/data.mdb                   one consistent copy per single-store environment
+lookup/catalog.json            rewritten with portable relative shard paths
+lookup/CATALOG.lock
+lookup/shard-0000/data.mdb     one consistent copy per shard
+lookup/shard-0000/seg/         segment sidecars
+lookup/shard-0000/colproj-*.bin
+```
+
+Each manifest entry records `kind` (`single` or `sharded`), document counts for
+the environment and for every shard, SHA-256 per environment and per shard, and
+`catalog_version` for sharded entries. `lock.mdb` and `.node/` are skipped whole
+and named under `manifest.internal`; they are never copied partially.
+
+If the source path is directly a single database directory containing
+`data.mdb`, the legacy one-database layout is still written:
 
 ```text
 data.mdb       consistent, compacted LMDB environment for one database
@@ -47,7 +65,8 @@ snapshots.
 
 | Task | Command |
 |---|---|
-| Online backup of one database | `nonodb-cli --db app1 backup ROOT OUT` |
+| Online backup of a whole data root | `nonodb-cli backup ROOT OUT` |
+| Online backup of one database (legacy) | `nonodb-cli --db app1 backup DATABASE_DIR OUT` |
 | Online backup of all databases | `nonodb-cli backup-all ROOT OUT` |
 | Inspect a database backup | `nonodb-cli inspect BACKUP` |
 | Verify one database backup | `nonodb-cli verify-backup BACKUP` |
@@ -69,19 +88,21 @@ daemon to be stopped; `backup`, `inspect`, and `verify` are read-only.
 
 ## Online backup
 
-`nonodb-cli backup` opens one database read-only and writes a compacted copy.
-It is safe while the daemon is running:
+`nonodb-cli backup` opens every single-store environment and every shard
+read-only and writes consistent compacted copies. It is safe while the daemon
+serves reads:
 
 ```bash
 TS=$(date -u +%Y%m%dT%H%M%SZ)
-nonodb-cli --db app1 backup /var/lib/nonodb "/var/backups/nonodb/$TS/app1"
+nonodb-cli backup /var/lib/nonodb "/var/backups/nonodb/$TS"
 ```
 
 Typical output:
 
 ```text
-backup: /var/lib/nonodb/app1 -> /var/backups/nonodb/20261109T120000Z/app1/data.mdb
-manifest: /var/backups/nonodb/20261109T120000Z/app1/manifest.json (sha256 ...)
+single: app (3 collections, 9 documents)
+sharded: lookup (catalog v1, 10 shards, 25 documents)
+backup: 2 entries, 34 documents -> /var/backups/nonodb/20261109T120000Z/manifest.json
 ```
 
 To protect every database, use the instance command:

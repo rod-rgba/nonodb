@@ -13,22 +13,24 @@ use serde_json::{json, Value};
 
 use crate::{print_report, selected_database, validate_database_name};
 
-const USAGE: &str = "użycie: nonodb-cli branch <target-db> --data <root> [--from-snapshot <plik>] [--force] [--verify] [--no-sidecars] [--json]";
+const USAGE: &str = "usage: nonodb-cli branch <target-db> --data <root> [--from-snapshot <file>] [--force] [--verify] [--no-sidecars] [--json]";
 
 fn print_help() {
     println!("{USAGE}");
     println!();
-    println!("Tworzy niezależny klon bazy (offline).");
+    println!("Creates an independent database clone (offline).");
     println!();
-    println!("Opcje:");
-    println!("  --data <root>             katalog danych (albo NONODB_DATA)");
-    println!("  --from-snapshot <path>    plik data-<unix-ms>.mdb/dir zamiast bazy --db");
-    println!("  --force                   zastąp istniejący cel po udanym klonie");
-    println!("  --verify                  głęboka weryfikacja klonu");
-    println!("  --no-sidecars             nie kopiuj search/ i vector-ann/");
-    println!("  --json                    wynik JSON (method, bytes, elapsed_ms)");
+    println!("Options:");
+    println!("  --data <root>             data directory (or NONODB_DATA)");
+    println!(
+        "  --from-snapshot <path>    data-<unix-ms>.mdb/dir file instead of the --db database"
+    );
+    println!("  --force                   replace the existing target after a successful clone");
+    println!("  --verify                  deep verification of the clone");
+    println!("  --no-sidecars             do not copy search/ and vector-ann/");
+    println!("  --json                    JSON result (method, bytes, elapsed_ms)");
     println!();
-    println!("Przykład:");
+    println!("Example:");
     println!("  nonodb-cli --db app1 branch app1-ci --data /var/lib/nonodb --verify");
 }
 

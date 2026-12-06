@@ -1007,14 +1007,14 @@ part of parity, because it requires a merge over a sorted stream from N shards.
 
 ### C.13 Backup/restore/import/CLI (8)
 
-- [ ] `backup-all` / `restore-all` for sharded collections (manifest of N shards).
+- [~] `backup-all` / `restore-all` for sharded collections (manifest of N shards); `nonodb-cli backup ROOT OUT` now copies a mixed root (single + sharded) in one manifest tree, restore is T12a2.
 - [ ] `verify-backup` (checksum + count per shard).
 - [ ] `compact` per shard (online, without blocking).
 - [ ] JSON/CSV/NDJSON export from sharded (one stream, `_id` order).
 - [ ] Import manifest + resume for sharded (`docs/sharding-phase3-import.md`).
 - [ ] `restore` with catalog and missing-shard validation.
 - [ ] Backup keys (`backup-keygen`, `/v1/backups/keygen`, `/secret`) vs shards.
-- [ ] Backup with segments: sidecars and the registry (`0x0f`) in the image.
+- [x] Backup with segments: sidecars and the registry (`0x0f`) in the image (whole-root backup copies `seg/`, `colproj-*.bin`, and each shard `data.mdb` with SHA-256).
 
 ### C.14 PITR (6)
 

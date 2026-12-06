@@ -17,6 +17,7 @@ use nonodb_core::heed::types::Bytes;
 use nonodb_core::heed::{CompactionOption, EnvFlags, EnvOpenOptions};
 use serde_json::{json, Value};
 
+mod backup_tree;
 mod branch;
 mod gui;
 
@@ -354,19 +355,19 @@ fn run() -> Result<(), String> {
                 "list" => json!({"op": "list_databases"}),
                 "create" => json!({
                     "op": "create_database",
-                    "name": args.get(2).ok_or("użycie: nonodb-cli databases create <nazwa>")?,
+                    "name": args.get(2).ok_or("usage: nonodb-cli databases create <name>")?,
                 }),
                 "drop" => json!({
                     "op": "drop_database",
-                    "name": args.get(2).ok_or("użycie: nonodb-cli databases drop <nazwa>")?,
+                    "name": args.get(2).ok_or("usage: nonodb-cli databases drop <name>")?,
                 }),
-                other => return Err(format!("nieznana akcja databases: {other}")),
+                other => return Err(format!("unknown action databases: {other}")),
             };
             let res = http_post("/v1/exec", &payload)?;
             print_result(&res);
         }
         "exec" => {
-            let raw = args.get(1).ok_or("użycie: nonodb-cli exec '<json>'")?;
+            let raw = args.get(1).ok_or("usage: nonodb-cli exec '<json>'")?;
             let payload: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
             let res = http_post("/v1/exec", &payload)?;
             println!("{}", serde_json::to_string_pretty(&res).unwrap());
@@ -380,7 +381,7 @@ fn run() -> Result<(), String> {
         "get-collection-columnar" | "get_collection_columnar" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli get-collection-columnar <kolekcja>")?;
+                .ok_or("usage: nonodb-cli get-collection-columnar <collection>")?;
             let res = http_post(
                 "/v1/exec",
                 &json!({"op": "get_collection_columnar", "coll": coll}),
@@ -393,7 +394,7 @@ fn run() -> Result<(), String> {
         "get-collection-timeseries" | "get_collection_timeseries" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli get-collection-timeseries <kolekcja>")?;
+                .ok_or("usage: nonodb-cli get-collection-timeseries <collection>")?;
             let res = http_post(
                 "/v1/exec",
                 &json!({"op": "get_collection_timeseries", "coll": coll}),
@@ -406,7 +407,7 @@ fn run() -> Result<(), String> {
         "count" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli count <kolekcja> [filtr-json]")?;
+                .ok_or("usage: nonodb-cli count <collection> [filter-json]")?;
             let filter = parse_json_arg(args.get(2))?;
             let res = http_post(
                 "/v1/exec",
@@ -416,7 +417,7 @@ fn run() -> Result<(), String> {
         }
         "find" => {
             let coll = args.get(1).ok_or(
-                "użycie: nonodb-cli find <kolekcja> [filtr-json] [--sort pole:asc] [--limit N]",
+                "usage: nonodb-cli find <collection> [filter-json] [--sort field:asc] [--limit N]",
             )?;
             let mut i = 2;
             let filter = if args.get(2).is_some_and(|s| !s.starts_with("--")) {
@@ -431,7 +432,7 @@ fn run() -> Result<(), String> {
             while i < args.len() {
                 match args[i].as_str() {
                     "--sort" => {
-                        let spec = args.get(i + 1).ok_or("--sort wymaga pole:asc|desc")?;
+                        let spec = args.get(i + 1).ok_or("--sort requires field:asc|desc")?;
                         let (field, dir) = spec.split_once(':').unwrap_or((spec, "asc"));
                         sort.push(json!([
                             field,
@@ -446,7 +447,7 @@ fn run() -> Result<(), String> {
                     "--limit" => {
                         limit = args
                             .get(i + 1)
-                            .ok_or("--limit wymaga liczby")?
+                            .ok_or("--limit requires number")?
                             .parse()
                             .map_err(|e| format!("limit: {e}"))?;
                         i += 2;
@@ -454,12 +455,12 @@ fn run() -> Result<(), String> {
                     "--skip" => {
                         skip = args
                             .get(i + 1)
-                            .ok_or("--skip wymaga liczby")?
+                            .ok_or("--skip requires number")?
                             .parse()
                             .map_err(|e| format!("skip: {e}"))?;
                         i += 2;
                     }
-                    other => return Err(format!("nieznana opcja: {other}")),
+                    other => return Err(format!("unknown option: {other}")),
                 }
             }
             let res = http_post(
@@ -472,12 +473,16 @@ fn run() -> Result<(), String> {
             print_result(&res);
         }
         "indexes" => {
-            let coll = args.get(1).ok_or("użycie: nonodb-cli indexes <kolekcja>")?;
+            let coll = args
+                .get(1)
+                .ok_or("usage: nonodb-cli indexes <collection>")?;
             let res = http_post("/v1/exec", &json!({"op": "list_indexes", "coll": coll}))?;
             print_result(&res);
         }
         "reindex" => {
-            let coll = args.get(1).ok_or("użycie: nonodb-cli reindex <kolekcja>")?;
+            let coll = args
+                .get(1)
+                .ok_or("usage: nonodb-cli reindex <collection>")?;
             let res = http_post("/v1/exec", &json!({"op": "reindex", "coll": coll}))?;
             print_result(&res);
         }
@@ -498,7 +503,7 @@ fn run() -> Result<(), String> {
             }
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli events <kolekcja> [on|off] [pole...]")?;
+                .ok_or("usage: nonodb-cli events <collection> [on|off] [field...]")?;
             let res = match args.get(2).map(String::as_str) {
                 None => http_post(
                     "/v1/exec",
@@ -516,16 +521,14 @@ fn run() -> Result<(), String> {
                         }),
                     )?
                 }
-                Some(other) => {
-                    return Err(format!("nieznany stan `{other}`; użyj `on` albo `off`"))
-                }
+                Some(other) => return Err(format!("unknown stan `{other}`; use `on` or `off`")),
             };
             print_result(&res);
         }
         "subscriptions" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli subscriptions <kolekcja>")?;
+                .ok_or("usage: nonodb-cli subscriptions <collection>")?;
             let res = http_post(
                 "/v1/exec",
                 &json!({"op": "list_subscriptions", "coll": coll}),
@@ -536,17 +539,17 @@ fn run() -> Result<(), String> {
         "subscription-ping" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli subscription-ping <kolekcja> <nazwa> [sekundy]")?;
+                .ok_or("usage: nonodb-cli subscription-ping <collection> <name> [seconds]")?;
             let name = args
                 .get(2)
-                .ok_or("użycie: nonodb-cli subscription-ping <kolekcja> <nazwa> [sekundy]")?;
+                .ok_or("usage: nonodb-cli subscription-ping <collection> <name> [seconds]")?;
             let mut payload = json!({
                 "op": "renew_subscription",
                 "coll": coll,
                 "name": name,
             });
             if let Some(raw) = args.get(3) {
-                let lease: u64 = raw.parse().map_err(|e| format!("sekundy: {e}"))?;
+                let lease: u64 = raw.parse().map_err(|e| format!("seconds: {e}"))?;
                 payload["lease_seconds"] = json!(lease);
             }
             let res = http_post("/v1/exec", &payload)?;
@@ -555,10 +558,10 @@ fn run() -> Result<(), String> {
         "unsubscribe" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli unsubscribe <kolekcja> <nazwa>")?;
+                .ok_or("usage: nonodb-cli unsubscribe <collection> <name>")?;
             let name = args
                 .get(2)
-                .ok_or("użycie: nonodb-cli unsubscribe <kolekcja> <nazwa>")?;
+                .ok_or("usage: nonodb-cli unsubscribe <collection> <name>")?;
             let res = http_post(
                 "/v1/exec",
                 &json!({"op": "delete_subscription", "coll": coll, "name": name}),
@@ -568,9 +571,9 @@ fn run() -> Result<(), String> {
         "history" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli history <kolekcja> [max_wersji]")?;
+                .ok_or("usage: nonodb-cli history <collection> [max_versions]")?;
             let res = if let Some(raw) = args.get(2) {
-                let max_versions: usize = raw.parse().map_err(|e| format!("max_wersji: {e}"))?;
+                let max_versions: usize = raw.parse().map_err(|e| format!("max_versions: {e}"))?;
                 http_post(
                     "/v1/exec",
                     &json!({
@@ -593,9 +596,9 @@ fn run() -> Result<(), String> {
         "resize" => {
             let raw = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli resize <rozmiar, np. 4GiB>")?;
-            let size = nonodb_core::parse_size(raw)
-                .ok_or_else(|| format!("niepoprawny rozmiar: {raw}"))?;
+                .ok_or("usage: nonodb-cli resize <size, np. 4GiB>")?;
+            let size =
+                nonodb_core::parse_size(raw).ok_or_else(|| format!("invalid size: {raw}"))?;
             let res = http_post("/v1/exec", &json!({"op": "resize_map", "size": size}))?;
             print_result(&res);
         }
@@ -603,24 +606,28 @@ fn run() -> Result<(), String> {
         "backup" => {
             let data = PathBuf::from(
                 args.get(1)
-                    .ok_or("użycie: nonodb-cli backup <data-dir> <out-dir>")?,
+                    .ok_or("usage: nonodb-cli backup <data-dir> <out-dir>")?,
             );
             let out = PathBuf::from(
                 args.get(2)
-                    .ok_or("użycie: nonodb-cli backup <data-dir> <out-dir>")?,
+                    .ok_or("usage: nonodb-cli backup <data-dir> <out-dir>")?,
             );
             let with_sidecars = !args.iter().any(|arg| arg == "--without-search-sidecars");
-            let source = database_dir(&data)?;
-            backup(&source, &out, with_sidecars)?;
-            let manifest = nonodb_core::BackupManifest::from_backup(&out, &source)
-                .map_err(|e| e.to_string())?;
-            nonodb_core::verify::write_manifest(&out, &manifest).map_err(|e| e.to_string())?;
-            nonodb_core::backup_info::write(&out, &manifest).map_err(|e| e.to_string())?;
-            eprintln!(
-                "manifest: {} (sha256 {})",
-                out.join(nonodb_core::MANIFEST_FILE).display(),
-                manifest.sha256
-            );
+            if data.join("data.mdb").is_file() {
+                let source = database_dir(&data)?;
+                backup(&source, &out, with_sidecars)?;
+                let manifest = nonodb_core::BackupManifest::from_backup(&out, &source)
+                    .map_err(|e| e.to_string())?;
+                nonodb_core::verify::write_manifest(&out, &manifest).map_err(|e| e.to_string())?;
+                nonodb_core::backup_info::write(&out, &manifest).map_err(|e| e.to_string())?;
+                eprintln!(
+                    "manifest: {} (sha256 {})",
+                    out.join(nonodb_core::MANIFEST_FILE).display(),
+                    manifest.sha256
+                );
+            } else {
+                backup_tree::run(&data, &out, with_sidecars)?;
+            }
         }
         "seg" => seg_cmd(&args[1..])?,
         "compact" => {
@@ -634,11 +641,11 @@ fn run() -> Result<(), String> {
         "backup-all" => {
             let data = PathBuf::from(
                 args.get(1)
-                    .ok_or("użycie: nonodb-cli backup-all <data-root> <out-dir>")?,
+                    .ok_or("usage: nonodb-cli backup-all <data-root> <out-dir>")?,
             );
             let out = PathBuf::from(
                 args.get(2)
-                    .ok_or("użycie: nonodb-cli backup-all <data-root> <out-dir>")?,
+                    .ok_or("usage: nonodb-cli backup-all <data-root> <out-dir>")?,
             );
             let with_sidecars = !args.iter().any(|arg| arg == "--without-search-sidecars");
             backup_all(&data, &out, with_sidecars)?;
@@ -656,11 +663,11 @@ fn run() -> Result<(), String> {
             }
             let backup = PathBuf::from(
                 args.get(1)
-                    .ok_or("użycie: nonodb-cli restore-all <backup-dir> <data-root> [--force]")?,
+                    .ok_or("usage: nonodb-cli restore-all <backup-dir> <data-root> [--force]")?,
             );
             let data = PathBuf::from(
                 args.get(2)
-                    .ok_or("użycie: nonodb-cli restore-all <backup-dir> <data-root> [--force]")?,
+                    .ok_or("usage: nonodb-cli restore-all <backup-dir> <data-root> [--force]")?,
             );
             let force = args.iter().any(|a| a == "--force");
             let verify = args.iter().any(|a| a == "--verify");
@@ -669,7 +676,7 @@ fn run() -> Result<(), String> {
         "verify" | "repair" => {
             let data = PathBuf::from(
                 args.get(1)
-                    .ok_or("użycie: nonodb-cli verify <data-dir> [--json]")?,
+                    .ok_or("usage: nonodb-cli verify <data-dir> [--json]")?,
             );
             let source = database_dir(&data)?;
             let report = nonodb_core::verify_data_dir(&source).map_err(|e| e.to_string())?;
@@ -685,7 +692,7 @@ fn run() -> Result<(), String> {
         "verify-backup" => {
             let backup = PathBuf::from(
                 args.get(1)
-                    .ok_or("użycie: nonodb-cli verify-backup <backup-dir> [--json]")?,
+                    .ok_or("usage: nonodb-cli verify-backup <backup-dir> [--json]")?,
             );
             let checked = nonodb_core::verify_backup(&backup).map_err(|e| e.to_string())?;
             if args.iter().any(|a| a == "--json") {
@@ -707,73 +714,73 @@ fn run() -> Result<(), String> {
         "inspect" => {
             let data = PathBuf::from(
                 args.get(1)
-                    .ok_or("użycie: nonodb-cli inspect <data-dir> [kolekcja]")?,
+                    .ok_or("usage: nonodb-cli inspect <data-dir> [collection]")?,
             );
             let source = database_dir(&data)?;
             inspect(&source, args.get(2).map(String::as_str))?;
         }
         "restore" => restore_cmd(&args[1..])?,
         "-h" | "--help" | "help" => return usage(),
-        other => return Err(format!("nieznana komenda: {other} (spróbuj `help`)")),
+        other => return Err(format!("unknown command: {other} (try `help`)")),
     }
     Ok(())
 }
 
 fn usage() -> Result<(), String> {
     eprintln!(
-        "nonodb-cli <komenda>\n\
+        "nonodb-cli <command>\n\
          \n\
-         Komendy:\n\
-         gui [--port N] [--no-open]  lokalne GUI w przeglądarce\n\
-         ping                       sprawdź daemona\n\
-         server                     rzeczywiste adresy nasłuchu (TCP/UDS)\n\
-         capabilities               publiczny opis możliwości serwera (JSON)\n\
-         exec '<json>'              dowolne żądanie /v1/exec\n\
-         databases [list|create <nazwa>|drop <nazwa>]  bazy w jednym daemonie\n\
+         Commands:\n\
+         gui [--port N] [--no-open]  local GUI in a browser\n\
+         ping                       check the daemon\n\
+         server                     actual listen addresses (TCP/UDS)\n\
+         capabilities               public server capability description (JSON)\n\
+         exec '<json>'              arbitrary /v1/exec request\n\
+         databases [list|create <name>|drop <name>]  databases in one daemon\n\
          replication [status|changes [after] [limit]|source <url> [dbs] [interval]|pause|resume|disconnect|forget <node>|acks|prune <seq> [--require-acks]|promote <epoch> [--force]|demote <epoch> [role] [successor]|add-replica <name> [dbs]|pairings|revoke <code>|join <primary-url> [code]]\n\
-         instances [--json] [prune] lista lokalnych daemonów\n\
-         collections                lista kolekcji\n\
-         create-collection <nazwa> [--profile standard|vault|timeseries|columnar]\n\
-              [--time-field pole] [--meta-field pole] [--granularity seconds|minutes|hours]\n\
-              [--compression fast|balanced|max] [--expire-after sekundy] [--ttl sekundy]\n\
+         instances [--json] [prune] list local daemons\n\
+         collections                list collections\n\
+         create-collection <name> [--profile standard|vault|timeseries|columnar]\n\
+              [--time-field field] [--meta-field field] [--granularity seconds|minutes|hours]\n\
+              [--compression fast|balanced|max] [--expire-after seconds] [--ttl seconds]\n\
               [--bucket-max-docs N] [--bucket-max-bytes N]\n\
-         get-collection-timeseries <coll>    odczyt ustawień time-series\n\
-         set-collection-timeseries <coll> [--time-field pole] [--meta-field pole]\n\
+         get-collection-timeseries <coll>    read time-series settings\n\
+         set-collection-timeseries <coll> [--time-field field] [--meta-field field]\n\
               [--granularity ...] [--compression ...] [--expire-after N|none]\n\
-         quota [show]               użycie i limity wybranej bazy\n\
+         quota [show]               usage and limits for the selected database\n\
          quota set [--data R] [--index R] [--history R] [--sidecar R]\n\
-              ustaw limity (np. 10GiB, 500MiB, unlimited); --db wybiera bazę\n\
-         quota reset                usuń wszystkie limity wybranej bazy\n\
-         count <coll> [filtr]       liczba dokumentów\n\
-         find <coll> [filtr] [--sort pole:asc|desc] [--limit N] [--skip N]\n\
-         indexes <coll>             indeksy kolekcji\n\
-         auth <komenda>             zarządzanie auth.json (init/principal/token/cert/check)\n\
-         map                        rozmiar mapy LMDB i zajęte bajty\n\
-         sync                       wymuś fsync wybranej bazy\n\
-         resize <rozmiar>           powiększ mapę online, np. 4GiB\n\
-         search-all <coll> [--mode lexical|fuzzy|vector|hybrid] [--query tekst]\n\
-              [--fields a,b] [--vector JSON] [--vector-field pole] [--filter JSON]\n\
-              [--skip N] [--limit N] [--max-distance N] [--rrf-k N]  ujednolicone wyszukiwanie\n\
-         webhooks <list|create|update|delete|deliveries|retry> ...  zarządzaj asynchronicznymi webhookami\n\
-         streams [list|create|groups|reset|dead|retry|drop|prune] ...  offsety, grupy i retencja strumieni\n\
-         branch <target-db> --data <root> [--from-snapshot <plik>] [--force] [--verify] [--no-sidecars] [--json]\n\
-              utwórz niezależny klon bazy (reflink/copy; daemon zatrzymany lub snapshot)\n\
-         backup <data> <out> [--without-search-sidecars]  kopia wybranej bazy (--db) + manifest.json\n\
-         backup-keygen <plik>      generuje parę kluczy age do backupów\n\
-         backup-all <data> <out> [--without-search-sidecars]  kopia wszystkich baz + manifest instancji\n\
-         verify <data> [--json]     głęboka weryfikacja wybranej bazy i indeksów\n\
-         verify-backup <backup> [--json]  sprawdź manifest, sumę SHA-256 i zawartość\n\
-         inspect <data> [coll]      statystyki bazy/kolekcji (--db wybiera bazę)\n\
-         restore <backup> <data> [--force] [--verify] [--to <czas>] [--wal <katalog>]  przywróć bazę (najpierw zatrzymaj daemona)\n\
-         restore-all <backup> <data> [--force] [--verify]  przywróć wszystkie bazy\n\
+              set limits (e.g. 10GiB, 500MiB, unlimited); --db selects the database\n\
+         quota reset                remove all limits for the selected database\n\
+         count <coll> [filter]      document count\n\
+         find <coll> [filter] [--sort field:asc|desc] [--limit N] [--skip N]\n\
+         indexes <coll>             collection indexes\n\
+         auth <command>             manage auth.json (init/principal/token/cert/check)\n\
+         map                        LMDB map size and used bytes\n\
+         sync                       force fsync of the selected database\n\
+         resize <size>              grow the map online, e.g. 4GiB\n\
+         search-all <coll> [--mode lexical|fuzzy|vector|hybrid] [--query text]\n\
+              [--fields a,b] [--vector JSON] [--vector-field field] [--filter JSON]\n\
+              [--skip N] [--limit N] [--max-distance N] [--rrf-k N]  unified search\n\
+         webhooks <list|create|update|delete|deliveries|retry> ...  manage asynchronous webhooks\n\
+         streams [list|create|groups|reset|dead|retry|drop|prune] ...  offsets, groups and stream retention\n\
+         branch <target-db> --data <root> [--from-snapshot <file>] [--force] [--verify] [--no-sidecars] [--json]\n\
+              create an independent database clone (reflink/copy; daemon stopped or snapshot)\n\
+         backup <data-root> <out> [--without-search-sidecars]  back up a whole data root (single + sharded) + manifest.json\n\
+         backup-keygen <file>      generate an age key pair for backups\n\
+         backup-all <data> <out> [--without-search-sidecars]  back up all databases + instance manifest\n\
+         verify <data> [--json]     deep verification of the selected database and indexes\n\
+         verify-backup <backup> [--json]  check manifest, SHA-256 and contents\n\
+         inspect <data> [coll]      database/collection statistics (--db selects the database)\n\
+         restore <backup> <data> [--force] [--verify] [--to <time>] [--wal <directory>]  restore a database (stop the daemon first)\n\
+         restore-all <backup> <data> [--force] [--verify]  restore all databases\n\
          \n\
-         Opcje: --db <nazwa> wybiera bazę (albo NONODB_DB).\n\
-         --socket <ścieżka> wybiera daemona po sockecie (Unix),\n\
-         --instance <pid|node_id> wybiera instancję z rejestru.\n\
-         Zmienne: NONODB_SOCK (Unix, domyślnie /run/nonodb.sock),\n\
-         NONODB_URL (Windows, domyślnie http://127.0.0.1:7878), NONODB_TOKEN,\n\
-         NONODB_DB (domyślnie default),\n\
-         NONODB_AUTH_FILE (domyślnie /etc/nonodb/auth.json)"
+         Options: --db <name> selects the database (or NONODB_DB).\n\
+         --socket <path> selects the daemon by socket (Unix),\n\
+         --instance <pid|node_id> selects an instance from the registry.\n\
+         Variables: NONODB_SOCK (Unix, default /run/nonodb.sock),\n\
+         NONODB_URL (Windows, default http://127.0.0.1:7878), NONODB_TOKEN,\n\
+         NONODB_DB (default default),\n\
+         NONODB_AUTH_FILE (default /etc/nonodb/auth.json)"
     );
     Ok(())
 }
@@ -814,14 +821,14 @@ fn quota_cmd(args: &[String]) -> Result<(), String> {
                     "--index" => ("index_bytes", args.get(i + 1)),
                     "--history" => ("history_bytes", args.get(i + 1)),
                     "--sidecar" => ("sidecar_bytes", args.get(i + 1)),
-                    other => return Err(format!("nieznana opcja quota: {other}")),
+                    other => return Err(format!("unknown option quota: {other}")),
                 };
-                let raw = raw.ok_or_else(|| format!("{} wymaga rozmiaru", args[i]))?;
+                let raw = raw.ok_or_else(|| format!("{} requires sizeu", args[i]))?;
                 if raw.eq_ignore_ascii_case("unlimited") {
                     limits.remove(key);
                 } else {
                     let value = nonodb_core::parse_size(raw)
-                        .ok_or_else(|| format!("niepoprawny rozmiar: {raw}"))?;
+                        .ok_or_else(|| format!("invalid size: {raw}"))?;
                     if value == 0 {
                         limits.remove(key);
                     } else {
@@ -836,7 +843,7 @@ fn quota_cmd(args: &[String]) -> Result<(), String> {
             )?;
             print_result(&res);
         }
-        other => return Err(format!("nieznana akcja quota: {other}")),
+        other => return Err(format!("unknown action quota: {other}")),
     }
     Ok(())
 }
@@ -870,10 +877,10 @@ pub(crate) fn print_report(report: &nonodb_core::VerificationReport) {
 fn subscribe_cmd(args: &[String]) -> Result<(), String> {
     let coll = args
         .first()
-        .ok_or("użycie: nonodb-cli subscribe <kolekcja> <nazwa> [opcje]")?;
+        .ok_or("usage: nonodb-cli subscribe <collection> <name> [options]")?;
     let name = args
         .get(1)
-        .ok_or("użycie: nonodb-cli subscribe <kolekcja> <nazwa> [opcje]")?;
+        .ok_or("usage: nonodb-cli subscribe <collection> <name> [options]")?;
     let mut filter = json!({});
     let mut count = None;
     let mut ops = Vec::new();
@@ -884,13 +891,13 @@ fn subscribe_cmd(args: &[String]) -> Result<(), String> {
     while i < args.len() {
         match args[i].as_str() {
             "--filter" => {
-                filter = serde_json::from_str(args.get(i + 1).ok_or("--filter wymaga JSON")?)
+                filter = serde_json::from_str(args.get(i + 1).ok_or("--filter requires JSON")?)
                     .map_err(|e| e.to_string())?;
                 i += 2;
             }
             "--count" => {
                 count = Some(
-                    serde_json::from_str(args.get(i + 1).ok_or("--count wymaga JSON")?)
+                    serde_json::from_str(args.get(i + 1).ok_or("--count requires JSON")?)
                         .map_err(|e| e.to_string())?,
                 );
                 i += 2;
@@ -898,7 +905,7 @@ fn subscribe_cmd(args: &[String]) -> Result<(), String> {
             "--ops" => {
                 ops = args
                     .get(i + 1)
-                    .ok_or("--ops wymaga listy insert,update,delete")?
+                    .ok_or("--ops requires list insert,update,delete")?
                     .split(',')
                     .filter(|part| !part.is_empty())
                     .map(str::to_string)
@@ -910,15 +917,15 @@ fn subscribe_cmd(args: &[String]) -> Result<(), String> {
                 i += 1;
             }
             "--type" => {
-                event_type = Some(args.get(i + 1).ok_or("--type wymaga nazwy")?.clone());
+                event_type = Some(args.get(i + 1).ok_or("--type requires name")?.clone());
                 i += 2;
             }
             "--lease" => {
-                let raw = args.get(i + 1).ok_or("--lease wymaga sekund")?;
+                let raw = args.get(i + 1).ok_or("--lease requires seconds")?;
                 lease_seconds = Some(raw.parse::<u64>().map_err(|e| format!("lease: {e}"))?);
                 i += 2;
             }
-            other => return Err(format!("nieznana opcja: {other}")),
+            other => return Err(format!("unknown option: {other}")),
         }
     }
     let mut payload = json!({
@@ -946,23 +953,23 @@ fn subscribe_cmd(args: &[String]) -> Result<(), String> {
 fn search_all_cmd(args: &[String]) -> Result<(), String> {
     let coll = args
         .first()
-        .ok_or("użycie: nonodb-cli search-all <kolekcja> [opcje]")?;
+        .ok_or("usage: nonodb-cli search-all <collection> [options]")?;
     let mut payload = json!({"op": "search_all", "coll": coll, "mode": "lexical"});
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--mode" => {
-                payload["mode"] = json!(args.get(i + 1).ok_or("--mode wymaga wartości")?);
+                payload["mode"] = json!(args.get(i + 1).ok_or("--mode requires value")?);
                 i += 2;
             }
             "--query" => {
-                payload["query"] = json!(args.get(i + 1).ok_or("--query wymaga tekstu")?);
+                payload["query"] = json!(args.get(i + 1).ok_or("--query requires tekstu")?);
                 i += 2;
             }
             "--fields" => {
                 payload["fields"] = json!(args
                     .get(i + 1)
-                    .ok_or("--fields wymaga listy pól")?
+                    .ok_or("--fields requires list fields")?
                     .split(',')
                     .filter(|field| !field.is_empty())
                     .collect::<Vec<_>>());
@@ -970,25 +977,25 @@ fn search_all_cmd(args: &[String]) -> Result<(), String> {
             }
             "--vector" => {
                 payload["vector"] =
-                    serde_json::from_str(args.get(i + 1).ok_or("--vector wymaga JSON")?)
+                    serde_json::from_str(args.get(i + 1).ok_or("--vector requires JSON")?)
                         .map_err(|e| e.to_string())?;
                 i += 2;
             }
             "--vector-field" => {
                 payload["vector_field"] =
-                    json!(args.get(i + 1).ok_or("--vector-field wymaga pola")?);
+                    json!(args.get(i + 1).ok_or("--vector-field requires fields")?);
                 i += 2;
             }
             "--filter" => {
                 payload["filter"] =
-                    serde_json::from_str(args.get(i + 1).ok_or("--filter wymaga JSON")?)
+                    serde_json::from_str(args.get(i + 1).ok_or("--filter requires JSON")?)
                         .map_err(|e| e.to_string())?;
                 i += 2;
             }
             "--skip" => {
                 payload["skip"] = json!(args
                     .get(i + 1)
-                    .ok_or("--skip wymaga liczby")?
+                    .ok_or("--skip requires number")?
                     .parse::<usize>()
                     .map_err(|e| e.to_string())?);
                 i += 2;
@@ -996,7 +1003,7 @@ fn search_all_cmd(args: &[String]) -> Result<(), String> {
             "--limit" => {
                 payload["limit"] = json!(args
                     .get(i + 1)
-                    .ok_or("--limit wymaga liczby")?
+                    .ok_or("--limit requires number")?
                     .parse::<usize>()
                     .map_err(|e| e.to_string())?);
                 i += 2;
@@ -1004,7 +1011,7 @@ fn search_all_cmd(args: &[String]) -> Result<(), String> {
             "--max-distance" => {
                 payload["max_distance"] = json!(args
                     .get(i + 1)
-                    .ok_or("--max-distance wymaga liczby")?
+                    .ok_or("--max-distance requires number")?
                     .parse::<usize>()
                     .map_err(|e| e.to_string())?);
                 i += 2;
@@ -1012,12 +1019,12 @@ fn search_all_cmd(args: &[String]) -> Result<(), String> {
             "--rrf-k" => {
                 payload["rrf_k"] = json!(args
                     .get(i + 1)
-                    .ok_or("--rrf-k wymaga liczby")?
+                    .ok_or("--rrf-k requires number")?
                     .parse::<usize>()
                     .map_err(|e| e.to_string())?);
                 i += 2;
             }
-            other => return Err(format!("nieznana opcja: {other}")),
+            other => return Err(format!("unknown option: {other}")),
         }
     }
     let res = http_post("/v1/exec", &payload)?;
@@ -1058,7 +1065,7 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
         "create" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli streams create <coll> [--max-events N] [--max-age-ms N] [--min-seq-keep N]")?;
+                .ok_or("usage: nonodb-cli streams create <coll> [--max-events N] [--max-age-ms N] [--min-seq-keep N]")?;
             let mut payload = json!({"op": "create_stream", "coll": coll});
             let mut retention = serde_json::Map::new();
             let mut i = 2;
@@ -1067,11 +1074,11 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
                     "--max-events" => "max_events",
                     "--max-age-ms" => "max_age_ms",
                     "--min-seq-keep" => "min_seq_keep",
-                    other => return Err(format!("nieznana opcja: {other}")),
+                    other => return Err(format!("unknown option: {other}")),
                 };
                 let value: u64 = args
                     .get(i + 1)
-                    .ok_or_else(|| format!("{key} wymaga liczby"))?
+                    .ok_or_else(|| format!("{key} requires number"))?
                     .parse()
                     .map_err(|e| format!("{key}: {e}"))?;
                 retention.insert(key.to_string(), json!(value));
@@ -1169,7 +1176,7 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
         "dead" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli streams dead <coll> [group]")?;
+                .ok_or("usage: nonodb-cli streams dead <coll> [group]")?;
             let mut payload = json!({"op": "stream_dead", "coll": coll});
             if let Some(group) = args.get(2) {
                 payload["group"] = json!(group);
@@ -1180,13 +1187,13 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
         "retry" | "drop" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli streams retry|drop <coll> <group> <from_seq>")?;
+                .ok_or("usage: nonodb-cli streams retry|drop <coll> <group> <from_seq>")?;
             let group = args
                 .get(2)
-                .ok_or("użycie: nonodb-cli streams retry|drop <coll> <group> <from_seq>")?;
+                .ok_or("usage: nonodb-cli streams retry|drop <coll> <group> <from_seq>")?;
             let from_seq: u64 = args
                 .get(3)
-                .ok_or("użycie: nonodb-cli streams retry|drop <coll> <group> <from_seq>")?
+                .ok_or("usage: nonodb-cli streams retry|drop <coll> <group> <from_seq>")?
                 .parse()
                 .map_err(|e| format!("from_seq: {e}"))?;
             let op = if action == "retry" {
@@ -1203,10 +1210,10 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
         "reset" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli streams reset <coll> <group> [earliest|latest|<seq>]")?;
+                .ok_or("usage: nonodb-cli streams reset <coll> <group> [earliest|latest|<seq>]")?;
             let group = args
                 .get(2)
-                .ok_or("użycie: nonodb-cli streams reset <coll> <group> [earliest|latest|<seq>]")?;
+                .ok_or("usage: nonodb-cli streams reset <coll> <group> [earliest|latest|<seq>]")?;
             let to = match args.get(3).map(String::as_str) {
                 None | Some("latest") => json!("latest"),
                 Some("earliest") => json!("earliest"),
@@ -1224,7 +1231,7 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
         "prune" => {
             let coll = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli streams prune <coll> [batch]")?;
+                .ok_or("usage: nonodb-cli streams prune <coll> [batch]")?;
             let mut payload = json!({"op": "prune_stream", "coll": coll});
             if let Some(batch) = args.get(2) {
                 let batch: usize = batch.parse().map_err(|e| format!("batch: {e}"))?;
@@ -1235,7 +1242,7 @@ fn streams_cmd(args: &[String]) -> Result<(), String> {
         }
         other => {
             return Err(format!(
-                "nieznana akcja streams: {other} (list/create/groups/reset/dead/retry/drop/prune)"
+                "unknown action streams: {other} (list/create/groups/reset/dead/retry/drop/prune)"
             ))
         }
     }
@@ -1259,7 +1266,7 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
         Some("retry") => {
             let id = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli webhooks retry <delivery-id>")?;
+                .ok_or("usage: nonodb-cli webhooks retry <delivery-id>")?;
             let res = http_post(
                 "/v1/exec",
                 &json!({"op": "retry_webhook_delivery", "id": id}),
@@ -1269,20 +1276,20 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
         Some("delete") => {
             let name = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli webhooks delete <nazwa>")?;
+                .ok_or("usage: nonodb-cli webhooks delete <name>")?;
             let res = http_post("/v1/exec", &json!({"op": "delete_webhook", "name": name}))?;
             print_result(&res);
         }
         Some("create") | Some("update") => {
             let name = args
                 .get(1)
-                .ok_or("użycie: nonodb-cli webhooks create <nazwa> <kolekcja> <url> [opcje]")?;
+                .ok_or("usage: nonodb-cli webhooks create <name> <collection> <url> [options]")?;
             let coll = args
                 .get(2)
-                .ok_or("użycie: nonodb-cli webhooks create <nazwa> <kolekcja> <url> [opcje]")?;
+                .ok_or("usage: nonodb-cli webhooks create <name> <collection> <url> [options]")?;
             let url = args
                 .get(3)
-                .ok_or("użycie: nonodb-cli webhooks create <nazwa> <kolekcja> <url> [opcje]")?;
+                .ok_or("usage: nonodb-cli webhooks create <name> <collection> <url> [options]")?;
             let mut payload = json!({
                 "op": "create_webhook",
                 "name": name,
@@ -1296,20 +1303,21 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
                 match args[i].as_str() {
                     "--filter" => {
                         payload["filter"] =
-                            serde_json::from_str(args.get(i + 1).ok_or("--filter wymaga JSON")?)
+                            serde_json::from_str(args.get(i + 1).ok_or("--filter requires JSON")?)
                                 .map_err(|e| e.to_string())?;
                         i += 2;
                     }
                     "--threshold" => {
-                        payload["threshold"] =
-                            serde_json::from_str(args.get(i + 1).ok_or("--threshold wymaga JSON")?)
-                                .map_err(|e| e.to_string())?;
+                        payload["threshold"] = serde_json::from_str(
+                            args.get(i + 1).ok_or("--threshold requires JSON")?,
+                        )
+                        .map_err(|e| e.to_string())?;
                         i += 2;
                     }
                     "--ops" => {
                         payload["ops"] = json!(args
                             .get(i + 1)
-                            .ok_or("--ops wymaga listy insert,update,delete")?
+                            .ok_or("--ops requires list insert,update,delete")?
                             .split(',')
                             .filter(|part| !part.is_empty())
                             .collect::<Vec<_>>());
@@ -1322,7 +1330,7 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
                     "--cooldown" => {
                         payload["cooldown_seconds"] = json!(args
                             .get(i + 1)
-                            .ok_or("--cooldown wymaga sekund")?
+                            .ok_or("--cooldown requires seconds")?
                             .parse::<u64>()
                             .map_err(|e| e.to_string())?);
                         i += 2;
@@ -1330,20 +1338,20 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
                     "--secret-env" => {
                         payload["secret_env"] = json!(args
                             .get(i + 1)
-                            .ok_or("--secret-env wymaga nazwy zmiennej")?);
+                            .ok_or("--secret-env requires name zmiennej")?);
                         i += 2;
                     }
                     "--header" => {
-                        let raw = args.get(i + 1).ok_or("--header wymaga name:value")?;
+                        let raw = args.get(i + 1).ok_or("--header requires name:value")?;
                         let (key, value) =
-                            raw.split_once(':').ok_or("--header wymaga name:value")?;
+                            raw.split_once(':').ok_or("--header requires name:value")?;
                         payload["headers"][key.trim()] = json!(value.trim());
                         i += 2;
                     }
                     "--max-attempts" => {
                         payload["max_attempts"] = json!(args
                             .get(i + 1)
-                            .ok_or("--max-attempts wymaga liczby")?
+                            .ok_or("--max-attempts requires number")?
                             .parse::<u64>()
                             .map_err(|e| e.to_string())?);
                         i += 2;
@@ -1351,7 +1359,7 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
                     "--timeout-ms" => {
                         payload["timeout_ms"] = json!(args
                             .get(i + 1)
-                            .ok_or("--timeout-ms wymaga liczby")?
+                            .ok_or("--timeout-ms requires number")?
                             .parse::<u64>()
                             .map_err(|e| e.to_string())?);
                         i += 2;
@@ -1360,13 +1368,13 @@ fn webhooks_cmd(args: &[String]) -> Result<(), String> {
                         payload["enabled"] = json!(false);
                         i += 1;
                     }
-                    other => return Err(format!("nieznana opcja: {other}")),
+                    other => return Err(format!("unknown option: {other}")),
                 }
             }
             let res = http_post("/v1/exec", &payload)?;
             print_result(&res);
         }
-        Some(other) => return Err(format!("nieznana komenda webhooks: {other}")),
+        Some(other) => return Err(format!("unknown command webhooks: {other}")),
     }
     Ok(())
 }
@@ -1381,19 +1389,19 @@ fn events_tail(args: &[String]) -> Result<(), String> {
     while i < args.len() {
         match args[i].as_str() {
             "--coll" => {
-                coll = args.get(i + 1).ok_or("--coll wymaga nazwy")?.clone();
+                coll = args.get(i + 1).ok_or("--coll requires name")?.clone();
                 i += 2;
             }
             "--after" => {
-                after = Some(args.get(i + 1).ok_or("--after wymaga id")?.clone());
+                after = Some(args.get(i + 1).ok_or("--after requires id")?.clone());
                 i += 2;
             }
             "--type" => {
-                types.push(args.get(i + 1).ok_or("--type wymaga nazwy")?.clone());
+                types.push(args.get(i + 1).ok_or("--type requires name")?.clone());
                 i += 2;
             }
             "--filter" => {
-                let raw = args.get(i + 1).ok_or("--filter wymaga JSON")?;
+                let raw = args.get(i + 1).ok_or("--filter requires JSON")?;
                 filter = serde_json::from_str(raw).map_err(|e| e.to_string())?;
                 i += 2;
             }
@@ -1401,7 +1409,7 @@ fn events_tail(args: &[String]) -> Result<(), String> {
                 once = true;
                 i += 1;
             }
-            other => return Err(format!("nieznana opcja: {other}")),
+            other => return Err(format!("unknown option: {other}")),
         }
     }
     loop {
@@ -1445,19 +1453,19 @@ fn sql_cmd(args: &[String]) -> Result<(), String> {
     while i < args.len() {
         match args[i].as_str() {
             "--param" => {
-                let raw = args.get(i + 1).ok_or("--param wymaga wartości")?;
+                let raw = args.get(i + 1).ok_or("--param requires value")?;
                 params
                     .push(serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.clone())));
                 i += 2;
             }
             "--file" => {
-                file = Some(args.get(i + 1).ok_or("--file wymaga ścieżki")?.to_string());
+                file = Some(args.get(i + 1).ok_or("--file requires path")?.to_string());
                 i += 2;
             }
-            other if other.starts_with("--") => return Err(format!("nieznana opcja: {other}")),
+            other if other.starts_with("--") => return Err(format!("unknown option: {other}")),
             other => {
                 if query.is_some() {
-                    return Err("sql przyjmuje jedno zapytanie; użyj --file dla pliku".into());
+                    return Err("sql accepts one query; use --file for a file".into());
                 }
                 query = Some(other.to_string());
                 i += 1;
@@ -1466,14 +1474,14 @@ fn sql_cmd(args: &[String]) -> Result<(), String> {
     }
     let query = match (query, file) {
         (Some(_), Some(_)) => {
-            return Err("użyj zapytania albo --file, nie obu jednocześnie".into());
+            return Err("use a query or --file, not both".into());
         }
         (Some(query), None) => query,
         (None, Some(path)) => {
             std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?
         }
         (None, None) => {
-            return Err("użycie: nonodb-cli sql <zapytanie> [--param JSON]... [--file plik]".into())
+            return Err("usage: nonodb-cli sql <query> [--param JSON]... [--file file]".into())
         }
     };
     let res = http_post(
@@ -1515,14 +1523,14 @@ fn sql_shell() -> Result<(), String> {
 fn parse_ts_flag(args: &[String], i: usize, flag: &str) -> Result<String, String> {
     args.get(i + 1)
         .cloned()
-        .ok_or_else(|| format!("{flag} wymaga wartości"))
+        .ok_or_else(|| format!("{flag} requires value"))
 }
 
 fn create_collection_payload(args: &[String]) -> Result<Value, String> {
     let name = args
         .first()
         .filter(|value| !value.starts_with("--"))
-        .ok_or("użycie: nonodb-cli create-collection <nazwa> [opcje]")?;
+        .ok_or("usage: nonodb-cli create-collection <name> [options]")?;
     let mut profile = "standard".to_string();
     let mut time_field: Option<String> = None;
     let mut meta_field: Option<String> = None;
@@ -1587,21 +1595,21 @@ fn create_collection_payload(args: &[String]) -> Result<Value, String> {
                 );
                 i += 2;
             }
-            other => return Err(format!("nieznana opcja: {other}")),
+            other => return Err(format!("unknown option: {other}")),
         }
     }
     if !matches!(
         profile.as_str(),
         "standard" | "vault" | "timeseries" | "columnar"
     ) {
-        return Err(format!("nieznany profil: {profile}"));
+        return Err(format!("unknown profile: {profile}"));
     }
     let mut payload = json!({"op": "create_collection", "coll": name, "profile": profile});
     if let Some(ttl) = ttl {
         payload["ttl_seconds"] = json!(ttl);
     }
     if profile == "timeseries" {
-        let time_field = time_field.ok_or("profil timeseries wymaga --time-field")?;
+        let time_field = time_field.ok_or("timeseries profile requires --time-field")?;
         let mut spec = serde_json::Map::new();
         spec.insert("timeField".into(), json!(time_field));
         if let Some(meta) = meta_field {
@@ -1632,7 +1640,7 @@ fn apply_ts_overrides(current: &Value, args: &[String]) -> Result<Value, String>
     let mut settings = current
         .as_object()
         .cloned()
-        .ok_or("obecne ustawienia time-series są nieprawidłowe")?;
+        .ok_or("obecne ustawienia time-series sa nieprawidlowe")?;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -1683,7 +1691,7 @@ fn apply_ts_overrides(current: &Value, args: &[String]) -> Result<Value, String>
                 }
                 i += 2;
             }
-            other => return Err(format!("nieznana opcja: {other}")),
+            other => return Err(format!("unknown option: {other}")),
         }
     }
     Ok(Value::Object(settings))
@@ -1700,7 +1708,7 @@ fn apply_columnar_overrides(current: &Value, args: &[String]) -> Result<Value, S
     let mut settings = current
         .as_object()
         .cloned()
-        .ok_or("obecne ustawienia columnar są nieprawidłowe")?;
+        .ok_or("obecne ustawienia columnar sa nieprawidlowe")?;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -1725,7 +1733,7 @@ fn apply_columnar_overrides(current: &Value, args: &[String]) -> Result<Value, S
                 );
                 i += 2;
             }
-            other => return Err(format!("nieznana opcja: {other}")),
+            other => return Err(format!("unknown option: {other}")),
         }
     }
     Ok(Value::Object(settings))
@@ -1735,7 +1743,7 @@ fn set_collection_columnar_cmd(args: &[String]) -> Result<(), String> {
     let coll = args
         .first()
         .filter(|value| !value.starts_with("--"))
-        .ok_or("użycie: nonodb-cli set-collection-columnar <kolekcja> [opcje]")?;
+        .ok_or("usage: nonodb-cli set-collection-columnar <collection> [options]")?;
     let current = http_post(
         "/v1/exec",
         &json!({"op": "get_collection_columnar", "coll": coll}),
@@ -1757,7 +1765,7 @@ fn set_collection_timeseries_cmd(args: &[String]) -> Result<(), String> {
     let coll = args
         .first()
         .filter(|value| !value.starts_with("--"))
-        .ok_or("użycie: nonodb-cli set-collection-timeseries <kolekcja> [opcje]")?;
+        .ok_or("usage: nonodb-cli set-collection-timeseries <collection> [options]")?;
     let current = http_post(
         "/v1/exec",
         &json!({"op": "get_collection_timeseries", "coll": coll}),
@@ -1801,10 +1809,10 @@ fn tcp_addr() -> Result<String, String> {
     let url = std::env::var("NONODB_URL").unwrap_or_else(|_| "http://127.0.0.1:7878".into());
     let rest = url
         .strip_prefix("http://")
-        .ok_or("NONODB_URL musi zaczynać się od http:// (CLI nie obsługuje TLS)")?;
+        .ok_or("NONODB_URL must start with http:// (the CLI does not support TLS)")?;
     let rest = rest.trim_end_matches('/');
     if rest.is_empty() {
-        return Err("NONODB_URL nie zawiera adresu host:port".into());
+        return Err("NONODB_URL does not contain a host:port address".into());
     }
     Ok(rest.to_string())
 }
@@ -1813,12 +1821,12 @@ fn strip_instance_flags(args: &mut Vec<String>) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--socket" {
-            let value = args.get(i + 1).ok_or("--socket wymaga ścieżki")?.clone();
+            let value = args.get(i + 1).ok_or("--socket requires path")?.clone();
             args.drain(i..=i + 1);
             #[cfg(unix)]
             std::env::set_var("NONODB_SOCK", value);
             #[cfg(not(unix))]
-            return Err("--socket jest dostępny tylko na Unix; użyj NONODB_URL".into());
+            return Err("--socket is available only on Unix; use NONODB_URL".into());
             continue;
         }
         if let Some(value) = args[i].strip_prefix("--socket=") {
@@ -1827,13 +1835,13 @@ fn strip_instance_flags(args: &mut Vec<String>) -> Result<(), String> {
             #[cfg(unix)]
             std::env::set_var("NONODB_SOCK", value);
             #[cfg(not(unix))]
-            return Err("--socket jest dostępny tylko na Unix; użyj NONODB_URL".into());
+            return Err("--socket is available only on Unix; use NONODB_URL".into());
             continue;
         }
         if args[i] == "--instance" {
             let selector = args
                 .get(i + 1)
-                .ok_or("--instance wymaga PID albo node_id")?
+                .ok_or("--instance requires PID or node_id")?
                 .clone();
             args.drain(i..=i + 1);
             apply_instance(&selector)?;
@@ -1858,7 +1866,7 @@ fn apply_instance(selector: &str) -> Result<(), String> {
             .record
             .socket
             .as_deref()
-            .ok_or("wybrana instancja nie ma socketu Unix; użyj GUI/API przez TCP")?;
+            .ok_or("selected instance has no Unix socket; use the GUI/API over TCP")?;
         std::env::set_var("NONODB_SOCK", socket);
     }
     #[cfg(not(unix))]
@@ -1868,7 +1876,7 @@ fn apply_instance(selector: &str) -> Result<(), String> {
             .tcp_bound
             .as_deref()
             .or(entry.record.tcp_configured.as_deref())
-            .ok_or("wybrana instancja nie ma adresu TCP")?;
+            .ok_or("selected instance has no TCP address")?;
         std::env::set_var("NONODB_URL", format!("http://{tcp}"));
     }
     Ok(())
@@ -1938,7 +1946,10 @@ fn strip_db_flag(args: &mut Vec<String>) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--db" {
-            let value = args.get(i + 1).ok_or("--db wymaga nazwy bazy")?.clone();
+            let value = args
+                .get(i + 1)
+                .ok_or("--db requires database name")?
+                .clone();
             args.drain(i..=i + 1);
             std::env::set_var("NONODB_DB", value);
             continue;
@@ -2011,7 +2022,7 @@ fn http_request(method: &str, path: &str, body: Option<&Value>) -> Result<Value,
     let split = raw
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .ok_or("niepoprawna odpowiedź HTTP")?;
+        .ok_or("invalid HTTP response")?;
     let head = String::from_utf8_lossy(&raw[..split]);
     let status = head.lines().next().unwrap_or("");
     if !status.contains(" 200 ") && !status.contains(" 201 ") {
@@ -2042,7 +2053,7 @@ fn auth_path() -> PathBuf {
 fn auth_cmd(args: &[String]) -> Result<(), String> {
     let path = auth_path();
     let Some(cmd) = args.first().map(String::as_str) else {
-        return Err("użycie: nonodb-cli auth <init|check|principal|token|cert> ...".into());
+        return Err("usage: nonodb-cli auth <init|check|principal|token|cert> ...".into());
     };
     match cmd {
         "init" => {
@@ -2086,7 +2097,7 @@ fn auth_cmd(args: &[String]) -> Result<(), String> {
         "principal" => auth_principal(&path, &args[1..])?,
         "token" => auth_token(&path, &args[1..])?,
         "cert" => auth_cert(&path, &args[1..])?,
-        other => return Err(format!("nieznana komenda auth: {other}")),
+        other => return Err(format!("unknown command auth: {other}")),
     }
     Ok(())
 }
@@ -2120,7 +2131,7 @@ fn auth_load(path: &Path) -> Result<nonodb_auth::AuthFile, String> {
 
 fn auth_principal(path: &Path, args: &[String]) -> Result<(), String> {
     let Some(cmd) = args.first().map(String::as_str) else {
-        return Err("użycie: auth principal <list|add|scopes>".into());
+        return Err("usage: auth principal <list|add|scopes>".into());
     };
     let mut file = auth_load(path)?;
     match cmd {
@@ -2132,10 +2143,10 @@ fn auth_principal(path: &Path, args: &[String]) -> Result<(), String> {
         "add" => {
             let name = args
                 .get(1)
-                .ok_or("użycie: auth principal add <nazwa> <scope,scope>")?;
+                .ok_or("usage: auth principal add <name> <scope,scope>")?;
             let scopes = parse_scopes(
                 args.get(2)
-                    .ok_or("użycie: auth principal add <nazwa> <scope,scope>")?,
+                    .ok_or("usage: auth principal add <name> <scope,scope>")?,
             )?;
             if file.principals.contains_key(name) {
                 return Err(format!("principal `{name}` already exists"));
@@ -2148,10 +2159,10 @@ fn auth_principal(path: &Path, args: &[String]) -> Result<(), String> {
         "scopes" => {
             let name = args
                 .get(1)
-                .ok_or("użycie: auth principal scopes <nazwa> <scope,scope>")?;
+                .ok_or("usage: auth principal scopes <name> <scope,scope>")?;
             let scopes = parse_scopes(
                 args.get(2)
-                    .ok_or("użycie: auth principal scopes <nazwa> <scope,scope>")?,
+                    .ok_or("usage: auth principal scopes <name> <scope,scope>")?,
             )?;
             let def = file
                 .principals
@@ -2161,14 +2172,14 @@ fn auth_principal(path: &Path, args: &[String]) -> Result<(), String> {
             nonodb_auth::save_atomic(path, &file)?;
             eprintln!("scopes for `{name}` updated in {}", path.display());
         }
-        other => return Err(format!("nieznana komenda auth principal: {other}")),
+        other => return Err(format!("unknown command auth principal: {other}")),
     }
     Ok(())
 }
 
 fn auth_token(path: &Path, args: &[String]) -> Result<(), String> {
     let Some(cmd) = args.first().map(String::as_str) else {
-        return Err("użycie: auth token <list|create|disable|enable>".into());
+        return Err("usage: auth token <list|create|disable|enable>".into());
     };
     let mut file = auth_load(path)?;
     match cmd {
@@ -2186,7 +2197,7 @@ fn auth_token(path: &Path, args: &[String]) -> Result<(), String> {
         "create" => {
             let principal = args
                 .get(1)
-                .ok_or("użycie: auth token create <principal> [kid]")?;
+                .ok_or("usage: auth token create <principal> [kid]")?;
             if !file.principals.contains_key(principal) {
                 return Err(format!("unknown principal `{principal}`"));
             }
@@ -2207,7 +2218,7 @@ fn auth_token(path: &Path, args: &[String]) -> Result<(), String> {
         "disable" | "enable" => {
             let kid = args
                 .get(1)
-                .ok_or("użycie: auth token disable|enable <kid>")?;
+                .ok_or("usage: auth token disable|enable <kid>")?;
             let token = file
                 .tokens
                 .iter_mut()
@@ -2217,14 +2228,14 @@ fn auth_token(path: &Path, args: &[String]) -> Result<(), String> {
             nonodb_auth::save_atomic(path, &file)?;
             eprintln!("token `{kid}` {cmd}d in {}", path.display());
         }
-        other => return Err(format!("nieznana komenda auth token: {other}")),
+        other => return Err(format!("unknown command auth token: {other}")),
     }
     Ok(())
 }
 
 fn auth_cert(path: &Path, args: &[String]) -> Result<(), String> {
     let Some(cmd) = args.first().map(String::as_str) else {
-        return Err("użycie: auth cert <list|add|disable|enable>".into());
+        return Err("usage: auth cert <list|add|disable|enable>".into());
     };
     let mut file = auth_load(path)?;
     match cmd {
@@ -2241,10 +2252,10 @@ fn auth_cert(path: &Path, args: &[String]) -> Result<(), String> {
         "add" => {
             let fingerprint = args
                 .get(1)
-                .ok_or("użycie: auth cert add <sha256> <principal>")?;
+                .ok_or("usage: auth cert add <sha256> <principal>")?;
             let principal = args
                 .get(2)
-                .ok_or("użycie: auth cert add <sha256> <principal>")?;
+                .ok_or("usage: auth cert add <sha256> <principal>")?;
             if !file.principals.contains_key(principal) {
                 return Err(format!("unknown principal `{principal}`"));
             }
@@ -2267,7 +2278,7 @@ fn auth_cert(path: &Path, args: &[String]) -> Result<(), String> {
         "disable" | "enable" => {
             let fingerprint = args
                 .get(1)
-                .ok_or("użycie: auth cert disable|enable <sha256>")?;
+                .ok_or("usage: auth cert disable|enable <sha256>")?;
             let fingerprint = nonodb_auth::normalize_fingerprint(fingerprint)?;
             let cert = file
                 .certificates
@@ -2278,7 +2289,7 @@ fn auth_cert(path: &Path, args: &[String]) -> Result<(), String> {
             nonodb_auth::save_atomic(path, &file)?;
             eprintln!("certificate `{fingerprint}` {cmd}d in {}", path.display());
         }
-        other => return Err(format!("nieznana komenda auth cert: {other}")),
+        other => return Err(format!("unknown command auth cert: {other}")),
     }
     Ok(())
 }
@@ -2320,7 +2331,7 @@ fn database_dir(data: &Path) -> Result<PathBuf, String> {
         return Ok(default);
     }
     Err(format!(
-        "brak data.mdb w {} (szukano też {}/<baza>/data.mdb; użyj --db albo podaj katalog bazy)",
+        "missing data.mdb in {} (also looked for {}/<database>/data.mdb; use --db or pass the database directory)",
         data.display(),
         data.display()
     ))
@@ -2703,7 +2714,7 @@ fn inspect(data: &Path, only: Option<&str>) -> Result<(), String> {
     let meta = env
         .open_database::<Bytes, Bytes>(&rtxn, Some("meta"))
         .map_err(|e| e.to_string())?
-        .ok_or("brak bazy meta")?;
+        .ok_or("missing meta database")?;
     let mut colls = Vec::new();
     for item in meta.iter(&rtxn).map_err(|e| e.to_string())? {
         let (k, _) = item.map_err(|e| e.to_string())?;
@@ -2811,10 +2822,10 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
     }
     Ok(RestoreOptions {
         backup: backup.ok_or(
-            "użycie: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <czas>] [--wal <katalog>]",
+            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>]",
         )?,
         data: data.ok_or(
-            "użycie: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <czas>] [--wal <katalog>]",
+            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>]",
         )?,
         force,
         verify,

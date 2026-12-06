@@ -460,7 +460,7 @@ impl Store {
     ///
     /// Missing history/TTL databases from older releases fall back to the meta
     /// handle; verification reads those databases directly when present.
-    pub(crate) fn open_read_only(path: impl AsRef<Path>) -> Result<Self> {
+    pub fn open_read_only(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         // SAFETY: read-only mapping; the environment is not modified.
         let env = unsafe {
