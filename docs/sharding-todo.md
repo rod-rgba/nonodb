@@ -16,12 +16,20 @@
 > albo brak przebiegu. `[~]` NIE jest sukcesem — to backlog programu parity.
 > Sekcje „Appendix” są materiałem referencyjnym; wykonanie i status:
 > `docs/appendix-b-report.md`.
+>
+> **100% pokrycia = Appendix B (operacje) + Appendix C (język, CLI, PITR,
+> branching, workers, shadow, mTLS, limity, TCK).** Sam Appendix B obejmuje
+> 219 operacji i nie wyczerpuje powierzchni; Appendix C domyka resztę i jest
+> w całości `[ ]`.
 
 ## Kolejność nadrzędna
 
 1. **Program „sharded = standard”** (fazy 0–8, sekcja na końcu pliku).
 2. **Domknięcie sekcji 15** — regresje single-collection z segmentowym storage.
 3. Import 100M, backup, replikacja — dopiero po fazach 0–3 programu.
+4. **Appendix C** — domknięcie werdyktów dla języka, CLI, PITR, branchingu,
+   workers, shadow, mTLS, limitów i TCK. Bez tego „100% pokrycia" nie istnieje,
+   bo Appendix B mierzy tylko operacje z dokumentacji API.
 
 Nie uruchamiać ciężkiego importu ani backupu, dopóki faza 0 programu nie jest
 gotowa i sekcja 15 nie jest zielona.
@@ -790,3 +798,338 @@ Kolejność faz:
 8 | replikacja i klaster (WAL shipping, failover, rebalance) | s12 | ~5 tyg. |
 
 Faza 0 blokuje wszystkie pozostałe. Faza 8 startuje dopiero po 0 i 3.
+
+## Appendix C — pokrycie 100% powierzchni funkcji (luka względem Appendix B)
+
+Appendix B mierzy **219 operacji**. To nie jest pełna powierzchnia produktu:
+nie obejmuje języka zapytań (stages, operatory, funkcje okna), CLI, PITR,
+branchingu, workers, shadow mode, mTLS, limitów, TCK ani klientów. Żeby mieć
+**100% pokrycia**, każda pozycja poniżej musi dostać werdykt: `[x]` parity,
+`[~]` jawny brak wsparcia (backlog), `[ ]` niezbadane/FAIL.
+
+| obszar | w Appendix B | nowe pozycje C |
+|---|---|---|
+| C.1 stages agregacji | 3 | 24 |
+| C.2 funkcje okna i analityczne | 0 | 12 |
+| C.3 operatory wyrażeń | 0 | 12 |
+| C.4 operatory filtrów | 4 | 11 |
+| C.5 typy BSON | 0 | 10 |
+| C.6 indeksy | 21 | 4 |
+| C.7 SQL | 3 | 9 |
+| C.8 Cypher | 1 | 8 |
+| C.9 graf | 19 | 2 |
+| C.10 streams/eventy | 26 | 2 |
+| C.11 historia | 5 | 1 |
+| C.12 TTL | 9 | 1 |
+| C.13 backup/import/CLI ops | 14 | 8 |
+| C.14 PITR | 0 | 6 |
+| C.15 branching | 0 | 7 |
+| C.16 workers | 0 | 8 |
+| C.17 MongoDB shadow | 0 | 5 |
+| C.18 replikacja/klaster | 12 | 2 |
+| C.19 auth/mTLS/uprawnienia | 3 | 9 |
+| C.20 multi-database | 3 | 2 |
+| C.21 CLI | 0 | 12 |
+| C.22 klienci + TCK | 0 | 6 |
+| C.23 GUI | 30 | 2 |
+| C.24 limity i durability | 0 | 16 |
+| C.25 monitoring | 4 | 5 |
+| C.26 szyfrowanie/wolumen | 0 | 6 |
+| **razem** | **157** | **190** |
+
+Pozostałe 62 pozycje Appendix B (progi gate, sekcje 15–17, wiersze HTTP/Mongo/GUI)
+nie należą do żadnego obszaru C — dlatego kolumna B sumuje się do 157, a nie 219.
+
+Jedna pozycja C może grupować rodzinę funkcji (np. „arytmetyka" = 11 operatorów),
+więc liczba **linii C ≠ liczba funkcji**. Powierzchnia zmierzona w `upstream/main`:
+
+| powierzchnia | sztuk | źródło |
+|---|---|---|
+| stages agregacji | 24 + 2 domenowe | tabela w `docs/api.md` + `$marketSession`, `$timeBucketGapfill` |
+| unikalne nazwy `$...` w Expressions + Group accumulators | 148 | `docs/api.md` (liczone `sort -u`, zawiera też stages) |
+| nagłówki API (operacje + endpointy) | 126 | `docs/api.md` |
+| komendy CLI | 51 | `nonodb-cli/src/help.rs` |
+| komendy Mongo wire | 25 | `nonodb-daemon/src/mongo_wire.rs` |
+| strony GUI | 36 | `docs/gui.md` (nagłówki) + 30 wierszy Appendix B sekcji 14 |
+
+Poniżej pozycje do domknięcia. Każda = „na sharded: ten sam wynik co
+single-collection albo jawne `unsupported_operation` z wpisem w backlogu".
+
+### C.1 Stages agregacji (24)
+
+- [ ] `$match` z indeksem per shard (pushdown przed scatterem).
+- [ ] `$project` (include/exclude/rename/wyrażenia) na sharded.
+- [ ] `$addFields` / `$set`.
+- [ ] `$unset` (pojedyncze pole i lista).
+- [ ] `$unwind` (z `preserveNullAndEmptyArrays`).
+- [ ] `$group` z routingiem po kluczu grupy (partial per shard + merge).
+- [ ] `$bucket`.
+- [ ] `$bucketAuto`.
+- [ ] `$sortByCount`.
+- [ ] `$replaceRoot` / `$replaceWith`.
+- [ ] `$sample` (jednolity rozkład z N shardów).
+- [ ] `$facet` (każdy facet osobno scatter-gather).
+- [ ] `$unionWith` (ta sama i inna kolekcja, też sharded).
+- [ ] `$graphLookup` (cross-shard, limit głębokości).
+- [ ] `$setWindowFields` (partycjonowanie cross-shard = kolejność globalna).
+- [ ] `$densify`.
+- [ ] `$fill` (`value`, `locf`, interpolacja liniowa).
+- [ ] `$out` (zapis wyniku do kolekcji sharded — atomowość).
+- [ ] `$merge` (matched/upsert/merge/replace/keepExisting per shard).
+- [ ] `$sort` + `$skip` + `$limit` (globalny TopK i stabilność).
+- [ ] `$count` jako stage.
+- [ ] `$redact`.
+- [ ] `$where` / `$function` (jeśli wspierane — inaczej jawne `[~]`).
+- [ ] `$marketSession` (stages domenowe).
+
+### C.2 Funkcje okna i analityczne (31)
+
+- [ ] `$sma`, `$ema`, `$expMovingAvg`.
+- [ ] `$rsi`, `$macd`, `$bollinger`, `$vwap`, `$atr`.
+- [ ] `$drawdown`, `$maxDrawdown`, `$sharpe`, `$sortino`, `$logReturns`.
+- [ ] `$derivative`, `$integral`.
+- [ ] `$histogram`, `$percentile`, `$median`.
+- [ ] `$corr`, `$covariance`, `$regression`.
+- [ ] `$stdDevPop`, `$stdDevSamp`.
+- [ ] `$shift`, `$rank`, `$denseRank`, `$documentNumber`.
+- [ ] `$counterAgg`, `$gaugeAgg`.
+- [ ] `$timeBucketGapfill`.
+- [ ] `$first`, `$last` w oknie (kolejność globalna cross-shard).
+- [ ] `$push`, `$addToSet`, `$mergeObjects` (kolejność i deduplikacja po merge).
+
+Uwaga: funkcje okna zależą od **globalnej kolejności** — to najtrudniejsza
+część parity, bo wymaga merge po posortowanym strumieniu z N shardów.
+
+### C.3 Operatory wyrażeń (~90) — po jednej pozycji na rodzinę
+
+- [ ] Arytmetyka: `$add $subtract $multiply $divide $mod $pow $abs $ceil $floor $round $sqrt`.
+- [ ] Porównania: `$eq $ne $gt $gte $lt $lte $cmp`.
+- [ ] Logiczne: `$and $or $not`.
+- [ ] Warunkowe: `$cond $ifNull $switch`.
+- [ ] String: `$concat $substr $substrCP $strLenCP $toLower $toUpper $trim $ltrim $rtrim $split $indexOfCP`.
+- [ ] Tablice: `$size $arrayElemAt $slice $concatArrays $isArray $in $filter $map $reduce $arrayToObject $objectToArray`.
+- [ ] Daty: `$dateAdd $dateSubtract $dateDiff $dateTrunc $dateToString $dateFromString $dateFromParts $dateToParts`.
+- [ ] Typy: `$type $literal $toInt $toLong $toDouble $toDecimal $toString $toBool $toDate $toObjectId`.
+- [ ] Literały BSON: `$oid $uuid $numberInt $numberLong $numberDouble $numberDecimal $timestamp $binary $regularExpression`.
+- [ ] Zmienne: `$let $meta`.
+- [ ] Regex: `$regexMatch $regexFind $regexFindAll`.
+- [ ] `$elemMatch` w projekcji i filtrze.
+
+### C.4 Operatory filtrów (21)
+
+- [ ] `$in` / `$nin` (10k wartości, routing po wielu kluczach).
+- [ ] `$exists`, `$type`, `$regex` + `$options`.
+- [ ] `$size`, `$all`, `$elemMatch` (multikey per shard).
+- [ ] `$not`, `$and`, `$or`, `$nor` (DNF pushdown).
+- [ ] `$expr` (blokuje pushdown — musi działać poprawnie).
+- [ ] `$jsonSchema` (walidacja przed routingiem czy po).
+- [ ] `$text` (BM25 z wagami i sortowaniem po score).
+- [ ] `$geoWithin`, `$geoIntersects` (cross-shard = bbox per shard).
+- [ ] `$near` / `$nearSphere` + `$maxDistance` / `$centerSphere` (globalny sort po odległości).
+- [ ] `$comment`, `$natural`.
+- [ ] Semantyka braku pola i negacji (`$ne`/`$nin` a brak pola).
+
+### C.5 Typy BSON (10)
+
+- [ ] ObjectId: zakresy `_id`, sortowanie, generowanie per shard bez kolizji.
+- [ ] UUID (binary subtype 4), binary, timestamp.
+- [ ] Decimal128: dokładność, zakresy, sortowanie, agregacje.
+- [ ] int32/int64: promocja i przepełnienie przy `$sum` z N shardów.
+- [ ] Daty: precyzja ms, strefy, Extended JSON (`$date`).
+- [ ] Extended JSON formy całkowite (`$numberInt` itd.) w kursorach i eksporcie.
+- [ ] NaN/Infinity i „special doubles" w indeksach i sortowaniu.
+- [ ] `$type` z aliasami (`number`, `int`, `long`, `double`, `decimal`).
+- [ ] Klucze z kropką i `$` w nazwach pól.
+- [ ] Dokumenty > 1 MiB → `document_too_large` także na sharded.
+
+### C.6 Indeksy — brakujące 4
+
+- [ ] `describe_collection` (plan, typy indeksów, statystyki per shard).
+- [ ] `sparse`, `partial_filter_expression`, `include` (covering) na sharded.
+- [ ] Geo indeks (GeoJSON Point, grid lon/lat) na sharded.
+- [ ] `reindex` + backfill na sharded (blokada zapisów czy online).
+
+### C.7 SQL (9)
+
+- [ ] `SELECT`: projekcje, `WHERE`, `ORDER BY`, `LIMIT/OFFSET` cross-shard.
+- [ ] `SELECT` z `GROUP BY` + `HAVING` (merge partiali).
+- [ ] `SELECT` z JOIN (odpowiednik `$lookup`).
+- [ ] `SELECT` z podzapytaniami.
+- [ ] `INSERT` (VALUES, multi-row).
+- [ ] `UPDATE`.
+- [ ] `DELETE`.
+- [ ] `EXPLAIN` / `explain_sql` (plan pokazuje scatter i merge).
+- [ ] Składnia wspierana + limity (`docs/sql.md`) i autoryzacja.
+
+### C.8 Cypher (8)
+
+- [ ] `MATCH` z wzorcami i etykietami.
+- [ ] `WHERE` (filtry na węzłach i krawędziach).
+- [ ] `RETURN` z agregacją.
+- [ ] Ścieżki o zmiennej długości (`*1..n`).
+- [ ] `OPTIONAL MATCH`.
+- [ ] `UNWIND`, `WITH`, `LIMIT`.
+- [ ] Semantyka cross-shard (graf rozcięty między shardy).
+- [ ] Jawne `[~]` jeśli read-only Cypher nie jest wspierany na sharded.
+
+### C.9 Graf — brakujące 2
+
+- [ ] Strategia cross-shard: cut graph, replicated edge index, albo jawne `[~]`.
+- [ ] Parametry grafu na sharded (BFS/analytics): sekcja 17 nie ma wiersza grafowego.
+
+### C.10 Streams/eventy (2)
+
+- [ ] Kolejność i exactly-once po merge z N shardów (dziś `[~]`).
+- [ ] Live subscription (connection-scoped), long-poll i continuous stream na sharded.
+
+### C.11 Historia (1)
+
+- [ ] `get_version` cross-shard: wersje per shard vs jedna oś czasu.
+
+### C.12 TTL (0)
+
+- [ ] (potwierdzić) TTL per shard: reclaim niezależny, brak duplikatów.
+
+### C.13 Backup/restore/import/CLI (8)
+
+- [ ] `backup-all` / `restore-all` dla kolekcji sharded (manifest N shardów).
+- [ ] `verify-backup` (checksum + count per shard).
+- [ ] `compact` per shard (online, bez blokady).
+- [ ] Eksport JSON/CSV/NDJSON z sharded (jeden strumień, kolejność `_id`).
+- [ ] Import manifest + resume dla sharded (`docs/sharding-phase3-import.md`).
+- [ ] `restore` z walidacją katalogu i brakujących shardów.
+- [ ] Klucze backupu (`backup-keygen`, `/v1/backups/keygen`, `/secret`) a shardy.
+- [ ] Backup przy segmentach: sidecary i registry (`0x0f`) w obrazie.
+
+### C.14 PITR (6)
+
+- [ ] `pitr` enable + retention per shard.
+- [ ] Restore to timestamp (spójny punkt w czasie dla N shardów).
+- [ ] Metryki i alerty PITR.
+- [ ] PITR a segmenty (`.seg` poza LMDB → cofanie).
+- [ ] PITR a replikacja (snapshot + oplog per shard).
+- [ ] Limity i zakres (`docs/pitr.md`).
+
+### C.15 Branching (7)
+
+- [ ] `branch` (CLI) / API: branch from snapshot.
+- [ ] Copy-on-write na sharded (wspólne `.seg` czy kopie).
+- [ ] Lista/usuwanie branchy.
+- [ ] Izolacja zapisów branch vs main per shard.
+- [ ] Limity (liczba branchy, miejsce).
+- [ ] Branch a katalog shardów (mapa shard → plik per branch).
+- [ ] Scenariusz CI (branch → testy → drop).
+
+### C.16 Workers (8)
+
+- [ ] Model job-document na sharded (kolejka rozproszona czy per shard).
+- [ ] Indeksy kolejek (`status`, `run_at`, lease).
+- [ ] Scheduling i lease/reclaim bez podwójnego wykonania.
+- [ ] `events` z workerów a streams.
+- [ ] Helper Python (powinien działać bez zmian).
+- [ ] Bezpieczeństwo (uprawnienia joba na sharded).
+- [ ] Retry i dead-letter.
+- [ ] Limity przepustowości.
+
+### C.17 MongoDB shadow (5)
+
+- [ ] `mongodb-shadow` enable na sharded kolekcji.
+- [ ] Kolejność i idempotencja zapisów do shadow.
+- [ ] Limity (przepustowość, lag).
+- [ ] Test porównawczy (count/checksum shadow vs NonoDB).
+- [ ] Wyłączenie i drenaż.
+
+### C.18 Replikacja/klaster (2)
+
+- [ ] `instances` / `promote` / `demote` a shardy (per-shard primary).
+- [ ] Read-your-writes i lag per shard.
+
+### C.19 Auth / mTLS / uprawnienia (9)
+
+- [ ] Role i uprawnienia per kolekcja **i per shard**.
+- [ ] mTLS: rejestracja certyfikatu klienta, revocation, rotacja.
+- [ ] Tokeny: scope'y (`scopes`) na sharded.
+- [ ] Rate limiting / quotas per shard.
+- [ ] Vault headers (3 nagłówki) — po `vault-000`.
+- [ ] `rotate_vault_key` — po `vault-000`.
+- [ ] Dziennik audytu: brak tokenów i materiału vault w logach.
+- [ ] `authentication_failed` / `forbidden` spójne na sharded.
+- [ ] `network`/firewall a ruch między shardami.
+
+### C.20 Multi-database (2)
+
+- [ ] Cross-database `$lookup`/`$unionWith` na sharded.
+- [ ] `drop_database` z shardami (sprzątanie `.seg`, sidecarów, katalogu).
+
+### C.21 CLI — 51 komend
+
+Każda komenda musi mieć werdykt dla sharded (dziś: 0 pokrycia):
+
+- [ ] `ping ready capabilities server instances`
+- [ ] `databases collections create-collection`
+- [ ] `count find sql search-all`
+- [ ] `indexes reindex inspect exec`
+- [ ] `history ttl events`
+- [ ] `stream streams subscribe subscriptions unsubscribe subscription-ping webhooks`
+- [ ] `backup backup-all backup-keygen restore restore-all verify verify-backup compact`
+- [ ] `replication`
+- [ ] `branch binds`
+- [ ] `map resize quota sync`
+- [ ] `gui docs shell`
+- [ ] `auth`
+
+### C.22 Klienci + TCK (6)
+
+- [ ] Klient Rust (`nonodb-client`) na sharded: wszystkie metody.
+- [ ] Klient Python (`docs/python-client.md`).
+- [ ] Klient Node.js i Go (przykłady ze `docs/streams.md`).
+- [ ] Routing zapisów do primary (klient).
+- [ ] TCK: `docs/tck-report.json` + `tck-baseline.json` uruchomione na sharded.
+- [ ] MongoDB compatibility matrix (`docs/mongodb-compatibility.md`) × sharded.
+
+### C.23 GUI — brakujące 8
+
+- [ ] Branching, Workers, PITR, Instances, Compact/Verify, Quota, Map resize, Shadow mode.
+- [ ] Wskaźniki cross-shard: liczba shardów, rozmiar per shard, lag, błędy częściowe.
+
+### C.24 Limity i durability (16)
+
+- [ ] Body 4 MiB, timeout 30 s (`NONODB_REQUEST_TIMEOUT`).
+- [ ] Dokument 1 MiB (`document_too_large`, 413).
+- [ ] Search/fuzzy/vector limit: domyślnie 10, max 1000.
+- [ ] `lookup` max 10 000 wartości, budżet 64 MiB (`result_too_large`).
+- [ ] Fuzzy kandydaci 5 000, wektor 1–65 536 wymiarów.
+- [ ] Graf: 10 000 start ids, `max_depth` 64, limity węzłów/krawędzi, budżet 64 MiB (`truncated`).
+- [ ] `write_batch` ograniczony rozmiarem żądania (na sharded: rozbicie czy odrzucenie).
+- [ ] LMDB 1024 named DB (`MDB_DBS_FULL`) — a N shardów × N baz.
+- [ ] Durability `relaxed` vs flush: gwarancje przy N shardach.
+- [ ] `map_info` / `resize_map` per shard (map size a N środowisk).
+- [ ] Limit liczby shardów / otwartych `Env` (LMDB).
+- [ ] Limit rozmiaru katalogu i czasu attach.
+- [ ] Limit liczby indeksów per kolekcja.
+- [ ] Limit długości nazw baz/kolekcji/shardów.
+- [ ] Zachowanie przy przekroczeniu: kod błędu i HTTP status identyczne jak single.
+- [ ] Brak cichych obcięć (truncation) wyników.
+
+### C.25 Monitoring (5)
+
+- [ ] `/metrics` i `/metrics/prometheus`: metryki per shard.
+- [ ] Per-collection metrics na sharded (agregacja z shardów).
+- [ ] `/readyz`, `/readyz/write` przy częściowej dostępności shardów.
+- [ ] `capabilities` i `server` raportują tryb sharded.
+- [ ] Alerty na partial commit i na brak sharda.
+
+### C.26 Szyfrowanie / wolumen (6)
+
+- [ ] Encryption at rest: LUKS/ZFS — czy `.seg` i sidecary są objęte.
+- [ ] Volume compression (ZFS/Btrfs) — czy `.seg` się kompresuje i czy nie psuje CRC.
+- [ ] Klucze backupu a shardy.
+- [ ] `vault-000`: model per-field z `upstream/main` (poza zakresem do sync).
+- [ ] Shard key = pole tenanta dla kolekcji vault (projekt fazy 0/2).
+- [ ] Sprawdzenie, że materiał vault nie trafia do logów, eventów i zmian.
+
+### C.27 Deployment (informacyjnie, bez pozycji)
+
+`docs/docker-compose.md`, `systemd`, `raspberry-pi`, `free-tier` — nie są
+funkcjami API, ale przy sharded wymagają N procesów: do sprawdzenia raz,
+na końcu, nie per funkcja.
