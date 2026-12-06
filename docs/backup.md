@@ -71,6 +71,8 @@ snapshots.
 | Inspect a database backup | `nonodb-cli inspect BACKUP` |
 | Verify one database backup | `nonodb-cli verify-backup BACKUP` |
 | Deep-check one database directory | `nonodb-cli --db app1 verify ROOT` |
+| Restore a whole data root | `nonodb-cli restore IMAGE ROOT` |
+| Restore a subset of a whole root | `nonodb-cli restore IMAGE ROOT --only app,lookup` |
 | Restore one database | `nonodb-cli --db app1 restore BACKUP ROOT --force` |
 | Restore and verify one database | `nonodb-cli --db app1 restore BACKUP ROOT --force --verify` |
 | Restore all databases | `nonodb-cli restore-all BACKUP ROOT --force --verify` |
@@ -140,6 +142,24 @@ recipient as `data.mdb`; restic encrypts the whole repository.
 
 Do not run an external `backup` or `inspect` process at the same time as an
 online `resize_map` operation. Finish the resize first.
+
+## Restoring a whole data root
+
+`nonodb-cli restore IMAGE ROOT` detects the `nonodb-root-backup` manifest and
+restores single-store environments, sharded catalogs, every shard, and the
+sidecars named in the manifest. It validates every size and SHA-256 before
+writing anything, stages all selected entries under the target, and swaps them
+in only after the complete copy succeeds. If a shard, `.seg`, or sidecar is
+missing or has a wrong hash, the command exits non-zero with a typed
+`missing_artifact`, `size_mismatch`, or `hash_mismatch` error naming the entry
+and shard; the target is untouched.
+
+`--only app,lookup` restores a subset. Restoring the same image twice is
+idempotent: the second run prints `0 changed files` and does not rewrite the
+data. If an existing entry differs, `--force` is required. `catalog.json` and
+`CATALOG.lock` are restored together, so `ShardedCollection::open` works without
+a repair pass. Whole-root restore does not accept `--to` or `--wal`; use the
+single-database restore for PITR.
 
 ## Disclaimer
 

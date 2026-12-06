@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 mod backup_tree;
 mod branch;
 mod gui;
+mod restore_tree;
 
 fn main() {
     if let Err(err) = run() {
@@ -771,7 +772,7 @@ fn usage() -> Result<(), String> {
          verify <data> [--json]     deep verification of the selected database and indexes\n\
          verify-backup <backup> [--json]  check manifest, SHA-256 and contents\n\
          inspect <data> [coll]      database/collection statistics (--db selects the database)\n\
-         restore <backup> <data> [--force] [--verify] [--to <time>] [--wal <directory>]  restore a database (stop the daemon first)\n\
+         restore <backup> <data> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>]  restore a database or whole-root backup (stop the daemon first)\n\
          restore-all <backup> <data> [--force] [--verify]  restore all databases\n\
          \n\
          Options: --db <name> selects the database (or NONODB_DB).\n\
@@ -2771,6 +2772,7 @@ struct RestoreOptions {
     verify: bool,
     to_ms: Option<u64>,
     wal: Option<PathBuf>,
+    only: Vec<String>,
 }
 
 fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
@@ -2780,6 +2782,7 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
     let mut verify = false;
     let mut to_ms = None;
     let mut wal = None;
+    let mut only = Vec::new();
     let mut index = 0;
     while index < args.len() {
         let arg = &args[index];
@@ -2805,6 +2808,14 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
             _ if arg.starts_with("--wal=") => {
                 wal = Some(PathBuf::from(&arg["--wal=".len()..]));
             }
+            "--only" => {
+                index += 1;
+                let raw = args.get(index).ok_or("--only requires an entry name")?;
+                push_only(&mut only, raw)?;
+            }
+            _ if arg.starts_with("--only=") => {
+                push_only(&mut only, &arg["--only=".len()..])?;
+            }
             _ if arg.starts_with('-') => {
                 return Err(format!("unknown restore option: {arg}"));
             }
@@ -2822,16 +2833,30 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
     }
     Ok(RestoreOptions {
         backup: backup.ok_or(
-            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>]",
+            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>]",
         )?,
         data: data.ok_or(
-            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>]",
+            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>]",
         )?,
         force,
         verify,
         to_ms,
         wal,
+        only,
     })
+}
+
+fn push_only(only: &mut Vec<String>, raw: &str) -> Result<(), String> {
+    for name in raw.split(',') {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("--only requires a non-empty entry name".into());
+        }
+        if !only.iter().any(|existing| existing == name) {
+            only.push(name.to_string());
+        }
+    }
+    Ok(())
 }
 
 fn parse_restore_timestamp(raw: &str) -> Result<u64, String> {
@@ -2916,6 +2941,17 @@ fn select_snapshot(root: &Path, database: &str, to_ms: u64) -> Result<(u64, Path
 
 fn restore_cmd(args: &[String]) -> Result<(), String> {
     let options = parse_restore_options(args)?;
+    if restore_tree::is_root_image(&options.backup) {
+        if options.to_ms.is_some() || options.wal.is_some() {
+            return Err(
+                "--to/--wal are only supported by the single-database restore command".into(),
+            );
+        }
+        return restore_tree::run(&options.backup, &options.data, options.force, &options.only);
+    }
+    if !options.only.is_empty() {
+        return Err("--only is only supported by whole-root restore".into());
+    }
     let target = database_target(&options.data)?;
     let backup = if let Some(to_ms) = options.to_ms {
         let (timestamp, path) = select_snapshot(&options.backup, &selected_database(), to_ms)?;
