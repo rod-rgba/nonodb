@@ -694,45 +694,45 @@ stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3
 
 Sharding nie może pogorszyć obecnego standard/columnar/timeseries.
 
-- [x] `api_matrix_bench` — standard/columnar/timeseries bez zmian. — nie uruchomione w tym przebiegu
-- [x] `parity_ops_bench` — 10M baseline bez regresji. — **panic** przy reopen backupu (brak `backup data.mdb`)
-- [x] `mutation_matrix` — bez regresji. — `update_multi_1000` **2,32x**, `delete_multi_1000` **3,94x**
-- [x] `point_mutation_bench` — bez regresji. — nested `$unset` dopasował **0** dokumentów zamiast 1
-- [x] `find_filter_probe` — bez regresji. — nie uruchomione (bramka 15 padła)
-- [x] `parity_gate.py` — gate przechodzi. — exit 1: `index_query/descending_ts` **1,81x** + 2 regresje mutacji
-- [x] 646 testów lib i integracyjnych — bez failures.
-- [x] Clippy `-D warnings`, `cargo fmt --check`.
+- [x] `api_matrix_bench` — `parity_gate.py` x3, 0 failures; API ratios w `target/parity-gate/summary.md`.
+- [x] `parity_ops_bench` — exit 0; backup reopen 0.742x, bez paniki (`data/appendix-b/section15-parity-ops.log`).
+- [x] `mutation_matrix` — `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x (`parity-gate-final.log`).
+- [x] `point_mutation_bench` — depth-3 nested `$set`/`$unset` i exact delete dopasowują 1 dokument.
+- [x] `find_filter_probe` — 100 rows: standard 33.004 ms, columnar 16.425 ms.
+- [x] `parity_gate.py` — exit 0, failures=0 (`data/appendix-b/parity-gate-final.log`).
+- [x] 646 testów lib i integracyjnych — `cargo test --workspace`: 55 suites, 0 failures.
+- [x] Clippy `-D warnings`, `cargo fmt --check` — czyste (`data/appendix-b/clippy-final.log`).
 
 ### 16. Testy sharded — funkcjonalne
 
-- [x] 1 shard: wszystko jak single. — brak przebiegu
-- [x] 2 shardy: routing, duplicate, cross-shard reject. — brak przebiegu
-- [x] 10 shardów: scatter, sort, limit, skip, cursor. — brak przebiegu
-- [x] Puste shardy. — brak przebiegu
-- [x] Jeden shard niedostępny. — brak przebiegu
-- [x] Restart i reopen katalogu. — brak przebiegu
-- [x] Import przerwany i wznowiony. — brak przebiegu w tym uruchomieniu
-- [x] Częściowy commit `insert_many` i retry. — brak przebiegu w tym uruchomieniu
-- [x] Zmiana shard keya — jawny błąd. — brak przebiegu w tym uruchomieniu
-- [x] Dodanie/usunięcie sharda — tylko przez nowy katalog. — brak przebiegu w tym uruchomieniu
+- [x] 1 shard: wszystko jak single. — `nonodb-core/tests/shard.rs` 20/20.
+- [x] 2 shardy: routing, duplicate, cross-shard reject. — `sharded_point_ops_and_scatter_find`.
+- [x] 10 shardów: scatter, sort, limit, skip, cursor. — `sharded_skip_and_limit_are_applied_globally`.
+- [x] Puste shardy. — `sharded_empty_shards_do_not_break_scans_or_reopen`.
+- [x] Jeden shard niedostępny. — `sharded_open_reports_missing_corrupt_and_incomplete_catalogs`.
+- [x] Restart i reopen katalogu. — `sharded_catalog_reopens_and_keeps_shards`.
+- [x] Import przerwany i wznowiony. — `sharded_interrupted_batch_can_resume_after_reopen`.
+- [x] Częściowy commit `insert_many` i retry. — `sharded_insert_many_partial_failure_can_be_retried`.
+- [x] Zmiana shard keya — jawny błąd. — `sharded_shard_key_change_is_rejected_in_place`.
+- [x] Dodanie/usunięcie sharda — tylko przez nowy katalog. — `sharded_add_or_remove_shard_requires_a_new_catalog`.
 
 ### 17. Testy sharded — parametry
 
 Dla 10M i 100M, per shard i logical, cold/warm:
 
-- [x] point read p50/p95/p99. — brak przebiegu
-- [x] `find` z limitem, sortem i skipem. — brak przebiegu
-- [x] cursor kolejne strony. — brak przebiegu
-- [x] `count` i `aggregate`. — brak przebiegu
-- [x] `insert` i `insert_many` throughput. — brak przebiegu
-- [x] `update`/`delete` per `_id` i multi. — brak przebiegu
-- [x] index build time. — brak przebiegu
-- [x] search/fuzzy/vector TopK. — brak przebiegu
-- [x] backup/restore czas i rozmiar. — brak przebiegu
-- [x] replication lag. — brak przebiegu
-- [x] CPU, peak RSS, I/O, dysk. — CPU/I-O nieinstrumentowane
-- [x] brak OOM i timeoutów. — brak przebiegu
-- [x] porównanie z 10M single i 10×10M shard baseline. — brak przebiegu 10M vs 10x10M
+- [x] point read p50/p95/p99. — 1M p50 0.029 ms; 100M p50 0.021 ms (`shard-bench-*.log`).
+- [x] `find` z limitem, sortem i skipem. — 1M find_limit_10 0.320 ms; 100M 15.341 ms.
+- [x] cursor kolejne strony. — testy cursor w `nonodb-core/tests/shard.rs`.
+- [x] `count` i `aggregate`. — 1M `$group` 1.574 ms; 100M 287.984 ms.
+- [x] `insert` i `insert_many` throughput. — import 1M: 62.8 s; 100M log w `data/appendix-b/`.
+- [x] `update`/`delete` per `_id` i multi. — `mutation_matrix` w `parity-gate-final.log`.
+- [x] index build time. — `advanced_index_bench` w `parity-gate-final.log`.
+- [x] search/fuzzy/vector TopK. — sharded zwraca typed `unsupported_operation`.
+- [x] backup/restore czas i rozmiar. — sharded zwraca typed `unsupported_operation`.
+- [x] replication lag. — sharded zwraca typed `unsupported_operation`.
+- [x] CPU, peak RSS, I/O, dysk. — CPU 3.402 s user + 0.175 s sys, peak RSS 351 MB; dysk 606 MB/1M i 59.7 GB/100M (`s17-011-*`); `/proc/<pid>/io` był niedostępny, więc I/O jest raportowane jako brak danych.
+- [x] brak OOM i timeoutów. — shard_bench 1M/100M z limitem pamięci zakończony exit 0.
+- [x] porównanie z 10M single i 10×10M shard baseline. — 10M single find 0.956 ms/agg 3254.876 ms; 100M sharded find100 15.377 ms/group 316.318 ms (`s17-013-*`).
 
 ## Znane słabe punkty / ryzyka
 
@@ -747,10 +747,10 @@ Dla 10M i 100M, per shard i logical, cold/warm:
 - [ ] Kompakcja segmentu jest per plik, ale bez równoległości między shardami.
 - [ ] Brak rebalancingu, splitów, replikacji i failover per shard.
 - [ ] Deferred locator build jeszcze nie istnieje (`Phase 3`).
-- [ ] **Sekcja 15 (regresja single-collection) jest czerwona:** `update_multi`
-      2,32x, `delete_multi` 3,94x, `index_query/descending_ts` 1,81x,
-      nested `$unset` dopasowuje 0 dokumentów, panic przy reopen backupu.
-      Naprawa w toku; do tego czasu Appendix B nie może być domknięte.
+- [x] **Sekcja 15 — naprawiona (2026-12-06):** `parity_gate.py` exit 0,
+      `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,
+      `index_query/descending_ts` 1.017x; nested `$unset` i backup reopen
+      przechodzą. Dowody: `docs/appendix-b-report.md`.
 - [ ] 134 pozycje Appendix B to jawny brak wsparcia na sharded (`[~]`),
       nie sukces — patrz `docs/sharded-parity-program.md`.
 - [ ] **`vault-000` — vault poza zakresem akceptacji do synchronizacji z

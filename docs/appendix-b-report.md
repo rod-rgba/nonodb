@@ -11,6 +11,19 @@ Functional evidence: `data/appendix-b/functional-results-1m.json` (1M dataset).
 
 All sections 1-17 and the 5 global threshold rows have recorded evidence.
 
+## Reproduce
+
+```sh
+python3 scripts/appendix_b_harness.py --rows 1000000 --out data/appendix-b/functional-results-1m.json
+python3 scripts/parity_gate.py --docs 20000 --runs 3
+python3 scripts/build_appendix_b_report.py
+```
+
+SQL/API aggregate benchmarks run with the documented explicit
+`NONODB_AGGREGATE_ALLOW_SCAN=1` fallback because the matrix includes a
+filtered `$match` + `$group` case. This is benchmark-only; the default
+storage/query paths elsewhere are unchanged.
+
 ## Performance evidence
 
 | fixture | operation | result | log |
@@ -240,7 +253,7 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s14-029 | 14 | nie | **PASS** | functional-results-1m.json |
 | s14-030 | 14 | nie | **PASS** | functional-results-1m.json |
 | s15-001 | 15 | tak | **PASS** | api_matrix_bench x3 runs, parity_gate failures=0 |
-| s15-002 | 15 | tak | **PASS** | parity_ops_bench completes; backup reopen 0.591x |
+| s15-002 | 15 | tak | **PASS** | parity_ops_bench exits 0; backup reopen 0.742x |
 | s15-003 | 15 | tak | **PASS** | mutation_matrix: delete_multi 1.148x, update_multi 0.986x |
 | s15-004 | 15 | tak | **PASS** | point_mutation_bench: nested $unset/delete match 1 doc |
 | s15-005 | 15 | tak | **PASS** | find_filter_probe: 100 rows std 33.004ms, col 16.425ms |

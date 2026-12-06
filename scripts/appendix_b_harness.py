@@ -26,7 +26,7 @@ from nonodb import NonoDB, NonoDBError  # noqa: E402
 
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/debug/nonodb-daemon"))
 MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
-OUT = ROOT / "data" / "appendix-b" / "functional-results.json"
+OUT = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
 
 
 def wait_for_socket(path: Path, proc: subprocess.Popen[bytes], timeout: float = 20.0) -> None:
@@ -552,7 +552,10 @@ def unsupported_cases(h: Harness) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rows", type=int, default=int(os.environ.get("APPENDIX_B_ROWS", "500")))
+    parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
+    if args.out is not None:
+        OUT = args.out
     matrix = json.loads(MATRIX.read_text())
     ids = [item["id"] for item in matrix["items"] if item["kind"] == "item"]
     with Harness(args.rows) as h:
