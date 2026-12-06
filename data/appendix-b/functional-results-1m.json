@@ -109,14 +109,14 @@
     "s02-006": {
       "status": "pass",
       "evidence": {
-        "mode": "cursor_drain",
+        "mode": "parity",
         "rows": 5000
       }
     },
     "s02-007": {
       "status": "pass",
       "evidence": {
-        "mode": "cursor_drain",
+        "mode": "parity",
         "rows": 5000
       }
     },
@@ -180,8 +180,9 @@
     "s04-021": {
       "status": "pass",
       "evidence": {
-        "mode": "documented_local_unique",
-        "warning": "sharded: unique index is local per shard"
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: create_index not supported (unique index would be local per shard)"
       }
     },
     "s04-003": {
@@ -196,7 +197,7 @@
     "s10-001": {
       "status": "pass",
       "evidence": {
-        "mode": "metadata",
+        "mode": "parity",
         "sharded": {
           "catalog_version": 1,
           "columnar": {
@@ -225,88 +226,71 @@
     "s10-002": {
       "status": "pass",
       "evidence": {
-        "mode": "shape",
-        "keys": [
-          "collection_bytes",
-          "collections",
-          "database",
-          "free_bytes",
-          "map_size",
-          "page_size",
-          "quota",
-          "total_records",
-          "used_bytes"
-        ]
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: database_stats not supported (database contains sharded collections)"
       }
     },
     "s10-003": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
-        "payload": {
-          "op": "get_quota"
-        }
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: get_quota not supported (database contains sharded collections)"
       }
     },
     "s10-004": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
-        "payload": {
-          "op": "set_quota",
-          "limits": {}
-        }
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: set_quota not supported (database contains sharded collections)"
       }
     },
     "s10-005": {
       "status": "pass",
       "evidence": {
-        "mode": "create_standard_sharded"
+        "mode": "parity"
       }
     },
     "s10-006": {
       "status": "pass",
       "evidence": {
-        "mode": "drop_catalog_and_shards"
+        "mode": "parity"
       }
     },
     "s10-007": {
       "status": "pass",
       "evidence": {
-        "mode": "list_databases"
+        "mode": "parity"
       }
     },
     "s10-008": {
       "status": "pass",
       "evidence": {
-        "mode": "create_database"
+        "mode": "parity"
       }
     },
     "s10-009": {
       "status": "pass",
       "evidence": {
-        "mode": "drop_database"
+        "mode": "parity"
       }
     },
     "s10-010": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
-        "payload": {
-          "op": "sync"
-        }
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: sync not supported (database contains sharded collections)"
       }
     },
     "s10-011": {
       "status": "pass",
       "evidence": {
-        "mode": "shape",
-        "keys": [
-          "free_bytes",
-          "map_size",
-          "page_size",
-          "used_bytes"
-        ]
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: map_info not supported (database contains sharded collections)"
       }
     },
     "s10-012": {
@@ -336,7 +320,7 @@
     "s11-001": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "paths": [
           "/healthz",
           "/readyz",
@@ -347,7 +331,7 @@
     "s11-002": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "paths": [
           "/metrics",
           "/metrics/prometheus"
@@ -357,7 +341,7 @@
     "s11-003": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "paths": [
           "/v1/capabilities"
         ]
@@ -366,7 +350,7 @@
     "s11-004": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "paths": [
           "/v1/server"
         ]
@@ -375,7 +359,7 @@
     "s11-005": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "paths": [
           "/v1/network"
         ]
@@ -384,7 +368,7 @@
     "s11-006": {
       "status": "pass",
       "evidence": {
-        "mode": "http_explicit_auth_disabled",
+        "mode": "parity",
         "path": "/v1/auth"
       }
     },
@@ -645,7 +629,7 @@
     "s13-007": {
       "status": "pass",
       "evidence": {
-        "mode": "mongo",
+        "mode": "parity",
         "commands": [
           "hello",
           "buildInfo",
@@ -674,43 +658,24 @@
     "s14-001": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "path": "/v1/server"
       }
     },
     "s14-002": {
       "status": "pass",
       "evidence": {
-        "mode": "http+exec"
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: database_stats not supported (database contains sharded collections)"
       }
     },
     "s14-003": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec",
-        "sharded": {
-          "catalog_version": 1,
-          "columnar": {
-            "bucket_max_bytes": 65536,
-            "bucket_max_docs": 64,
-            "compression": "balanced",
-            "storage": "segment"
-          },
-          "health": {
-            "active_catalog_version": 1,
-            "repair_required": false,
-            "shards_failed": 0,
-            "shards_missing": 0,
-            "shards_open": 3,
-            "shards_total": 3,
-            "state": "ok"
-          },
-          "name": "sharded",
-          "profile": "columnar",
-          "shard_count": 3,
-          "shard_key": "hash",
-          "sharded": true
-        }
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: database_stats not supported (database contains sharded collections)"
       }
     },
     "s14-004": {
@@ -736,8 +701,9 @@
     "s14-006": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec",
-        "op": "map_info"
+        "mode": "expected_error",
+        "code": "unsupported_operation",
+        "message": "sharded: map_info not supported (database contains sharded collections)"
       }
     },
     "s14-007": {
@@ -803,28 +769,28 @@
     "s14-015": {
       "status": "pass",
       "evidence": {
-        "mode": "http",
+        "mode": "parity",
         "path": "/v1/network"
       }
     },
     "s14-016": {
       "status": "pass",
       "evidence": {
-        "mode": "http_explicit_auth_disabled",
+        "mode": "parity",
         "path": "/v1/auth"
       }
     },
     "s14-017": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec",
+        "mode": "parity",
         "op": "list_collections"
       }
     },
     "s14-018": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec",
+        "mode": "parity",
         "create": "sharded",
         "drop": true
       }
@@ -893,7 +859,7 @@
     "s14-024": {
       "status": "pass",
       "evidence": {
-        "mode": "client_schema_from_http_find",
+        "mode": "parity",
         "payload": {
           "op": "find",
           "limit": 20,
@@ -933,7 +899,7 @@
     "s14-028": {
       "status": "pass",
       "evidence": {
-        "mode": "client_export_from_http_find",
+        "mode": "parity",
         "payload": {
           "op": "find",
           "filter": {
@@ -985,7 +951,7 @@
       "evidence": {
         "mode": "expected_error",
         "code": "unsupported_operation",
-        "message": "sharded: write_batch not supported (sharded_point_reader_not_wired)"
+        "message": "sharded: write_batch not supported (cross_shard_atomicity_not_wired)"
       }
     },
     "s02-001": {

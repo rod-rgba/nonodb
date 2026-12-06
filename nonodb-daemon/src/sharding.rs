@@ -640,6 +640,12 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                 .ok_or_else(|| {
                     ApiError::new("invalid_query", "create_index requires `field` or `fields`")
                 })?;
+            if *unique {
+                return Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: create_index not supported (unique index would be local per shard)",
+                ));
+            }
             let spec = IndexSpec {
                 fields: fields.clone(),
                 name: String::new(),
@@ -657,6 +663,12 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             })
         }
         Request::CreateIndexes { indexes, .. } => {
+            if indexes.iter().any(|index| index.unique) {
+                return Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: create_indexes not supported (unique index would be local per shard)",
+                ));
+            }
             let mut created = Vec::with_capacity(indexes.len());
             let mut unique = false;
             for index in indexes {

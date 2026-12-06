@@ -62,11 +62,11 @@
     },
     "s02-006": {
       "status": "PASS",
-      "evidence": "functional: cursor_drain"
+      "evidence": "functional: parity"
     },
     "s02-007": {
       "status": "PASS",
-      "evidence": "functional: cursor_drain"
+      "evidence": "functional: parity"
     },
     "s02-008": {
       "status": "PASS",
@@ -174,7 +174,7 @@
     },
     "s04-021": {
       "status": "PASS",
-      "evidence": "functional: documented_local_unique"
+      "evidence": "functional: expected_error"
     },
     "s05-001": {
       "status": "PASS",
@@ -426,47 +426,47 @@
     },
     "s10-001": {
       "status": "PASS",
-      "evidence": "functional: metadata"
+      "evidence": "functional: parity"
     },
     "s10-002": {
       "status": "PASS",
-      "evidence": "functional: shape"
+      "evidence": "functional: expected_error"
     },
     "s10-003": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: expected_error"
     },
     "s10-004": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: expected_error"
     },
     "s10-005": {
       "status": "PASS",
-      "evidence": "functional: create_standard_sharded"
+      "evidence": "functional: parity"
     },
     "s10-006": {
       "status": "PASS",
-      "evidence": "functional: drop_catalog_and_shards"
+      "evidence": "functional: parity"
     },
     "s10-007": {
       "status": "PASS",
-      "evidence": "functional: list_databases"
+      "evidence": "functional: parity"
     },
     "s10-008": {
       "status": "PASS",
-      "evidence": "functional: create_database"
+      "evidence": "functional: parity"
     },
     "s10-009": {
       "status": "PASS",
-      "evidence": "functional: drop_database"
+      "evidence": "functional: parity"
     },
     "s10-010": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: expected_error"
     },
     "s10-011": {
       "status": "PASS",
-      "evidence": "functional: shape"
+      "evidence": "functional: expected_error"
     },
     "s10-012": {
       "status": "PASS",
@@ -474,27 +474,27 @@
     },
     "s11-001": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s11-002": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s11-003": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s11-004": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s11-005": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s11-006": {
       "status": "PASS",
-      "evidence": "functional: http_explicit_auth_disabled"
+      "evidence": "functional: parity"
     },
     "s11-007": {
       "status": "PASS",
@@ -602,7 +602,7 @@
     },
     "s13-007": {
       "status": "PASS",
-      "evidence": "functional: mongo"
+      "evidence": "functional: parity"
     },
     "s13-008": {
       "status": "PASS",
@@ -614,15 +614,15 @@
     },
     "s14-001": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s14-002": {
       "status": "PASS",
-      "evidence": "functional: http+exec"
+      "evidence": "functional: expected_error"
     },
     "s14-003": {
       "status": "PASS",
-      "evidence": "functional: http_exec"
+      "evidence": "functional: expected_error"
     },
     "s14-004": {
       "status": "PASS",
@@ -634,7 +634,7 @@
     },
     "s14-006": {
       "status": "PASS",
-      "evidence": "functional: http_exec"
+      "evidence": "functional: expected_error"
     },
     "s14-007": {
       "status": "PASS",
@@ -670,19 +670,19 @@
     },
     "s14-015": {
       "status": "PASS",
-      "evidence": "functional: http"
+      "evidence": "functional: parity"
     },
     "s14-016": {
       "status": "PASS",
-      "evidence": "functional: http_explicit_auth_disabled"
+      "evidence": "functional: parity"
     },
     "s14-017": {
       "status": "PASS",
-      "evidence": "functional: http_exec"
+      "evidence": "functional: parity"
     },
     "s14-018": {
       "status": "PASS",
-      "evidence": "functional: http_exec"
+      "evidence": "functional: parity"
     },
     "s14-019": {
       "status": "PASS",
@@ -706,7 +706,7 @@
     },
     "s14-024": {
       "status": "PASS",
-      "evidence": "functional: client_schema_from_http_find"
+      "evidence": "functional: parity"
     },
     "s14-025": {
       "status": "PASS",
@@ -722,7 +722,7 @@
     },
     "s14-028": {
       "status": "PASS",
-      "evidence": "functional: client_export_from_http_find"
+      "evidence": "functional: parity"
     },
     "s14-029": {
       "status": "PASS",

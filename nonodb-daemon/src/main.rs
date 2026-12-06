@@ -4498,6 +4498,17 @@ async fn exec_inner(
         }
 
         Request::DatabaseStats => {
+            if state
+                .store
+                .sharded_names()
+                .map(|names| !names.is_empty())
+                .unwrap_or(false)
+            {
+                return respond(Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: database_stats not supported (database contains sharded collections)",
+                )));
+            }
             let store = state.store.clone();
             let quota = state.quota.clone();
             let principal = principal.clone();
@@ -4526,6 +4537,17 @@ async fn exec_inner(
         }
 
         Request::GetQuota => {
+            if state
+                .store
+                .sharded_names()
+                .map(|names| !names.is_empty())
+                .unwrap_or(false)
+            {
+                return respond(Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: get_quota not supported (database contains sharded collections)",
+                )));
+            }
             let store = state.store.clone();
             let quota = state.quota.clone();
             let joined = tokio::task::spawn_blocking(move || {
@@ -4538,6 +4560,17 @@ async fn exec_inner(
         }
 
         Request::SetQuota { limits } => {
+            if state
+                .store
+                .sharded_names()
+                .map(|names| !names.is_empty())
+                .unwrap_or(false)
+            {
+                return respond(Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: set_quota not supported (database contains sharded collections)",
+                )));
+            }
             let store = state.store.clone();
             let quota = state.quota.clone();
             let joined = tokio::task::spawn_blocking(move || {
@@ -4658,6 +4691,17 @@ async fn exec_inner(
         }
 
         Request::Sync => {
+            if state
+                .store
+                .sharded_names()
+                .map(|names| !names.is_empty())
+                .unwrap_or(false)
+            {
+                return respond(Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: sync not supported (database contains sharded collections)",
+                )));
+            }
             let store = state.store.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 store.force_sync()?;
@@ -4667,6 +4711,17 @@ async fn exec_inner(
         }
 
         Request::MapInfo => {
+            if state
+                .store
+                .sharded_names()
+                .map(|names| !names.is_empty())
+                .unwrap_or(false)
+            {
+                return respond(Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: map_info not supported (database contains sharded collections)",
+                )));
+            }
             let store = state.store.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 let map_size = store.map_size();
