@@ -535,9 +535,68 @@ pub struct SegmentReader {
     entries: Vec<BucketEntry>,
     body_end: usize,
     body_crc32: u32,
+    verified_buckets: std::sync::Mutex<std::collections::HashSet<u64>>,
+    decoded_cache: std::sync::Mutex<(
+        std::collections::HashMap<u64, std::sync::Arc<[u8]>>,
+        std::collections::VecDeque<u64>,
+    )>,
+}
+
+type DecodedSegmentKey = (PathBuf, u64, u64);
+
+fn decoded_segment_cache() -> &'static std::sync::Mutex<(
+    std::collections::HashMap<DecodedSegmentKey, std::sync::Arc<[u8]>>,
+    std::collections::VecDeque<DecodedSegmentKey>,
+)> {
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<(
+            std::collections::HashMap<DecodedSegmentKey, std::sync::Arc<[u8]>>,
+            std::collections::VecDeque<DecodedSegmentKey>,
+        )>,
+    > = std::sync::OnceLock::new();
+    &CACHE.get_or_init(|| {
+        std::sync::Mutex::new((
+            std::collections::HashMap::new(),
+            std::collections::VecDeque::new(),
+        ))
+    })
+}
+
+static SEGMENT_READERS: std::sync::OnceLock<
+    std::sync::Mutex<
+        std::collections::HashMap<(PathBuf, u64, u128), std::sync::Arc<SegmentReader>>,
+    >,
+> = std::sync::OnceLock::new();
+
+fn segment_reader_cache() -> &'static std::sync::Mutex<
+    std::collections::HashMap<(PathBuf, u64, u128), std::sync::Arc<SegmentReader>>,
+> {
+    SEGMENT_READERS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
 impl SegmentReader {
+    /// Opens a segment through a process-wide immutable-reader cache.
+    pub fn open_cached(path: &Path) -> Result<std::sync::Arc<Self>> {
+        let meta = std::fs::metadata(path)?;
+        let len = meta.len();
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|value| value.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |value| value.as_nanos());
+        let key = (path.to_path_buf(), len, mtime);
+        if let Ok(cache) = segment_reader_cache().lock() {
+            if let Some(reader) = cache.get(&key) {
+                return Ok(std::sync::Arc::clone(reader));
+            }
+        }
+        let reader = std::sync::Arc::new(Self::open(path)?);
+        if let Ok(mut cache) = segment_reader_cache().lock() {
+            cache.insert(key, std::sync::Arc::clone(&reader));
+        }
+        Ok(reader)
+    }
+
     /// Open a segment file read-only and validate its structure.
     pub fn open(path: &Path) -> Result<Self> {
         let file = File::open(path)?;
@@ -635,6 +694,11 @@ impl SegmentReader {
             entries,
             body_end: zone_offset,
             body_crc32,
+            verified_buckets: std::sync::Mutex::new(std::collections::HashSet::new()),
+            decoded_cache: std::sync::Mutex::new((
+                std::collections::HashMap::new(),
+                std::collections::VecDeque::new(),
+            )),
         })
     }
 
@@ -689,6 +753,36 @@ impl SegmentReader {
         self.read_entry_cow(&self.entries[index]).map(Some)
     }
 
+    /// Reads a bucket as a shared `Arc` so callers can reuse a decompressed
+    /// body across scans without copying it out of the cache.
+    pub fn read_bucket_arc(&self, bucket_id: u64) -> Result<Option<std::sync::Arc<[u8]>>> {
+        let key = (self.path.clone(), self.mmap.len() as u64, bucket_id);
+        if let Ok(cache) = decoded_segment_cache().lock() {
+            if let Some(bytes) = cache.0.get(&key) {
+                return Ok(Some(std::sync::Arc::clone(bytes)));
+            }
+        }
+        let Some(bytes) = self.read_bucket(bucket_id)? else {
+            return Ok(None);
+        };
+        let arc = std::sync::Arc::<[u8]>::from(bytes);
+        if let Ok(mut cache) = decoded_segment_cache().lock() {
+            if cache
+                .0
+                .insert(key.clone(), std::sync::Arc::clone(&arc))
+                .is_none()
+            {
+                cache.1.push_back(key);
+            }
+            while cache.1.len() > 256 {
+                if let Some(old) = cache.1.pop_front() {
+                    cache.0.remove(&old);
+                }
+            }
+        }
+        Ok(Some(arc))
+    }
+
     /// Alias for [`SegmentReader::read_bucket`].
     pub fn get(&self, bucket_id: u64) -> Result<Option<Vec<u8>>> {
         self.read_bucket(bucket_id)
@@ -721,15 +815,56 @@ impl SegmentReader {
             return Err(segment_error("bucket body outside body region"));
         }
         let container = &self.mmap[start..end];
+        // Segment files are immutable while mapped. Verify each bucket once,
+        // then trust the mmap-backed bytes: recomputing CRC32 over every scan
+        // made multi-update/delete planning several times slower than LMDB.
+        let already_verified = self
+            .verified_buckets
+            .lock()
+            .map(|set| set.contains(&entry.bucket_id))
+            .unwrap_or(false);
         if self.header.codec == Codec::None {
-            if crc(container) != entry.crc32 {
-                return Err(segment_error("bucket body crc mismatch"));
+            if !already_verified {
+                if crc(container) != entry.crc32 {
+                    return Err(segment_error("bucket body crc mismatch"));
+                }
+                if let Ok(mut set) = self.verified_buckets.lock() {
+                    set.insert(entry.bucket_id);
+                }
             }
             return Ok(Cow::Borrowed(container));
         }
+        let cached = self
+            .decoded_cache
+            .lock()
+            .ok()
+            .and_then(|cache| cache.0.get(&entry.bucket_id).map(std::sync::Arc::clone));
+        if let Some(bytes) = cached {
+            return Ok(Cow::Owned(bytes.as_ref().to_vec()));
+        }
         let decoded = decode_body(self.header.codec, container)?;
-        if crc(&decoded) != entry.crc32 {
-            return Err(segment_error("bucket body crc mismatch"));
+        if !already_verified {
+            if crc(&decoded) != entry.crc32 {
+                return Err(segment_error("bucket body crc mismatch"));
+            }
+            if let Ok(mut set) = self.verified_buckets.lock() {
+                set.insert(entry.bucket_id);
+            }
+        }
+        if let Ok(mut cache) = self.decoded_cache.lock() {
+            let key = entry.bucket_id;
+            if cache
+                .0
+                .insert(key, std::sync::Arc::from(decoded.clone()))
+                .is_none()
+            {
+                cache.1.push_back(key);
+            }
+            while cache.1.len() > 128 {
+                if let Some(old) = cache.1.pop_front() {
+                    cache.0.remove(&old);
+                }
+            }
         }
         Ok(Cow::Owned(decoded))
     }

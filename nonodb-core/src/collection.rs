@@ -13432,27 +13432,28 @@ impl<'e> Collection<'e> {
                             break;
                         }
                     }
-                    let docs = crate::columnar::find_many_by_ids(rtxn, self.env, &self.name, &ids)?;
                     for id in ids {
-                        let Some(doc) = docs.get(&id) else {
+                        let Some(doc) = crate::columnar::find_by_id_cached(
+                            rtxn, self.env, &self.name, &id, &mut cache,
+                        )?
+                        else {
                             continue;
                         };
-                        if !crate::query::matcher::matches(doc, &query.filter) {
+                        if !crate::query::matcher::matches(&doc, &query.filter) {
                             continue;
                         }
-                        if strict_ttl && !self.ttl_doc_visible(rtxn, doc, now)? {
+                        if strict_ttl && !self.ttl_doc_visible(rtxn, &doc, now)? {
                             continue;
                         }
                         if seen < query.skip {
                             seen += 1;
                             continue;
                         }
-                        out.push(project_document(doc, query.projection.as_ref()));
+                        out.push(project_document(&doc, query.projection.as_ref()));
                         if out.len() >= limit {
                             break;
                         }
                     }
-                    let _ = &mut cache;
                     return Ok(out);
                 }
             }
