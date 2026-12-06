@@ -2,6 +2,7 @@
 """Build the Appendix B evidence report and tick verified source checkboxes."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -30,6 +31,7 @@ def main() -> None:
         "",
         f"Matrix: `{MATRIX.relative_to(ROOT)}` ({matrix['total']} records).",
         f"Functional/acceptance evidence: `{ACCEPTANCE.relative_to(ROOT)}` (219 records).",
+        f"Acceptance artifact SHA256: `{hashlib.sha256(ACCEPTANCE.read_bytes()).hexdigest()}`.",
         "",
         "## Summary",
         "",

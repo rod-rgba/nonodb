@@ -2,6 +2,7 @@
 
 Matrix: `docs/appendix-b-matrix.json` (219 records).
 Functional/acceptance evidence: `data/appendix-b/acceptance-results.json` (219 records).
+Acceptance artifact SHA256: `4a02f982bfd42b6956872487ab35abaeff0ac835067898fc10b22c14c7317e19`.
 
 ## Summary
 
