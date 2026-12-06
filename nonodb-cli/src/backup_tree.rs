@@ -24,15 +24,28 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
     std::fs::create_dir_all(out_root).map_err(|e| e.to_string())?;
 
     let mut entries = Vec::new();
+    let mut failures = Vec::new();
     if data_root.join("data.mdb").is_file() {
-        entries.push(single_entry(data_root, out_root, "default", with_sidecars)?);
+        match single_entry(data_root, out_root, "default", with_sidecars) {
+            Ok(entry) => entries.push(entry),
+            Err(error) => {
+                let _ = std::fs::remove_dir_all(out_root.join("default"));
+                failures.push(json!({"kind": "single", "name": "default", "error": error}));
+            }
+        }
     } else if data_root.join("catalog.json").is_file() {
         let name = data_root
             .file_name()
             .and_then(|name| name.to_str())
             .filter(|name| !name.is_empty())
             .unwrap_or("sharded");
-        entries.push(sharded_entry(data_root, out_root, name, with_sidecars)?);
+        match sharded_entry(data_root, out_root, name, with_sidecars) {
+            Ok(entry) => entries.push(entry),
+            Err(error) => {
+                let _ = std::fs::remove_dir_all(out_root.join(name));
+                failures.push(json!({"kind": "sharded", "name": name, "error": error}));
+            }
+        }
     } else {
         let mut children: Vec<_> = std::fs::read_dir(data_root)
             .map_err(|e| e.to_string())?
@@ -43,15 +56,30 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
         for child in children {
             let source = child.path();
             let name = child.file_name().to_string_lossy().into_owned();
+            if name == ".node" {
+                continue;
+            }
             if source.join("data.mdb").is_file() {
-                entries.push(single_entry(&source, out_root, &name, with_sidecars)?);
+                match single_entry(&source, out_root, &name, with_sidecars) {
+                    Ok(entry) => entries.push(entry),
+                    Err(error) => {
+                        let _ = std::fs::remove_dir_all(out_root.join(&name));
+                        failures.push(json!({"kind": "single", "name": name, "error": error}));
+                    }
+                }
             } else if source.join("catalog.json").is_file() {
-                entries.push(sharded_entry(&source, out_root, &name, with_sidecars)?);
+                match sharded_entry(&source, out_root, &name, with_sidecars) {
+                    Ok(entry) => entries.push(entry),
+                    Err(error) => {
+                        let _ = std::fs::remove_dir_all(out_root.join(&name));
+                        failures.push(json!({"kind": "sharded", "name": name, "error": error}));
+                    }
+                }
             }
         }
     }
 
-    if entries.is_empty() {
+    if entries.is_empty() && failures.is_empty() {
         return Err(format!(
             "no data.mdb or catalog.json entries found under {}",
             data_root.display()
@@ -63,14 +91,16 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
         "kind": "nonodb-root-backup",
         "created_at_ms": now_ms(),
         "source": data_root.display().to_string(),
-        "entries_total": entries.len(),
-        "failed_entries": 0,
+        "entries_total": entries.len() + failures.len(),
+        "entries_succeeded": entries.len(),
+        "failed_entries": failures.len(),
         "internal": {
             "policy": "skipped",
             "skipped": INTERNAL_SKIPPED,
-            "note": "Lock files and local index caches are rebuildable. They are skipped whole and never copied partially."
+            "note": "Internal metadata directories and lock files are skipped whole by policy; they are never copied partially."
         },
         "entries": entries,
+        "failures": failures,
     });
     write_json(&out_root.join(MANIFEST), &manifest)?;
     let total_docs: u64 = manifest["entries"]
@@ -80,11 +110,19 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
         .filter_map(|entry| entry["documents"].as_u64())
         .sum();
     eprintln!(
-        "backup: {} entries, {} documents -> {}",
-        manifest["entries"].as_array().map_or(0, Vec::len),
+        "backup: {} succeeded, {} failed, {} documents -> {}",
+        manifest["entries_succeeded"].as_u64().unwrap_or(0),
+        manifest["failed_entries"].as_u64().unwrap_or(0),
         total_docs,
         out_root.join(MANIFEST).display()
     );
+    if manifest["failed_entries"].as_u64().unwrap_or(0) > 0 {
+        return Err(format!(
+            "{} backup entries failed; see {}",
+            manifest["failed_entries"].as_u64().unwrap_or(0),
+            out_root.join(MANIFEST).display()
+        ));
+    }
     Ok(())
 }
 
@@ -165,7 +203,10 @@ fn sharded_entry(
         let documents = count_shard(&shard_target, &catalog.collection)?;
         remove_internal(&shard_target);
         let id = catalog.shards[index].id;
-        catalog.shards[index].path = relative.to_string_lossy().into_owned();
+        catalog.shards[index].path = Path::new(name)
+            .join(&relative)
+            .to_string_lossy()
+            .into_owned();
         shards.push(json!({
             "id": id,
             "path": relative.to_string_lossy(),
@@ -356,9 +397,9 @@ mod tests {
     #[test]
     fn cli_sources_have_zero_polish_diacritics() {
         let polish = [
-            '\u{105}', '\u{107}', '\u{119}', '\u{142}', '\u{144}', '\u{243}', '\u{155}', '\u{186}',
-            '\u{188}', '\u{104}', '\u{106}', '\u{87}', '\u{141}', '\u{143}', '\u{211}', '\u{154}',
-            '\u{185}', '\u{191}',
+            '\u{105}', '\u{107}', '\u{119}', '\u{142}', '\u{144}', '\u{243}', '\u{155}', '\u{17a}',
+            '\u{17c}', '\u{104}', '\u{106}', '\u{118}', '\u{141}', '\u{143}', '\u{d3}', '\u{15a}',
+            '\u{179}', '\u{17b}',
         ];
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut hits = Vec::new();

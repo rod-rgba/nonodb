@@ -1236,6 +1236,13 @@ impl ShardedCollection {
         Ok(total)
     }
 
+    /// Per-shard document counts in shard-id order.
+    pub fn count_by_shard(&self, filter: &Value) -> Result<Vec<usize>> {
+        (0..self.stores.len())
+            .map(|shard| self.collection(shard)?.count(filter))
+            .collect()
+    }
+
     /// Creates the same secondary index on every shard.
     ///
     /// The shard definitions are the source of truth. A partially present
