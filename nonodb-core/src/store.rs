@@ -371,6 +371,21 @@ pub struct Store {
     storage_stats_cache: Mutex<Option<(u64, DatabaseSpace)>>,
 }
 
+fn copy_tree(source: &Path, target: &Path) -> Result<()> {
+    std::fs::create_dir_all(target)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let from = entry.path();
+        let to = target.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&from, &to)?;
+        } else if entry.file_type()?.is_file() {
+            std::fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     /// Opens (or creates) the database in the `path` directory.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
@@ -641,6 +656,23 @@ impl Store {
     ) -> Result<std::fs::File> {
         let _guard = self.txn_gate.enter();
         Ok(self.env.copy_to_file(path, option)?)
+    }
+
+    /// Copies the LMDB file together with segment sidecars into `dir`.
+    ///
+    /// `copy_to_file` is intentional LMDB-only. Segment storage keeps bucket
+    /// payloads in `seg/*.seg` next to `data.mdb`, so a portable store backup
+    /// must copy both. Group projections are derived and can be rebuilt.
+    pub fn copy_to_dir(&self, dir: impl AsRef<Path>, option: heed::CompactionOption) -> Result<()> {
+        let _guard = self.txn_gate.enter();
+        let dir = dir.as_ref();
+        std::fs::create_dir_all(dir)?;
+        self.env.copy_to_file(dir.join("data.mdb"), option)?;
+        let segments = self.env.path().join("seg");
+        if segments.is_dir() {
+            copy_tree(&segments, &dir.join("seg"))?;
+        }
+        Ok(())
     }
 
     fn init_meta(env: &Env) -> Result<(Database<Bytes, Bytes>, Database<Bytes, Bytes>)> {

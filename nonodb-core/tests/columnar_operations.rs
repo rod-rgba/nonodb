@@ -406,3 +406,94 @@ fn columnar_natural_limit_decodes_partial_blocks_without_corruption() {
         assert_eq!(out, docs[..limit], "limit {limit}");
     }
 }
+
+#[test]
+fn segment_exact_delete_and_deep_nested_mutation_work_after_compaction() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let c = store
+        .create_columnar_collection("docs", &nonodb_core::columnar::Settings::default())
+        .unwrap();
+    c.create_index("status", false).unwrap();
+    for index in 0..200 {
+        c.insert_one(json!({
+            "_id": format!("base-{index:08}"),
+            "status": "paid",
+            "meta": {
+                "geo": {"city": "Warsaw", "country": "PL"},
+                "attrs": {"tier": index % 3, "active": true},
+            },
+            "body": "x".repeat(1024),
+        }))
+        .unwrap();
+    }
+    store.seal_columnar("docs").unwrap();
+    store.compact_columnar("docs").unwrap();
+
+    let id = "base-00000050";
+    assert_eq!(
+        c.update(
+            &json!({"_id": id}),
+            &json!({"$set": {"meta.attrs.deep.tier": 9}}),
+            false,
+        )
+        .unwrap(),
+        1
+    );
+    assert_eq!(
+        c.find_by_key(id).unwrap().unwrap()["meta"]["attrs"]["deep"]["tier"],
+        9
+    );
+    assert_eq!(
+        c.update(
+            &json!({"_id": id}),
+            &json!({"$unset": {"meta.attrs.deep.tier": ""}}),
+            false,
+        )
+        .unwrap(),
+        1
+    );
+    assert!(c.find_by_key(id).unwrap().unwrap()["meta"]["attrs"]["deep"]
+        .get("tier")
+        .is_none());
+
+    for index in 150..200 {
+        let id = format!("base-{index:08}");
+        assert_eq!(
+            c.delete(&json!({"_id": id}), false).unwrap(),
+            1,
+            "delete {id}"
+        );
+    }
+    assert_eq!(c.count(&json!({})).unwrap(), 150);
+}
+
+#[test]
+fn segment_store_backup_copies_segment_sidecars_and_reopens() {
+    let dir = tempfile::tempdir().unwrap();
+    let backup = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let c = store
+        .create_columnar_collection("docs", &nonodb_core::columnar::Settings::default())
+        .unwrap();
+    for index in 0..40 {
+        c.insert_one(json!({
+            "_id": format!("d{index:02}"),
+            "v": index,
+            "body": "x".repeat(512),
+        }))
+        .unwrap();
+    }
+    store.seal_columnar("docs").unwrap();
+    store.compact_columnar("docs").unwrap();
+    assert!(dir.path().join("seg").is_dir());
+    store
+        .copy_to_dir(backup.path(), nonodb_core::heed::CompactionOption::Enabled)
+        .unwrap();
+    drop(store);
+
+    let restored = Store::open(backup.path()).unwrap();
+    let r = restored.collection("docs").unwrap();
+    assert_eq!(r.count(&json!({})).unwrap(), 40);
+    assert_eq!(r.find_by_key("d39").unwrap().unwrap()["v"], 39);
+}

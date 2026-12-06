@@ -325,7 +325,7 @@ fn run(columnar: bool, count: usize, work: &std::path::Path) -> Row {
     std::fs::create_dir_all(&backup_dir).unwrap();
     let backup_path = backup_dir.join("data.mdb");
     let (backup_ms, _) =
-        timed(|| store.copy_to_file(&backup_path, nonodb_core::heed::CompactionOption::Enabled));
+        timed(|| store.copy_to_dir(&backup_dir, nonodb_core::heed::CompactionOption::Enabled));
     out.backup_ms = backup_ms;
     if std::env::var_os("PARITY_OPS_PROGRESS").is_some() {
         eprintln!(

@@ -9992,13 +9992,13 @@ pub(crate) fn delete_id_projected(
             }
             continue;
         }
-        let Some(raw) = db.get(&*wtxn, &bucket_key(bucket))? else {
+        let Some(raw) = bucket_get(env, name, &db, &*wtxn, bucket)? else {
             continue;
         };
         if raw.starts_with(WRITE_MAGIC) {
-            let doc = project_raw_paths(raw_bucket_row(raw, row as usize)?, wanted)?;
+            let doc = project_raw_paths(raw_bucket_row(&raw, row as usize)?, wanted)?;
             if doc_id(&doc)? == id {
-                if raw_bucket_rows(raw)? == 1 && row == 0 {
+                if raw_bucket_rows(&raw)? == 1 && row == 0 {
                     db.delete(&mut *wtxn, &bucket_key(bucket))?;
                     db.delete(&mut *wtxn, &open_id_key(id))?;
                 }
@@ -10008,7 +10008,7 @@ pub(crate) fn delete_id_projected(
             }
             continue;
         }
-        let rows = decode_bucket_projected(raw, wanted)?;
+        let rows = decode_bucket_projected(&raw, wanted)?;
         let Some(doc) = rows
             .into_iter()
             .nth(row as usize)
