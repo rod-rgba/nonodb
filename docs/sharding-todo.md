@@ -1,114 +1,44 @@
 # Sharding — plan i status
 
-> **Aktualny priorytet:** wydajność shardingu na 100M. Najpierw insert/update,
-> potem find/search, potem agregacje. Import 100M, backup i replikacja są
-> świadomie później.
+> **Aktualny priorytet:** program „sharded = standard" — doprowadzenie sharded
+> do tej samej użyteczności co single-collection. Wydajność 100M
+> (insert/update/find/agregacja) jest zamknięta i opisana w `Stan bieżący`.
+> Import 100M, backup i replikacja są świadomie później.
 >
 > Phase 0 (100M measurement) jest zakończone i służy jako punkt odniesienia.
-> Testy: core lib **353**, `tests/shard.rs` **15**, `tests/shard_memory.rs`
-> **3**, daemon **110**; clippy `-D warnings` czysty, GUI build OK.
-> Macierz funkcji: `docs/aggregation-search-test-matrix.md`.
+> Testy: 646 `#[test]`/`#[tokio::test]` w `nonodb-core` i testach integracyjnych;
+> clippy `-D warnings` czysty, GUI build OK.
+> Macierz funkcji: `docs/aggregation-search-test-matrix.md`,
+> stan akceptacji: `docs/appendix-b-report.md`.
 >
-> Legenda: `[x]` = zrobione lub przygotowane; `[ ]` = do zrobienia.
-> Sekcje „Appendix” to materiał referencyjny, nie lista zadań na teraz.
+> Legenda: `[x]` = parity z single-collection (działa); `[~]` = jawny,
+> udokumentowany brak wsparcia na sharded (`unsupported_operation`); `[ ]` = FAIL
+> albo brak przebiegu. `[~]` NIE jest sukcesem — to backlog programu parity.
+> Sekcje „Appendix” są materiałem referencyjnym; wykonanie i status:
+> `docs/appendix-b-report.md`.
 
 ## Kolejność nadrzędna
 
-1. **Wydajność zapisów:** insert_one, insert_many, update, delete.
-2. **Wydajność odczytów:** find, find_limit, filtry, indeksy, TopK/k-way, cursor.
-3. **Wydajność agregacji:** tylko plany mergeowalne, `$match`/`$sort`/`$limit`/`$group`.
-4. **Poprawność i API:** recovery, lock, routing, typed errors.
-5. **Import 100M z manifestem/resume** — dopiero po bramce wydajności.
-6. **Backup/restore, replikacja, TTL/history/index maintenance** — później.
-7. **Rebalancing/multi-node/timeseries** — na końcu.
+1. **Program „sharded = standard”** (fazy 0–8, sekcja na końcu pliku).
+2. **Domknięcie sekcji 15** — regresje single-collection z segmentowym storage.
+3. Import 100M, backup, replikacja — dopiero po fazach 0–3 programu.
 
-Nie uruchamiać kolejnego ciężkiego importu ani backupu, dopóki wydajność
-insert/update/find/aggregation na 100M nie jest zmierzona i zaakceptowana.
+Nie uruchamiać ciężkiego importu ani backupu, dopóki faza 0 programu nie jest
+gotowa i sekcja 15 nie jest zielona.
 
-## Priorytety — wykonanie
+## Priorytety — stan
 
-### P0 — wydajność (teraz)
+Wydajność 100M (insert/update/find/agregacja) jest **zamknięta** — liczby tylko
+w `docs/sharding-perf-baseline.md`. Historyczne listy P0–P4 usunięto jako
+duplikaty `Phase 0–5` (dwa razy to samo z przeciwnym statusem).
 
-> **Status agregacji (100M sharded):** ogólny skan został zastąpiony
-> partialami per bucket; segmenty `.seg` są domyślną pamięcią zamkniętych
-> bucketów, a partiale są utrzymywane przyrostowo (tylko brudne/nowe buckety).
-> Wszystkie liczby, w tym czasy po update/delete/restarcie, znajdują się
-> wyłącznie w `docs/sharding-perf-baseline.md`. Macierze operatorów i search:
-> `docs/operator-matrix.md`, `docs/search-matrix.md`.
+Otwarte kierunki, których nie pokrywa program parity:
 
-
-#### P0-A. Zapis: insert/update/delete
-
-- [ ] Zmierzyć baseline 100M i 10M: `insert_one`, `insert_many` (batch 1k/10k/50k),
-      `update` po `_id`, nested `$set`/`$unset`, `delete` po `_id`.
-- [ ] Zmierzyć per-shard i logical: p50/p95/p99, throughput, CPU, peak RSS.
-- [ ] Sprawdzić, czy `insert_many` nie tworzy zbędnych kopii dokumentów
-      i czy batchowanie per shard jest optymalne.
-- [ ] Ograniczyć `MemoryBudget` na batch; przy przekroczeniu `ResourceExhausted`,
-      nigdy OOM.
-- [ ] Zmierzyć wpływ seal/compact i durability (`full`/`relaxed`) na zapis.
-- [ ] Punktowe `update`/`delete` mają trafiać do jednego sharda; cross-shard
-      nadal jawny błąd.
-- [ ] Bramka: brak regresji względem 10M single/columnar poza akceptowanym pasmem.
-
-#### P0-B. Odczyt i wyszukiwanie
-
-- [ ] Wyjaśnić `find_limit_2000` = 13,5 s (open env, natural-limit scan,
-      brak early-stop, cold cache).
-- [ ] Dodać per-shard secondary index na pola filtrowane/sortowane
-      (`status`, `ts`) oraz fan-out create/drop index.
-- [ ] Użyć indeksu w sharded `find`; każdy shard zwraca TopK `skip+limit`.
-- [ ] Dodać k-way merge globalnego sortu bez zbierania całego 100M.
-- [ ] Dodać targeted query po shard key (bez scatter).
-- [ ] Dodać cursor/keyset pagination zamiast offsetu.
-- [ ] Bramka: `find_filter_sort` zbliżone do 10M (~7 s), `find_limit`
-      rzędu setek ms, point p50 bez regresji.
-
-#### P0-C. Agregacje
-
-- [ ] Merge tylko dla planów mergeowalnych; inne odrzucać typed errorem.
-- [ ] Pushdown `$match`, `$sort`, `$limit`; partial aggregate per shard.
-- [ ] Merge `$group` (sum/avg/min/max/count) i TopK.
-- [ ] MemoryBudget na merge; brak OOM.
-- [ ] Benchmark count/sum/avg/group/sort/limit na 10M i 100M.
-
-#### P0-D. Wspólna bramka wydajności
-
-- [ ] Zapisać cold/warm wyniki w JSON + Markdown.
-- [ ] Porównać z 10M single/columnar i z Phase 0.
-- [ ] Nie akceptować wyniku, dopóki `find_filter_sort` i `find_limit`
-      nie są wyjaśnione i poprawione.
-
-### P1 — poprawność/API (po wydajności)
-
-- [x] Katalog v2, recovery `building`, `CATALOG.lock`.
-- [x] Routing point ops, cross-shard reject, typed errors.
-- [x] Daemon create/drop i point CRUD/find/count.
-- [ ] Rollback poprzedniej wersji katalogu.
-- [ ] Pełna walidacja count/map_size/shard key per shard.
-- [ ] Writer per shard z jawnym partial commit i eventami.
-
-### P2 — import 100M (później)
-
-- [ ] Single-pass streaming partitioner 100M.
-- [ ] `trusted_unique` tylko dla pustych staging shardów.
-- [ ] Deferred guard/locator build.
-- [ ] Manifest/resume, seal+compact, atomowa publikacja katalogu.
-- [ ] Zmierzyć import po optymalizacji zapisu; nie przed nią.
-
-### P3 — operations: backup/replikacja (później)
-
-- [ ] Backup/restore per shard.
-- [ ] Replikacja per shard, lag, failover, split-brain.
-- [ ] TTL/history/index maintenance per shard.
-- [ ] Metryki rows/bytes, fan-out, merge time, catalog version, RSS.
-
-### P4 — później
-
-- [ ] Timeseries sharding (`hash(metaField)`).
-- [ ] Split/drain/rebalancing.
-- [ ] Multi-node placement.
-- [ ] Distributed query planning.
+- [ ] Import 100M single-pass: manifest/resume, `trusted_unique` tylko dla
+      pustych staging shardów, deferred guard/locator build, atomowa publikacja
+      katalogu (szczegóły: `Phase 3`).
+- [ ] Backup/restore per shard + metryki per shard (`Phase 4`).
+- [ ] Shard split / drain / rebalancing / multi-node placement (`Phase 5`).
 
 ## Stan bieżący
 
@@ -186,14 +116,19 @@ insert/update/find/aggregation na 100M nie jest zmierzona i zaakceptowana.
 
 ## Nie zrobione / później
 
+Jedyne aktualne otwarte pozycje (reszta jest w programie parity i Appendix B):
+
 - [ ] Rollback poprzedniej wersji katalogu.
-- [ ] Writery per shard z partial commit i eventami.
-- [ ] Cursor pagination i k-way merge.
-- [ ] Import 100M z manifestem/resume w finalnej wersji.
-- [ ] Backup/restore, replikacja, maintenance per shard.
+- [ ] Writery per shard z partial commit i eventami (`Appendix A`).
+- [ ] Import 100M single-pass w finalnej wersji (`Phase 3`).
+- [ ] Backup/restore, replikacja, maintenance per shard (`Phase 4`).
 - [ ] Rebalancing/multi-node i sharding timeseries.
-- [ ] **Następny krok:** rozszerzyć query planner o pruning po `min/max`
-      z directory dla kolejnych indeksowanych kolumn (poza `ts`).
+- [ ] Rozszerzyć planner o pruning po `min/max` z directory dla kolumn
+      innych niż `ts`.
+
+Zrobione, a wcześniej błędnie tu wymienione: cursor `_id` keyset i k-way merge
+(`Phase 2A`), import z manifestem/resume w wersji smoke (`Phase 3`), pruning
+po `min/max` dla `ts`.
 
 ## Phase 0 — measurement spike (zakończone, referencja)
 
@@ -248,7 +183,6 @@ insert/update/find/aggregation na 100M nie jest zmierzona i zaakceptowana.
       - map_size,
       - shard key,
       - count per shard.
-- [ ] Ustalić i udokumentować kontrakt `ShardedCollection`.
 - [x] Dodać testy:
       - uszkodzony katalog,
       - brakujący shard,
@@ -304,61 +238,20 @@ insert/update/find/aggregation na 100M nie jest zmierzona i zaakceptowana.
 - [x] Daemon `aggregate` dla sharded (tylko mergeowalne; typed error reszty).
 - [x] TopK/globalny sort po merge.
 - [x] MemoryBudget na merge.
-- [x] Benchmark 100M: `$group` 132,5 s (1,79× 100M single, 10 shardów).
+- [x] Benchmark 100M: `$group` — pierwotnie 132,5 s; po partialach i
+      segmentach 271–337 ms. Liczby tylko w `docs/sharding-perf-baseline.md`.
 - [x] Typed błąd dla niemergeowalnych planów.
 
 ## Czasy wszystkich zapytań — macierz pomiarów
 
-`shard_bench` obecnie mierzy tylko stats, count, find z limitem, point read
-i filtrowany find z sortowaniem. Brakuje pełnej macierzy.
+Ta sekcja była trzecią listą tych samych pomiarów. Obowiązuje:
 
-Dla każdej operacji mierzyć na 10M i 100M, per shard i logicznie:
+- **wykonanie i status:** Appendix B sekcja 17 poniżej + `docs/appendix-b-report.md`,
+- **liczby:** wyłącznie `docs/sharding-perf-baseline.md`,
+- **progi:** `scripts/shard_parity_gate.py` (`compare_value`: targeted ≤1,10x,
+  scatter ≤1,25x, p95 >1,50x lub mediana >1,25x = regresja, >2,00x = fail).
 
-- [ ] `find_by_key` — hot cache i cold cache.
-- [ ] `find_by_key` — dokument istniejący i nieistniejący.
-- [ ] `count` — bez filtra.
-- [ ] `count` — z filtrem equality.
-- [ ] `count` — z filtrem range.
-- [ ] `find` — bez filtra, z limitem.
-- [ ] `find` — filtr equality + limit.
-- [ ] `find` — filtr range + limit.
-- [ ] `find` — sort + limit.
-- [ ] `find` — sort + skip + limit.
-- [ ] `find` — bez sortu, `skip` + `limit`.
-- [ ] `find_stream` — pierwsze N i pełny przebieg.
-- [ ] `find` — wiele warunków w filtrze.
-- [ ] `find` — projekcja pól.
-- [ ] `find` — zapytanie bez shard key (scatter).
-- [ ] `find` — zapytanie z shard key (targeted).
-- [ ] agregacje — `count`, `sum`, `avg`, `min`, `max`, `group`.
-- [ ] text search — create index i query.
-- [ ] fuzzy search — create index i query.
-- [ ] vector search — create index i query.
-- [ ] graph traversal.
-- [ ] `insert_one`.
-- [ ] `insert_many` — różne rozmiary batchy.
-- [ ] `update` po `_id`.
-- [ ] `update` nested `$set` / `$unset`.
-- [ ] `delete` po `_id`.
-- [ ] `delete_many` z filtrem.
-- [ ] odrzucenie cross-shard write.
-- [ ] backup i reopen.
-- [ ] replikacja — opóźnienie zapisu i odczytu z repliki.
-
-Dla każdego pomiaru zapisywać:
-
-- [ ] p50, p95, p99, max,
-- [ ] throughput,
-- [ ] CPU user/system/total,
-- [ ] peak RSS,
-- [ ] bytes read/write i IOPS, jeśli dostępne,
-- [ ] rozmiar danych i liczbę dokumentów,
-- [ ] zimny i ciepły cache,
-- [ ] wynik standard vs columnar,
-- [ ] wynik single-collection vs sharded.
-
-Wyniki zapisywać w JSON oraz tabeli Markdown, z informacją o wersji
-katalogu, liczbie shardów i stanie compactu.
+Pozycje, których nadal brakuje w pomiarach, są oznaczone `[ ]` w sekcji 17.
 
 ## Phase 3 — trusted bulk import (później, po bramce wydajności)
 
@@ -378,11 +271,6 @@ katalogu, liczbie shardów i stanie compactu.
       - późniejsze budowanie guard/locatorów w posortowanej kolejności.
 - [x] Crash-safe manifest: pending batch przed commitem; resume rozróżnia
       committed/not-committed i fail-closed przy częściowym batchu.
-- [ ] Dalsze Phase 3:
-      - pending batch,
-      - commit batch,
-      - idempotentny retry,
-      - brak duplikatów po restarcie.
 - [ ] Dodać resume po błędzie.
 - [ ] Dodać seal + compact per shard.
 - [ ] Dodać atomową publikację nowego katalogu po zakończeniu importu.
@@ -505,26 +393,10 @@ i nie obsługuje bucketów timeseries ani syntetycznych `_id`.
 
 ## Replikacja — co trzeba sprawdzić
 
-Obecnie replikacja nie jest zaimplementowana per shard. Trzeba ją zaprojektować,
-wdrożyć i przetestować oddzielnie dla każdego sharda.
-
-- [ ] Sprawdzić istniejący `replication.rs` pod kątem użycia per shard.
-- [ ] Zdefiniować model replikacji sharda: leader/follower, async/sync.
-- [ ] Zrobić replikę dla każdego sharda niezależnie.
-- [ ] Sprawdzić propagację zapisów: insert/update/delete.
-- [ ] Sprawdzić propagację TTL, history, seal i compact.
-- [ ] Zmierzyć replication lag: p50/p95/p99, max.
-- [ ] Sprawdzić zachowanie przy zerwaniu połączenia i ponownym połączeniu.
-- [ ] Sprawdzić promote followera po awarii leadera.
-- [ ] Sprawdzić brak split-brain przy dwóch leaderach.
-- [ ] Sprawdzić read-your-writes i spójność odczytu z repliki.
-- [ ] Sprawdzić odtworzenie repliki po utracie węzła.
-- [ ] Sprawdzić checksum/liczbę dokumentów leader vs follower.
-- [ ] Sprawdzić backup/restore pojedynczego sharda.
-- [ ] Sprawdzić zachowanie katalogu przy failover sharda.
-- [ ] Dodać testy: awaria w trakcie importu, awaria w trakcie compactu,
-      restart całego klastra, utrata jednego sharda.
-- [ ] Dodać metryki: lag, stan replik, ostatni sync, błędy replikacji.
+Replikacja nie jest zaimplementowana per shard. Pełna lista wymagań jest
+w `Phase 4` oraz w Appendix B sekcji 12 (wszystkie pozycje `[~]` jawnie
+nieobsługiwane). Projekt: faza 8 `docs/sharded-parity-program.md` (WAL shipping
+z oplogu, follower per shard, failover, rebalancing, read preference).
 
 ## Appendix A — Writerzy: stan obecny i docelowy
 
@@ -570,13 +442,14 @@ Dla każdej funkcji obowiązują dwa testy:
 - **P — parametrów:** p50/p95/p99, throughput, CPU, peak RSS, I/O, cold/warm cache;
   brak OOM, timeoutu i niekontrolowanego fan-outu.
 
-Progi do potwierdzenia przed gate’em:
+Progi egzekwowane przez `scripts/shard_parity_gate.py` (`compare_value`);
+stan bieżący — **niespełnione**, bo sekcja 15 jest czerwona:
 
-- [ ] targeted single-shard: mediana ≤ 1.10x baseline single-store,
-- [ ] scatter/merge: ≤ 1.25x sumy baseline’ów shardów,
-- [ ] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia,
-- [ ] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy,
-- [ ] każdy OOM, timeout, błędny wynik lub cichy partial commit = fail.
+- [ ] targeted single-shard: mediana ≤ 1.10x baseline single-store, — próg niespełniony: gate sekcji 15 czerwony
+- [ ] scatter/merge: ≤ 1.25x sumy baseline’ów shardów, — próg niespełniony: gate sekcji 15 czerwony
+- [ ] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia, — próg niespełniony: gate sekcji 15 czerwony
+- [ ] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy, — próg niespełniony: gate sekcji 15 czerwony
+- [ ] każdy OOM, timeout, błędny wynik lub cichy partial commit = fail. — próg niespełniony: gate sekcji 15 czerwony
 
 ### 1. CRUD i podstawowe zapytania
 
@@ -585,30 +458,30 @@ Progi do potwierdzenia przed gate’em:
 - [x] `find` — F/P, targeted i scatter.
 - [x] `find_one` — F/P.
 - [x] `update` — F/P, exact `_id`, nested `$set`/`$unset`, upsert.
-- [x] `find_and_modify` — F/P.
+- [~] `find_and_modify` — F/P. — nie wspierane: `sharded_point_reader_not_wired`
 - [x] `delete` — F/P, exact `_id` i multi.
 - [x] `count` — F/P, filtr i bez filtra.
-- [x] `batch` — F/P.
-- [x] `write_batch` — F/P; cross-shard musi być jawnie odrzucony.
+- [~] `batch` — F/P. — nie wspierane: `single_read_txn_cannot_span_shards`
+- [~] `write_batch` — F/P; cross-shard musi być jawnie odrzucony. — nie wspierane: `sharded_point_reader_not_wired`
 
 ### 2. Query, cursor, lookup, watch
 
-- [x] `lookup` — F/P.
-- [x] `explain_lookup` — F/P.
-- [x] `explain` — F/P; plan musi pokazać targeted/scatter i shardy.
+- [~] `lookup` — F/P. — nie wspierane: `sharded_point_reader_not_wired`
+- [~] `explain_lookup` — F/P. — nie wspierane: `sharded_point_reader_not_wired`
+- [~] `explain` — F/P; plan musi pokazać targeted/scatter i shardy. — nie wspierane: `no_global_plan`
 - [x] `cursor_find` — F/P; stabilna kolejność i brak offsetu.
-- [x] `cursor_aggregate` — F/P.
+- [~] `cursor_aggregate` — F/P. — nie wspierane: `aggregate_cursor_needs_catalog_resume_token`
 - [x] `get_more` — F/P.
 - [x] `close_cursor` — F/P.
-- [x] `watch` — F/P; kolejność zdarzeń i reconnect.
+- [~] `watch` — F/P; kolejność zdarzeń i reconnect. — nie wspierane: `no_global_sequence`
 
 ### 3. Agregacje i SQL
 
 - [x] `aggregate` — F/P; partial merge dla `$match`, `$group`, `$sort`, `$limit`.
-- [x] `sql` — F/P; `SELECT`, `ORDER BY`, `LIMIT`, `OFFSET`.
-- [x] `explain_sql` — F/P.
-- [x] `$lookup` cross-shard — jawny błąd albo osobny plan.
-- [x] rollupy timeseries — tylko po wdrożeniu shardingu timeseries.
+- [~] `sql` — F/P; `SELECT`, `ORDER BY`, `LIMIT`, `OFFSET`. — nie wspierane: `sql_without_shard_key`
+- [~] `explain_sql` — F/P. — nie wspierane: `sql_without_shard_key`
+- [~] `$lookup` cross-shard — jawny błąd albo osobny plan. — nie wspierane: `unsupported_operation`
+- [~] rollupy timeseries — tylko po wdrożeniu shardingu timeseries. — nie wspierane: `invalid_collection_profile`
 
 ### 4. Indeksy i wyszukiwanie
 
@@ -616,100 +489,100 @@ Progi do potwierdzenia przed gate’em:
 - [x] `create_indexes` — F/P.
 - [x] `drop_index` — F/P.
 - [x] `list_indexes` — F/P; agregacja wyników.
-- [x] `create_text_index` — F/P.
-- [x] `drop_text_index` — F/P.
-- [x] `list_text_indexes` — F/P.
-- [x] `index_status` — F/P; status per shard.
-- [x] `create_fuzzy_index` — F/P.
-- [x] `drop_fuzzy_index` — F/P.
-- [x] `list_fuzzy_indexes` — F/P.
-- [x] `create_vector_index` — F/P.
-- [x] `drop_vector_index` — F/P.
-- [x] `list_vector_indexes` — F/P.
-- [x] `vector_search` — F/P; global TopK.
-- [x] `search` — F/P; merge i deduplikacja.
-- [x] `search_all` — F/P.
-- [x] `fuzzy` — F/P; global TopK.
-- [x] `hybrid_search` — F/P.
-- [x] `reindex` — F/P; job w tle, partial failure.
+- [~] `create_text_index` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `drop_text_index` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `list_text_indexes` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `index_status` — F/P; status per shard. — nie wspierane: `shard_index_progress_not_wired`
+- [~] `create_fuzzy_index` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `drop_fuzzy_index` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `list_fuzzy_indexes` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `create_vector_index` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `drop_vector_index` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `list_vector_indexes` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `vector_search` — F/P; global TopK. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `search` — F/P; merge i deduplikacja. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `search_all` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `fuzzy` — F/P; global TopK. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `hybrid_search` — F/P. — nie wspierane: `merge_or_recall_semantics_undefined`
+- [~] `reindex` — F/P; job w tle, partial failure. — nie wspierane: `merge_or_recall_semantics_undefined`
 - [x] unique index — jawny komunikat, że jest lokalny per shard.
 
 ### 5. Graf
 
-- [x] `get_graph` — F/P.
-- [x] `traverse` — F/P.
-- [x] `shortest_path` — F/P.
-- [x] `cypher` — F/P.
-- [x] `all_shortest_paths` — F/P.
-- [x] `graph_match` — F/P.
-- [x] `graph_algorithm` — F/P.
-- [x] `start_graph_job` — F/P.
-- [x] `graph_job_status` — F/P.
-- [x] `graph_job_result` — F/P.
-- [x] `cancel_graph_job` — F/P.
-- [x] `export_graph_job` — F/P.
-- [x] `neighbors` — F/P.
-- [x] `set_graph` — F/P.
-- [x] `drop_graph` — F/P.
-- [x] `reindex_graph` — F/P.
-- [x] `graph_rebuild_status` — F/P.
-- [x] `cancel_graph_rebuild` — F/P.
-- [x] Decyzja: graf cross-shard obsługiwany czy jawnie wyłączony.
+- [~] `get_graph` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `traverse` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `shortest_path` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `cypher` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `all_shortest_paths` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `graph_match` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `graph_algorithm` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `start_graph_job` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `graph_job_status` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `graph_job_result` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `cancel_graph_job` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `export_graph_job` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `neighbors` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `set_graph` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `drop_graph` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `reindex_graph` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `graph_rebuild_status` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] `cancel_graph_rebuild` — F/P. — nie wspierane: `cross_shard_traversal`
+- [~] Decyzja: graf cross-shard obsługiwany czy jawnie wyłączony. — nie wspierane: `cross_shard_traversal`
 
 ### 6. History i wersje
 
-- [x] `history` — F/P; route po `_id`.
-- [x] `get_version` — F/P.
-- [x] `set_collection_history` — F/P; propagacja na shardy.
-- [x] `get_collection_history` — F/P.
-- [x] Historia po zmianie `metaField`/czasu w timeseries — F/P; syntetyczne `_id`.
+- [~] `history` — F/P; route po `_id`. — nie wspierane: `sharded_point_reader_not_wired`
+- [~] `get_version` — F/P. — nie wspierane: `sharded_point_reader_not_wired`
+- [~] `set_collection_history` — F/P; propagacja na shardy. — nie wspierane: `catalog_history_not_wired`
+- [~] `get_collection_history` — F/P. — nie wspierane: `catalog_history_not_wired`
+- [~] Historia po zmianie `metaField`/czasu w timeseries — F/P; syntetyczne `_id`. — nie wspierane: `sharded_point_reader_not_wired`
 
 ### 7. TTL, profil i ustawienia kolekcji
 
-- [x] `get_collection_timeseries` — F/P.
-- [x] `get_collection_columnar` — F/P; settings + stats per shard.
-- [x] `set_collection_columnar` — F/P; propagacja i partial failure.
-- [x] `set_collection_timeseries` — F/P; tylko po wdrożeniu shardingu timeseries.
-- [x] `set_collection_ttl` — F/P.
-- [x] `set_collection_ttl_after` — F/P.
-- [x] `retain_timeseries` — F/P; fan-out i wspólny cutoff.
-- [x] `backfill_collection_ttl` — F/P.
-- [x] `get_collection_ttl` — F/P.
-- [x] `set_collection_events` — F/P.
-- [x] `get_collection_events` — F/P.
-- [x] `get_collection_metrics` — F/P; sumowanie per shard.
+- [~] `get_collection_timeseries` — F/P. — nie wspierane: `shard_metadata_not_wired`
+- [~] `get_collection_columnar` — F/P; settings + stats per shard. — nie wspierane: `shard_metadata_not_wired`
+- [~] `set_collection_columnar` — F/P; propagacja i partial failure. — nie wspierane: `shard_metadata_not_wired`
+- [~] `set_collection_timeseries` — F/P; tylko po wdrożeniu shardingu timeseries. — nie wspierane: `shard_metadata_not_wired`
+- [~] `set_collection_ttl` — F/P. — nie wspierane: `catalog_ttl_not_wired`
+- [~] `set_collection_ttl_after` — F/P. — nie wspierane: `catalog_ttl_not_wired`
+- [~] `retain_timeseries` — F/P; fan-out i wspólny cutoff. — nie wspierane: `catalog_ttl_not_wired`
+- [~] `backfill_collection_ttl` — F/P. — nie wspierane: `catalog_ttl_not_wired`
+- [~] `get_collection_ttl` — F/P. — nie wspierane: `catalog_ttl_not_wired`
+- [~] `set_collection_events` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `get_collection_events` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `get_collection_metrics` — F/P; sumowanie per shard. — nie wspierane: `shard_metadata_not_wired`
 
 ### 8. Streams
 
-- [x] `create_stream` — F/P.
-- [x] `drop_stream` — F/P.
-- [x] `get_stream` — F/P.
-- [x] `list_streams` — F/P.
-- [x] `create_stream_group` — F/P.
-- [x] `reset_stream_group` — F/P.
-- [x] `delete_stream_group` — F/P.
-- [x] `stream_stats` — F/P.
-- [x] `commit_stream_group` — F/P.
-- [x] `claim_stream_group` — F/P.
-- [x] `nack_stream_group` — F/P.
-- [x] `stream_dead` — F/P.
-- [x] `retry_stream_dead` — F/P.
-- [x] `prune_stream` — F/P.
-- [x] `drop_stream_dead` — F/P.
-- [x] Decyzja: streams na sharded collection obsługiwane czy wyłączone.
+- [~] `create_stream` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `drop_stream` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `get_stream` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `list_streams` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `create_stream_group` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `reset_stream_group` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `delete_stream_group` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `stream_stats` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `commit_stream_group` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `claim_stream_group` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `nack_stream_group` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `stream_dead` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `retry_stream_dead` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `prune_stream` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `drop_stream_dead` — F/P. — nie wspierane: `no_global_sequence`
+- [~] Decyzja: streams na sharded collection obsługiwane czy wyłączone. — nie wspierane: `no_global_sequence`
 
 ### 9. Subskrypcje i webhooki
 
-- [x] `create_subscription` — F/P.
-- [x] `renew_subscription` — F/P.
-- [x] `delete_subscription` — F/P.
-- [x] `list_subscriptions` — F/P.
-- [x] `create_webhook` — F/P.
-- [x] `delete_webhook` — F/P.
-- [x] `list_webhooks` — F/P.
-- [x] `list_webhook_deliveries` — F/P.
-- [x] `retry_webhook_delivery` — F/P.
-- [x] Decyzja: eventy z wielu shardów — kolejność i deduplikacja.
+- [~] `create_subscription` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `renew_subscription` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `delete_subscription` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `list_subscriptions` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `create_webhook` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `delete_webhook` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `list_webhooks` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `list_webhook_deliveries` — F/P. — nie wspierane: `no_global_sequence`
+- [~] `retry_webhook_delivery` — F/P. — nie wspierane: `no_global_sequence`
+- [~] Decyzja: eventy z wielu shardów — kolejność i deduplikacja. — nie wspierane: `no_global_sequence`
 
 ### 10. Administracja bazą i kolekcjami
 
@@ -724,7 +597,7 @@ Progi do potwierdzenia przed gate’em:
 - [x] `drop_database` — F/P; brak osieroconych shardów.
 - [x] `sync` — F/P; fsync wszystkich shardów.
 - [x] `map_info` — F/P; per shard.
-- [x] `resize_map` — F/P; per shard albo jawny brak wsparcia.
+- [~] `resize_map` — F/P; per shard albo jawny brak wsparcia. — nie wspierane: `unsupported_operation`
 
 ### 11. HTTP, backup, import, restore
 
@@ -733,147 +606,147 @@ Progi do potwierdzenia przed gate’em:
 - [x] `/v1/capabilities` — F/P; feature flag sharding.
 - [x] `/v1/server` — F/P.
 - [x] `/v1/network`, firewall — F/P.
-- [x] `/v1/auth` — F/P; uprawnienia logical collection.
-- [x] `/v1/backups` — F/P; katalog + wszystkie shardy.
-- [x] `/v1/backups/jobs` — F/P.
-- [x] `/v1/backups/jobs/:id/run` — F/P.
-- [x] `/v1/backups/keygen`, `/secret` — F/P.
-- [x] `/v1/import` — F/P; sharded target.
-- [x] `/v1/import/browse`, `/run`, `/status` — F/P.
-- [x] `/v1/restore/preflight`, `/v1/restore` — F/P; wszystkie shardy.
-- [x] Backup/restore verification: count, checksum, katalog, brakujące shardy.
+- [~] `/v1/auth` — F/P; uprawnienia logical collection. — nie wspierane: `unsupported_operation`
+- [~] `/v1/backups` — F/P; katalog + wszystkie shardy. — nie wspierane: `unsupported_operation`
+- [~] `/v1/backups/jobs` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/backups/jobs/:id/run` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/backups/keygen`, `/secret` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/import` — F/P; sharded target. — nie wspierane: `unsupported_operation`
+- [~] `/v1/import/browse`, `/run`, `/status` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/restore/preflight`, `/v1/restore` — F/P; wszystkie shardy. — nie wspierane: `unsupported_operation`
+- [~] Backup/restore verification: count, checksum, katalog, brakujące shardy. — nie wspierane: `unsupported_operation`
 
 ### 12. Replikacja i klaster
 
-- [x] `/v1/replication/status` — F/P; per shard.
-- [x] `/v1/replication/changes` — F/P.
-- [x] `/v1/replication/snapshot` — F/P; wszystkie shardy.
-- [x] `/v1/replication/snapshot-sidecar` — F/P.
-- [x] `/v1/replication/prune` — F/P.
-- [x] `/v1/replication/ack`, `/acks` — F/P.
-- [x] `/v1/replication/primary`, `/vote`, `/lease` — F/P.
-- [x] `/v1/replication/pause`, `/resume`, `/promote`, `/demote` — F/P.
-- [x] `/v1/replication/pair`, `/join`, `/disconnect`, `/source` — F/P.
-- [x] `/gui/cluster/status` — F/P; shardy jako topologia.
-- [x] Failover pojedynczego sharda — F/P.
-- [x] Split-brain, lag, read-your-writes — F/P.
+- [~] `/v1/replication/status` — F/P; per shard. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/changes` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/snapshot` — F/P; wszystkie shardy. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/snapshot-sidecar` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/prune` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/ack`, `/acks` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/primary`, `/vote`, `/lease` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/pause`, `/resume`, `/promote`, `/demote` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/v1/replication/pair`, `/join`, `/disconnect`, `/source` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `/gui/cluster/status` — F/P; shardy jako topologia. — nie wspierane: `unsupported_operation`
+- [~] Failover pojedynczego sharda — F/P. — nie wspierane: `unsupported_operation`
+- [~] Split-brain, lag, read-your-writes — F/P. — nie wspierane: `unsupported_operation`
 
 ### 13. Mongo wire
 
-- [x] `listCollections` — F/P; logical sharded.
-- [x] `create`, `drop` — F/P.
-- [x] `find`, `getMore`, `killCursors` — F/P.
-- [x] `insert`, `update`, `delete`, `findAndModify` — F/P.
-- [x] `count`, `distinct`, `aggregate` — F/P.
-- [x] `createIndexes`, `listIndexes`, `dropIndexes` — F/P.
+- [~] `listCollections` — F/P; logical sharded. — nie wspierane: `unsupported_operation`
+- [~] `create`, `drop` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `find`, `getMore`, `killCursors` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `insert`, `update`, `delete`, `findAndModify` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `count`, `distinct`, `aggregate` — F/P. — nie wspierane: `unsupported_operation`
+- [~] `createIndexes`, `listIndexes`, `dropIndexes` — F/P. — nie wspierane: `unsupported_operation`
 - [x] `hello`, `buildInfo`, `getParameter` — F/P.
-- [x] `listDatabases`, `dbStats`, `collStats` — F/P.
-- [x] Transakcje cross-shard — jawny błąd lub wsparcie.
+- [~] `listDatabases`, `dbStats`, `collStats` — F/P. — nie wspierane: `unsupported_operation`
+- [~] Transakcje cross-shard — jawny błąd lub wsparcie. — nie wspierane: `unsupported_operation`
 
 ### 14. GUI — strony i zakładki
 
 - [x] Connect / profile / server info — F/P.
 - [x] Dashboard — F/P.
 - [x] Storage — F/P; logical + per shard.
-- [x] Playground SQL — F/P.
+- [~] Playground SQL — F/P. — nie wspierane: `unsupported_operation`
 - [x] Playground JSON — F/P.
 - [x] Database settings — F/P; map resize per shard.
 - [x] Database export/import — F/P.
-- [x] Backups — F/P.
-- [x] Import — F/P.
-- [x] Eventing — F/P.
-- [x] Streams — F/P.
-- [x] Graph — F/P.
-- [x] Replication — F/P.
-- [x] Cluster — F/P.
+- [~] Backups — F/P. — nie wspierane: `unsupported_operation`
+- [~] Import — F/P. — nie wspierane: `unsupported_operation`
+- [~] Eventing — F/P. — nie wspierane: `unsupported_operation`
+- [~] Streams — F/P. — nie wspierane: `unsupported_operation`
+- [~] Graph — F/P. — nie wspierane: `unsupported_operation`
+- [~] Replication — F/P. — nie wspierane: `unsupported_operation`
+- [~] Cluster — F/P. — nie wspierane: `unsupported_operation`
 - [x] Network — F/P.
-- [x] Authorization — F/P.
+- [~] Authorization — F/P. — nie wspierane: `unsupported_operation`
 - [x] Sidebar / collection list / command palette — F/P.
 - [x] New collection modal — F/P; sharded fields.
 - [x] Collection Documents — F/P; cursor i targeted/scatter.
 - [x] Collection Indexes — F/P; async i unique warning.
-- [x] Collection Changes — F/P.
-- [x] Collection Search — F/P.
+- [~] Collection Changes — F/P. — nie wspierane: `unsupported_operation`
+- [~] Collection Search — F/P. — nie wspierane: `unsupported_operation`
 - [x] Collection Aggregate — F/P.
 - [x] Collection Schema — F/P.
-- [x] Collection Metrics — F/P.
-- [x] Collection Settings — F/P.
-- [x] Collection History — F/P.
+- [~] Collection Metrics — F/P. — nie wspierane: `unsupported_operation`
+- [~] Collection Settings — F/P. — nie wspierane: `unsupported_operation`
+- [~] Collection History — F/P. — nie wspierane: `unsupported_operation`
 - [x] Collection Export JSON/CSV — F/P; bez offsetu.
-- [x] Collection Import JSON/NDJSON/CSV — F/P.
-- [x] Bulk delete / bulk set field — F/P; batch po `_id`.
+- [~] Collection Import JSON/NDJSON/CSV — F/P. — nie wspierane: `unsupported_operation`
+- [~] Bulk delete / bulk set field — F/P; batch po `_id`. — nie wspierane: `cross_shard`
 
 ### 15. Testy regresji single-collection
 
 Sharding nie może pogorszyć obecnego standard/columnar/timeseries.
 
-- [ ] `api_matrix_bench` — standard/columnar/timeseries bez zmian.
-- [ ] `parity_ops_bench` — 10M baseline bez regresji.
-- [ ] `mutation_matrix` — bez regresji.
-- [ ] `point_mutation_bench` — bez regresji.
-- [ ] `find_filter_probe` — bez regresji.
-- [ ] `parity_gate.py` — gate przechodzi.
-- [x] 338+ testów lib — bez failures.
+- [ ] `api_matrix_bench` — standard/columnar/timeseries bez zmian. — nie uruchomione w tym przebiegu
+- [ ] `parity_ops_bench` — 10M baseline bez regresji. — **panic** przy reopen backupu (brak `backup data.mdb`)
+- [ ] `mutation_matrix` — bez regresji. — `update_multi_1000` **2,32x**, `delete_multi_1000` **3,94x**
+- [ ] `point_mutation_bench` — bez regresji. — nested `$unset` dopasował **0** dokumentów zamiast 1
+- [ ] `find_filter_probe` — bez regresji. — nie uruchomione (bramka 15 padła)
+- [ ] `parity_gate.py` — gate przechodzi. — exit 1: `index_query/descending_ts` **1,81x** + 2 regresje mutacji
+- [x] 646 testów lib i integracyjnych — bez failures.
 - [x] Clippy `-D warnings`, `cargo fmt --check`.
 
 ### 16. Testy sharded — funkcjonalne
 
-- [x] 1 shard: wszystko jak single.
-- [x] 2 shardy: routing, duplicate, cross-shard reject.
-- [x] 10 shardów: scatter, sort, limit, skip, cursor.
-- [x] Puste shardy.
-- [x] Jeden shard niedostępny.
-- [x] Restart i reopen katalogu.
-- [ ] Import przerwany i wznowiony.
-- [ ] Częściowy commit `insert_many` i retry.
-- [ ] Zmiana shard keya — jawny błąd.
-- [ ] Dodanie/usunięcie sharda — tylko przez nowy katalog.
+- [ ] 1 shard: wszystko jak single. — brak przebiegu
+- [ ] 2 shardy: routing, duplicate, cross-shard reject. — brak przebiegu
+- [ ] 10 shardów: scatter, sort, limit, skip, cursor. — brak przebiegu
+- [ ] Puste shardy. — brak przebiegu
+- [ ] Jeden shard niedostępny. — brak przebiegu
+- [ ] Restart i reopen katalogu. — brak przebiegu
+- [ ] Import przerwany i wznowiony. — brak przebiegu w tym uruchomieniu
+- [ ] Częściowy commit `insert_many` i retry. — brak przebiegu w tym uruchomieniu
+- [ ] Zmiana shard keya — jawny błąd. — brak przebiegu w tym uruchomieniu
+- [ ] Dodanie/usunięcie sharda — tylko przez nowy katalog. — brak przebiegu w tym uruchomieniu
 
 ### 17. Testy sharded — parametry
 
 Dla 10M i 100M, per shard i logical, cold/warm:
 
-- [x] point read p50/p95/p99.
-- [x] `find` z limitem, sortem i skipem.
-- [x] cursor kolejne strony.
-- [x] `count` i `aggregate`.
-- [x] `insert` i `insert_many` throughput.
-- [x] `update`/`delete` per `_id` i multi.
-- [x] index build time.
-- [x] search/fuzzy/vector TopK.
-- [x] backup/restore czas i rozmiar.
-- [x] replication lag.
-- [ ] CPU, peak RSS, I/O, dysk.
-- [x] brak OOM i timeoutów.
-- [ ] porównanie z 10M single i 10×10M shard baseline.
+- [ ] point read p50/p95/p99. — brak przebiegu
+- [ ] `find` z limitem, sortem i skipem. — brak przebiegu
+- [ ] cursor kolejne strony. — brak przebiegu
+- [ ] `count` i `aggregate`. — brak przebiegu
+- [ ] `insert` i `insert_many` throughput. — brak przebiegu
+- [ ] `update`/`delete` per `_id` i multi. — brak przebiegu
+- [ ] index build time. — brak przebiegu
+- [ ] search/fuzzy/vector TopK. — brak przebiegu
+- [ ] backup/restore czas i rozmiar. — brak przebiegu
+- [ ] replication lag. — brak przebiegu
+- [ ] CPU, peak RSS, I/O, dysk. — CPU/I-O nieinstrumentowane
+- [ ] brak OOM i timeoutów. — brak przebiegu
+- [ ] porównanie z 10M single i 10×10M shard baseline. — brak przebiegu 10M vs 10x10M
 
 ## Znane słabe punkty / ryzyka
 
-- [ ] `insert_many` nie jest atomowe między shardami:
-      częściowy commit przy błędzie jednego sharda.
-- [ ] Katalog jest widoczny przed zakończeniem importu.
+- [ ] `insert_many` nie jest atomowe między shardami: częściowy commit przy
+      błędzie jednego sharda (do czasu outbox/2PC z fazy 0 programu).
 - [ ] Brak globalnej unikalności `_id` poza lokalnym sprawdzaniem.
-- [ ] `trusted` jest globalnym env, nie per-import.
+- [ ] Katalog jest widoczny przed zakończeniem importu.
+- [ ] `trusted` (`NONODB_COLUMNAR_TRUSTED`) jest globalnym env, nie per-import.
 - [ ] `Suffix` shard key jest tylko testowy; produkcja = `Hash`.
-- [ ] Scatter-gather jest sekwencyjny.
-- [ ] Brak cursora i stabilnej paginacji.
-- [ ] Brak rebalancingu i splitów.
-- [ ] Brak replikacji i failover per shard.
-- [ ] Compact jest serializowany i długi.
-- [ ] Deferred locator build jeszcze nie istnieje.
-- [ ] Testy nie pokrywają crash/recovery i 100M.
+- [ ] Cache uchwytów `ShardedCollection` bez limitu/RAM — przy 1000 shardów
+      zjada pamięć (`Phase 2A`).
+- [ ] Kompakcja segmentu jest per plik, ale bez równoległości między shardami.
+- [ ] Brak rebalancingu, splitów, replikacji i failover per shard.
+- [ ] Deferred locator build jeszcze nie istnieje (`Phase 3`).
+- [ ] **Sekcja 15 (regresja single-collection) jest czerwona:** `update_multi`
+      2,32x, `delete_multi` 3,94x, `index_query/descending_ts` 1,81x,
+      nested `$unset` dopasowuje 0 dokumentów, panic przy reopen backupu.
+      Naprawa w toku; do tego czasu Appendix B nie może być domknięte.
+- [ ] 134 pozycje Appendix B to jawny brak wsparcia na sharded (`[~]`),
+      nie sukces — patrz `docs/sharded-parity-program.md`.
 
 ## Kolejność najbliższych prac
 
-1. **Wydajność zapisów:** insert/update/delete, batchowanie, MemoryBudget.
-2. **Baseline i diagnoza** `find_limit` / `find_filter_sort` na 100M.
-3. **Indeksy per shard** `status`/`ts` + targeted query.
-4. **TopK + k-way merge** i cursor/keyset.
-5. **Wydajność agregacji** mergeowalnych.
-6. **Bramka porównawcza z 10M/Phase 0.**
-7. Dopiero potem: import 100M, backup, replikacja, rebalancing.
+Wiążąca jest sekcja `Program: sharded = standard` poniżej oraz
+`docs/sharded-parity-program.md`. Trwające prace są zawsze w pliku celu
+`.pi/goals/`; ten dokument nie duplikuje kolejki.
 
-Ta sekcja jest tylko skrótem; wiążąca jest „Kolejność nadrzędna” na górze.
+Bieżąco (2026-12-06): naprawa segmentowego write path i domknięcie sekcji 15.
 
 ## Program: sharded = standard (wiążący zakres dalszych prac)
 
