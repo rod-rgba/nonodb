@@ -59,7 +59,15 @@ Bramka: 0 `expected_error`, parity odpowiedzi.
 
 Indeksy per shard z routingiem po polu, `create/drop/list`, unikalność przez rezerwację
 globalną, wyszukiwanie tekstowe/wektorowe jako scatter-gather z k-way merge.
+Wyszukiwanie porównuje **dokumenty i wartości score** (BM25), nie tylko zbiór `_id`.
 Bramka: parity planu i wyników, unique cross-shard egzekwowane.
+
+**Vault: poza zakresem do synchronizacji z `upstream/main`** (`vault-000`).
+`upstream/main` ma per-field encryption z jawnym polem tenanta i
+deterministycznymi indeksami równości — dla sharded oznacza to shard key =
+pole tenanta i indeksy równości per shard. Ten branch ma jeszcze model
+szyfrowania całego dokumentu i nie ma `field_vault.rs`; pozycje vault
+wchodzą do macierzy dopiero po merge z `upstream/main`.
 
 ## Faza 3 — query, cursor, lookup, agregacje (s02, s03) ~2 tygodnie
 

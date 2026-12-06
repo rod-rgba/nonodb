@@ -432,6 +432,12 @@ Różne shardy to różne `Env`, więc mogą pisać równolegle.
 
 ## Appendix B — Macierz wszystkich funkcji: czy działa i czy nie pogarsza parametrów
 
+> **Vault nie jest objęty tą macierzą.** `upstream/main` zmienił model vaulta
+> na per-field encryption z jawnym tenantem i deterministycznymi indeksami
+> równości; ten branch ma jeszcze model szyfrowania całego dokumentu i brak
+> `field_vault.rs`. Pozycje vault dojdą po synchronizacji z `upstream/main`
+> (blokada `vault-000` w `Znane słabe punkty`).
+
 Jawne luki capability: [`sharding-capability-gaps.md`](sharding-capability-gaps.md).
 Profil LMDB: [`sharding-lmdb-profile.md`](sharding-lmdb-profile.md).
 
@@ -739,6 +745,15 @@ Dla 10M i 100M, per shard i logical, cold/warm:
       Naprawa w toku; do tego czasu Appendix B nie może być domknięte.
 - [ ] 134 pozycje Appendix B to jawny brak wsparcia na sharded (`[~]`),
       nie sukces — patrz `docs/sharded-parity-program.md`.
+- [ ] **`vault-000` — vault poza zakresem akceptacji do synchronizacji z
+      `upstream/main`.** Ten branch ma stary model (szyfrowanie całego
+      dokumentu, brak `field_vault.rs`); `upstream/main` ma **per-field
+      encryption z jawnym polem tenanta i deterministycznymi indeksami
+      równości**. Rozjazd: 90/170 commitów, `docs/vault.md` 188+/393-,
+      vault-kod 3667+/6474-. Pozycje vault w macierzy testowałyby
+      nieistniejącą implementację, więc ich nie ma.
+      Konsekwencja projektowa: shard key dla kolekcji vault = jawne pole
+      tenanta; decyzja należy do fazy 0/2 programu.
 
 ## Kolejność najbliższych prac
 
