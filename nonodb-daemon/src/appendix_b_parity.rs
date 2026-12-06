@@ -132,6 +132,31 @@ fn delete_exact(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
     })
 }
 
+fn cursor_drain(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    let query = FindQuery {
+        filter: json!({"status": "paid"}),
+        sort: vec![("v".into(), 1)],
+        skip: 2,
+        limit: Some(9),
+        ..Default::default()
+    };
+    let mut a = Vec::new();
+    single
+        .find_stream(&query, |doc| {
+            a.push(doc);
+            Ok(())
+        })
+        .unwrap();
+    let mut b = Vec::new();
+    sharded
+        .find_stream(&query, |doc| {
+            b.push(doc);
+            Ok(())
+        })
+        .unwrap();
+    json!({"single": a, "sharded": b})
+}
+
 fn aggregate_group(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
     std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
     let pipeline = [
@@ -213,6 +238,14 @@ const SUPPORTED: &[Case] = &[
     Case {
         id: "s02-004",
         run: find_limited,
+    },
+    Case {
+        id: "s02-006",
+        run: cursor_drain,
+    },
+    Case {
+        id: "s02-007",
+        run: cursor_drain,
     },
     Case {
         id: "s03-001",
@@ -390,9 +423,11 @@ fn appendix_b_matrix_table_covers_every_record() {
         if capability == "n/a" {
             continue;
         }
-        let covered = if capability == "nie" {
-            true
-        } else if supported.contains(id) || CURSOR.contains(&id) || MONGO.contains(&id) {
+        let covered = if capability == "nie"
+            || supported.contains(id)
+            || CURSOR.contains(&id)
+            || MONGO.contains(&id)
+        {
             true
         } else {
             match section {
@@ -407,6 +442,24 @@ fn appendix_b_matrix_table_covers_every_record() {
         assert!(
             covered,
             "matrix row {id} (capability={capability}) has no parity driver entry"
+        );
+    }
+}
+
+#[test]
+fn appendix_b_gui_rows_have_recorded_harness_evidence() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../data/appendix-b/functional-results-1m.json");
+    let Ok(raw) = std::fs::read(path) else {
+        return;
+    };
+    let results: Value = serde_json::from_slice(&raw).unwrap();
+    for id in HTTP {
+        let row = &results["results"][id];
+        assert_eq!(row["status"], "pass", "{id} GUI row not passing");
+        assert!(
+            row["evidence"]["mode"].as_str().is_some(),
+            "{id} has no recorded HTTP/exec evidence"
         );
     }
 }

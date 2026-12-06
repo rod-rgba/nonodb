@@ -12305,7 +12305,7 @@ impl<'e> Collection<'e> {
             let rtxn = self.read_txn()?;
             let docs = self.find_in(&rtxn, query)?;
             rtxn.commit()?;
-            for doc in docs.into_iter().skip(query.skip).take(limit) {
+            for doc in docs.into_iter().take(limit) {
                 let doc = match &query.projection {
                     Some(projection) => project(&doc, projection, Some(&query.filter)),
                     None => doc,
