@@ -17,6 +17,7 @@ BASE = ROOT / "data" / "appendix-b"
 MATRIX = json.loads((ROOT / "docs" / "appendix-b-matrix.json").read_text())
 FUNCTIONAL = json.loads((BASE / "functional-results-1m.json").read_text())["results"]
 OUT = BASE / "acceptance-results.json"
+GATE_COMPARISON = BASE / "gate-original-baseline-comparison.json"
 
 
 def text(name: str) -> str:
@@ -168,27 +169,128 @@ def main() -> int:
         "category": "FAIL",
         "evidence": "backlog: JSON rows were exercised, not CSV without offset (T17b)",
     }
+    rows["s17-008"] = {
+        "status": "FAIL",
+        "category": "FAIL",
+        "evidence": "backlog T19b: real fuzzy/vector was not exercised beyond the capability probe",
+    }
+    rows["s17-011"] = {
+        "status": "FAIL",
+        "category": "FAIL",
+        "evidence": "backlog T19b: CPU/RSS measured only at 1M; 100M CPU/RSS missing",
+    }
+    rows["s17-009"] = {
+        "status": "PASS",
+        "category": "unsupported_operation",
+        "evidence": "artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013)",
+    }
+    rows["s17-010"] = {
+        "status": "PASS",
+        "category": "unsupported_operation",
+        "evidence": "artifact: replication HTTP 501 typed unsupported (s12-001)",
+    }
+    label_only = {
+        "s11-001": "/healthz, /readyz, /readyz/write",
+        "s11-004": "/v1/server",
+        "s11-005": "/v1/network, firewall",
+        "s11-006": "/v1/auth",
+        "s13-007": "hello, buildInfo, getParameter",
+        "s14-001": "Connect / profile / server info",
+        "s14-015": "Network",
+        "s14-016": "Authorization",
+        "s14-017": "Sidebar / collection list / command palette",
+    }
+    for ident, operation in label_only.items():
+        rows[ident] = {
+            "status": "FAIL",
+            "category": "FAIL",
+            "evidence": f"no single-vs-sharded measured value; only request path/op ({operation})",
+        }
 
-    gate_ratios = {
+    baseline = read_json("single-1m-baseline.json")
+    gate = read_json("shard-gate-1m.json") or {}
+    assert baseline is not None, "missing original single-store baseline"
+    current = {
+        item["metric"]: item["current"]
+        for item in (gate.get("baseline") or {}).get("comparisons", [])
+    }
+    metric_baseline = {
+        "point_p50_ms": baseline["point_p50_ms"],
+        "point_p95_ms": baseline["point_p95_ms"],
+        "find_limit_ms": baseline["find_limit_ms"],
+        "find_filter_sort_ms": baseline["find_filter_sort_ms"],
+        "count_ms": baseline["count_ms"],
+    }
+    assert set(metric_baseline) <= set(current), (set(metric_baseline), set(current))
+    measurements = {}
+    for metric, base in metric_baseline.items():
+        observed = current[metric]
+        measurements[metric] = {
+            "baseline_ms": base,
+            "sharded_ms": observed,
+            "ratio": round(observed / base, 4),
+        }
+    gate_rows = {
+        "gate-001": {
+            "metrics": ["point_p50_ms"],
+            "threshold": "median <= 1.10x",
+            "status": "FAIL",
+        },
+        "gate-002": {
+            "metrics": ["find_limit_ms", "find_filter_sort_ms"],
+            "threshold": "scatter <= 1.25x",
+            "status": "FAIL",
+        },
+        "gate-003": {
+            "metrics": ["point_p50_ms", "point_p95_ms"],
+            "threshold": "p95 > 1.50x or median > 1.25x = regression",
+            "status": "FAIL",
+        },
+        "gate-004": {
+            "metrics": ["count_ms"],
+            "threshold": "> 2.00x = fail",
+            "status": "FAIL",
+        },
+    }
+    comparison = {
+        "schema": "nono.appendix_b_gate_original_baseline.v1",
+        "baseline": "data/appendix-b/single-1m-baseline.json",
+        "shard_gate": "data/appendix-b/shard-gate-1m.json",
+        "shard_gate_status_note": (
+            "shard-gate-1m.json status is measured against shard-baseline-1m.json; "
+            "it does not satisfy the original single-store gate"
+        ),
+        "shard_gate_status": gate.get("status"),
+        "measurements": measurements,
+        "gates": gate_rows,
+        "status": "FAIL",
+    }
+    GATE_COMPARISON.write_text(json.dumps(comparison, indent=2) + "\n")
+    detail = {
         "gate-001": (
-            "FAIL against original single-store baseline: point p50 5.58x "
-            "(threshold 1.10x)"
+            f"FAIL vs original baseline: point p50 {measurements['point_p50_ms']['ratio']:.2f}x "
+            "(threshold 1.10x); source gate-original-baseline-comparison.json"
         ),
         "gate-002": (
-            "FAIL against original single-store baseline: find_limit 1.47x, "
-            "find_filter_sort 1.72x (threshold 1.25x)"
+            f"FAIL vs original baseline: find_limit "
+            f"{measurements['find_limit_ms']['ratio']:.2f}x, find_filter_sort "
+            f"{measurements['find_filter_sort_ms']['ratio']:.2f}x "
+            "(threshold 1.25x); source gate-original-baseline-comparison.json"
         ),
         "gate-003": (
-            "FAIL against original single-store baseline: point p50 5.58x, "
-            "point p95 5.90x (regression threshold: p95 >1.50x or median >1.25x)"
+            f"FAIL vs original baseline: point p50 "
+            f"{measurements['point_p50_ms']['ratio']:.2f}x, point p95 "
+            f"{measurements['point_p95_ms']['ratio']:.2f}x "
+            "(regression threshold); source gate-original-baseline-comparison.json"
         ),
         "gate-004": (
-            "FAIL against original single-store baseline: count 2.43x "
-            "(fail threshold 2.00x)"
+            f"FAIL vs original baseline: count "
+            f"{measurements['count_ms']['ratio']:.2f}x "
+            "(fail threshold 2.00x); source gate-original-baseline-comparison.json"
         ),
     }
-    for ident, detail in gate_ratios.items():
-        rows[ident] = {"status": "FAIL", "category": "FAIL", "evidence": detail}
+    for ident, evidence in detail.items():
+        rows[ident] = {"status": "FAIL", "category": "FAIL", "evidence": evidence}
 
     workspace_ok = "test result: FAILED" not in text("workspace-test-final.log")
     parity_ok = "Failures: 0" in text("parity-gate-summary.md")

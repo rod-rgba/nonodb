@@ -591,9 +591,9 @@
       "evidence": "functional: expected_error"
     },
     "s11-001": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"paths\": [\"/healthz\", \"/readyz\", \"/readyz/write\"]})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (/healthz, /readyz, /readyz/write)"
     },
     "s11-002": {
       "status": "PASS",
@@ -606,19 +606,19 @@
       "evidence": "functional: parity ({\"sharding\": {\"aggregate\": false, \"async_index_jobs\": false, \"backup_includes_shards\": false, \"bulk_by_ids\": false, \"create_collection\": true, \"cross_shard_writes\": false, \"cursor_pagination\": false, \"enabled\": true, \"global_sort\": true, \"global_unique_indexes\": false, \"graph\": false, \"max_shards\": 64, \"offset_pagination\": \"unsupported_for_scatter\", \"point_ops\": true, \"profiles\": [\"columnar\"], \"replication_catalog_metadata\": false, \"restore_validates_catalog\": false, \"search\": false, \"shard_keys\": [\"hash\"], \"sql\": false, \"streams\": false}})"
     },
     "s11-004": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"paths\": [\"/v1/server\"]})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (/v1/server)"
     },
     "s11-005": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"paths\": [\"/v1/network\"]})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (/v1/network, firewall)"
     },
     "s11-006": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"path\": \"/v1/auth\"})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (/v1/auth)"
     },
     "s11-007": {
       "status": "PASS",
@@ -751,9 +751,9 @@
       "evidence": "functional: mongo_expected_error"
     },
     "s13-007": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"commands\": [\"hello\", \"buildInfo\", \"getParameter\"]})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (hello, buildInfo, getParameter)"
     },
     "s13-008": {
       "status": "PASS",
@@ -766,9 +766,9 @@
       "evidence": "functional: mongo_expected_error"
     },
     "s14-001": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"path\": \"/v1/server\"})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (Connect / profile / server info)"
     },
     "s14-002": {
       "status": "PASS",
@@ -836,19 +836,19 @@
       "evidence": "functional: http_expected_error"
     },
     "s14-015": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"path\": \"/v1/network\"})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (Network)"
     },
     "s14-016": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"path\": \"/v1/auth\"})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (Authorization)"
     },
     "s14-017": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "functional: parity ({\"op\": \"list_collections\"})"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "no single-vs-sharded measured value; only request path/op (Sidebar / collection list / command palette)"
     },
     "s14-018": {
       "status": "PASS",
@@ -1041,24 +1041,24 @@
       "evidence": "1M write_index_build ms=3040.877; 100M write_index_build ms=246707.747"
     },
     "s17-008": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "search via /v1/exec returns typed sharded unsupported (s14-022)"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "backlog T19b: real fuzzy/vector was not exercised beyond the capability probe"
     },
     "s17-009": {
       "status": "PASS",
-      "category": "parity",
-      "evidence": "backup/restore HTTP 501 typed unsupported (s11-007/s11-013)"
+      "category": "unsupported_operation",
+      "evidence": "artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013)"
     },
     "s17-010": {
       "status": "PASS",
-      "category": "parity",
-      "evidence": "replication HTTP 501 typed unsupported (s12-001)"
+      "category": "unsupported_operation",
+      "evidence": "artifact: replication HTTP 501 typed unsupported (s12-001)"
     },
     "s17-011": {
-      "status": "PASS",
-      "category": "parity",
-      "evidence": "CPU user=3.402s sys=0.175s peak_rss=351113216B"
+      "status": "FAIL",
+      "category": "FAIL",
+      "evidence": "backlog T19b: CPU/RSS measured only at 1M; 100M CPU/RSS missing"
     },
     "s17-012": {
       "status": "PASS",
@@ -1073,22 +1073,22 @@
     "gate-001": {
       "status": "FAIL",
       "category": "FAIL",
-      "evidence": "FAIL against original single-store baseline: point p50 5.58x (threshold 1.10x)"
+      "evidence": "FAIL vs original baseline: point p50 5.58x (threshold 1.10x); source gate-original-baseline-comparison.json"
     },
     "gate-002": {
       "status": "FAIL",
       "category": "FAIL",
-      "evidence": "FAIL against original single-store baseline: find_limit 1.47x, find_filter_sort 1.72x (threshold 1.25x)"
+      "evidence": "FAIL vs original baseline: find_limit 1.47x, find_filter_sort 1.72x (threshold 1.25x); source gate-original-baseline-comparison.json"
     },
     "gate-003": {
       "status": "FAIL",
       "category": "FAIL",
-      "evidence": "FAIL against original single-store baseline: point p50 5.58x, point p95 5.90x (regression threshold: p95 >1.50x or median >1.25x)"
+      "evidence": "FAIL vs original baseline: point p50 5.58x, point p95 5.90x (regression threshold); source gate-original-baseline-comparison.json"
     },
     "gate-004": {
       "status": "FAIL",
       "category": "FAIL",
-      "evidence": "FAIL against original single-store baseline: count 2.43x (fail threshold 2.00x)"
+      "evidence": "FAIL vs original baseline: count 2.43x (fail threshold 2.00x); source gate-original-baseline-comparison.json"
     },
     "gate-005": {
       "status": "PASS",

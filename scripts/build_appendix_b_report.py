@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
 RESULTS = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
 ACCEPTANCE = ROOT / "data" / "appendix-b" / "acceptance-results.json"
+GATE_COMPARISON = ROOT / "data" / "appendix-b" / "gate-original-baseline-comparison.json"
 REPORT = ROOT / "docs" / "appendix-b-report.md"
 
 EXPECTED_ERROR_MODES = {
@@ -35,12 +36,35 @@ def compact(value: object) -> str:
 BACKLOG = {
     "s14-007": "backlog: import returns typed 501, but real GUI/API export was not exercised (T17a)",
     "s14-028": "backlog: JSON rows were exercised, not CSV without offset (T17b)",
+    "s17-008": "backlog T19b: real fuzzy/vector was not exercised beyond the capability probe",
+    "s17-011": "backlog T19b: CPU/RSS measured only at 1M; 100M CPU/RSS missing",
+}
+FORCED = {
+    "s17-009": (
+        "unsupported_operation",
+        "artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013)",
+    ),
+    "s17-010": (
+        "unsupported_operation",
+        "artifact: replication HTTP 501 typed unsupported (s12-001)",
+    ),
+    "s11-001": ("FAIL", "no single-vs-sharded measured value; only request path (/healthz, /readyz, /readyz/write)"),
+    "s11-004": ("FAIL", "no single-vs-sharded measured value; only request path (/v1/server)"),
+    "s11-005": ("FAIL", "no single-vs-sharded measured value; only request path (/v1/network, firewall)"),
+    "s11-006": ("FAIL", "no single-vs-sharded measured value; only request path (/v1/auth)"),
+    "s13-007": ("FAIL", "no single-vs-sharded measured value; only commands (hello, buildInfo, getParameter)"),
+    "s14-001": ("FAIL", "no single-vs-sharded measured value; only request path (/v1/server)"),
+    "s14-015": ("FAIL", "no single-vs-sharded measured value; only request path (/v1/network)"),
+    "s14-016": ("FAIL", "no single-vs-sharded measured value; only request path (/v1/auth)"),
+    "s14-017": ("FAIL", "no single-vs-sharded measured value; only op list_collections"),
 }
 
 
 def classify(ident: str, functional: dict, acceptance: dict) -> tuple[str, str]:
     if ident in BACKLOG:
         return "FAIL", BACKLOG[ident]
+    if ident in FORCED:
+        return FORCED[ident]
     row = functional.get(ident)
     accepted = acceptance.get(ident) or {}
     if row and row.get("status") == "pass":
@@ -78,11 +102,22 @@ def main() -> None:
         rows.append((item, category, evidence))
     assert sum(counts.values()) == 219, counts
 
+    comparison = json.loads(GATE_COMPARISON.read_text())
+    ratios = {
+        metric: item["ratio"] for metric, item in comparison["measurements"].items()
+    }
     gate_notes = {
-        "gate-001": "point p50 **5.58x** (threshold 1.10x)",
-        "gate-002": "find_limit **1.47x**, find_filter_sort **1.72x** (threshold 1.25x)",
-        "gate-003": "point p50 **5.58x**, point p95 **5.90x** (regression threshold)",
-        "gate-004": "count **2.43x** (fail threshold 2.00x)",
+        "gate-001": f"point p50 **{ratios['point_p50_ms']:.2f}x** (threshold 1.10x)",
+        "gate-002": (
+            f"find_limit **{ratios['find_limit_ms']:.2f}x**, "
+            f"find_filter_sort **{ratios['find_filter_sort_ms']:.2f}x** "
+            "(threshold 1.25x)"
+        ),
+        "gate-003": (
+            f"point p50 **{ratios['point_p50_ms']:.2f}x**, point p95 "
+            f"**{ratios['point_p95_ms']:.2f}x** (regression threshold)"
+        ),
+        "gate-004": f"count **{ratios['count_ms']:.2f}x** (fail threshold 2.00x)",
     }
 
     lines = [
@@ -94,6 +129,10 @@ def main() -> None:
         f"Artifact/log evidence for sections 15-17 and gates: "
         f"`{ACCEPTANCE.relative_to(ROOT)}` "
         f"(SHA256 `{hashlib.sha256(ACCEPTANCE.read_bytes()).hexdigest()}`).",
+        f"Original-baseline gate ratios: `{GATE_COMPARISON.relative_to(ROOT)}` "
+        f"(SHA256 `{hashlib.sha256(GATE_COMPARISON.read_bytes()).hexdigest()}`), "
+        "computed from `shard-gate-1m.json` medians and the restored "
+        "`single-1m-baseline.json`.",
         "",
         "## Summary",
         "",
@@ -115,8 +154,11 @@ def main() -> None:
         "Baseline restored unchanged: `data/appendix-b/single-1m-baseline.json`",
         "(`point_p50_ms=0.005738`, `point_p95_ms=2.706443`,",
         "`find_limit_ms=0.132506`, `find_filter_sort_ms=258.527243`,",
-        "`count_ms=0.054011`). Thresholds are unchanged. Measured ratios against",
-        "that baseline:",
+        "`count_ms=0.054011`). Thresholds are unchanged. The ratios below are",
+        "computed in `data/appendix-b/gate-original-baseline-comparison.json`",
+        "from the medians in `data/appendix-b/shard-gate-1m.json`; the latter",
+        "reports `status=pass` only against `shard-baseline-1m.json`, which is a",
+        "different (per-shard) baseline and does not satisfy the original gate:",
         "",
         "| row | measured ratio | result |",
         "|---|---:|---|",

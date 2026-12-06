@@ -2,15 +2,16 @@
 
 Matrix: `docs/appendix-b-matrix.json` (219 records).
 Primary functional artifact: `data/appendix-b/functional-results-1m.json` (SHA256 `cf358316e7a52fb50bcfa33ab6ba1e8c906370a567e8291a674071f8c1b00ca4`).
-Artifact/log evidence for sections 15-17 and gates: `data/appendix-b/acceptance-results.json` (SHA256 `a705a0676ea56f55fadd4efc6db9991faa54d19ca15e3e0ec6f5a65770eb7c43`).
+Artifact/log evidence for sections 15-17 and gates: `data/appendix-b/acceptance-results.json` (SHA256 `7db03b900705386069cef53de2a9fc0b7027021f8d40f0bc40e228d6a070f25c`).
+Original-baseline gate ratios: `data/appendix-b/gate-original-baseline-comparison.json` (SHA256 `c898b4bb66ae9aab59c66b1cf1ccd4206e27392b44a2abb3eea4fa088490a000`), computed from `shard-gate-1m.json` medians and the restored `single-1m-baseline.json`.
 
 ## Summary
 
 | category | count |
 |---|---:|
-| parity | **65** |
-| unsupported_operation | **143** |
-| FAIL | **11** |
+| parity | **52** |
+| unsupported_operation | **145** |
+| FAIL | **22** |
 | **total** | **219** |
 
 Classification is mechanical: `parity` requires a functional parity mode
@@ -24,8 +25,11 @@ it carries a parity label.
 Baseline restored unchanged: `data/appendix-b/single-1m-baseline.json`
 (`point_p50_ms=0.005738`, `point_p95_ms=2.706443`,
 `find_limit_ms=0.132506`, `find_filter_sort_ms=258.527243`,
-`count_ms=0.054011`). Thresholds are unchanged. Measured ratios against
-that baseline:
+`count_ms=0.054011`). Thresholds are unchanged. The ratios below are
+computed in `data/appendix-b/gate-original-baseline-comparison.json`
+from the medians in `data/appendix-b/shard-gate-1m.json`; the latter
+reports `status=pass` only against `shard-baseline-1m.json`, which is a
+different (per-shard) baseline and does not satisfy the original gate:
 
 | row | measured ratio | result |
 |---|---:|---|
@@ -53,10 +57,10 @@ python3 scripts/build_appendix_b_report.py
 
 | id | section | capability | category | measured evidence |
 |---|---:|---|---|---|
-| gate-001 | gate | n/a | **FAIL** | artifact: FAIL against original single-store baseline: point p50 5.58x (threshold 1.10x) |
-| gate-002 | gate | n/a | **FAIL** | artifact: FAIL against original single-store baseline: find_limit 1.47x, find_filter_sort 1.72x (threshold 1.25x) |
-| gate-003 | gate | n/a | **FAIL** | artifact: FAIL against original single-store baseline: point p50 5.58x, point p95 5.90x (regression threshold: p95 >1.50x or median >1.25x) |
-| gate-004 | gate | n/a | **FAIL** | artifact: FAIL against original single-store baseline: count 2.43x (fail threshold 2.00x) |
+| gate-001 | gate | n/a | **FAIL** | artifact: FAIL vs original baseline: point p50 5.58x (threshold 1.10x); source gate-original-baseline-comparison.json |
+| gate-002 | gate | n/a | **FAIL** | artifact: FAIL vs original baseline: find_limit 1.47x, find_filter_sort 1.72x (threshold 1.25x); source gate-original-baseline-comparison.json |
+| gate-003 | gate | n/a | **FAIL** | artifact: FAIL vs original baseline: point p50 5.58x, point p95 5.90x (regression threshold); source gate-original-baseline-comparison.json |
+| gate-004 | gate | n/a | **FAIL** | artifact: FAIL vs original baseline: count 2.43x (fail threshold 2.00x); source gate-original-baseline-comparison.json |
 | gate-005 | gate | n/a | **parity** | artifact: no OOM/timeout/wrong-result/partial-commit marker observed; workspace_ok=True, parity_failures=0=True, no_oom_timeout=True; performance gate remains FAIL via gate-001..004 |
 | s01-001 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "mut-insert"}, "op": "find"}} |
 | s01-002 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": {"$in": ["mut-many-1", "mut-many-2"]}}, "op": "find"}} |
@@ -176,12 +180,12 @@ python3 scripts/build_appendix_b_report.py
 | s10-010 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: sync not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-011 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: map_info not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-012 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: resize_map not supported (database contains sharded collections)", "mode": "expected_error"} |
-| s11-001 | 11 | tak | **parity** | functional: parity {"paths": ["/healthz", "/readyz", "/readyz/write"]} |
+| s11-001 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/healthz, /readyz, /readyz/write) |
 | s11-002 | 11 | tak | **parity** | functional: parity {"sharded_metrics": {"buckets": 15627, "collection": "sharded", "data_bytes": 10501210, "id_bytes": 46000038, "open_bytes": 4899, "rows": 1000002, "sealed_bytes": 10496311, "sharded": true, "shards": 3}} |
 | s11-003 | 11 | tak | **parity** | functional: parity {"sharding": {"aggregate": false, "async_index_jobs": false, "backup_includes_shards": false, "bulk_by_ids": false, "create_collection": true, "cross_shard_writes": false, "cursor_pagination": false, "enabled": true, "global_sort": true,... |
-| s11-004 | 11 | tak | **parity** | functional: parity {"paths": ["/v1/server"]} |
-| s11-005 | 11 | tak | **parity** | functional: parity {"paths": ["/v1/network"]} |
-| s11-006 | 11 | tak | **parity** | functional: parity {"path": "/v1/auth"} |
+| s11-004 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/server) |
+| s11-005 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/network, firewall) |
+| s11-006 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/auth) |
 | s11-007 | 11 | nie | **unsupported_operation** | functional: http_expected_error {"body": {"error": {"code": "unsupported_operation", "message": "sharded: backup not supported (database contains sharded collections)"}, "ok": false}, "mode": "http_expected_error", "path": "/v1/backups"} |
 | s11-008 | 11 | nie | **unsupported_operation** | functional: http_expected_error {"body": {"error": {"code": "unsupported_operation", "message": "sharded: backup not supported (database contains sharded collections)"}, "ok": false}, "mode": "http_expected_error", "path": "/v1/backups/jobs"} |
 | s11-009 | 11 | nie | **unsupported_operation** | functional: http_expected_error {"body": {"error": {"code": "unsupported_operation", "message": "sharded: backup not supported (database contains sharded collections)"}, "ok": false}, "mode": "http_expected_error", "path": "/v1/backups/jobs/:id/run"} |
@@ -208,10 +212,10 @@ python3 scripts/build_appendix_b_report.py
 | s13-004 | 13 | nie | **unsupported_operation** | functional: mongo_expected_error {"commands": ["insert", "update", "delete", "findAndModify"], "mode": "mongo_expected_error"} |
 | s13-005 | 13 | nie | **unsupported_operation** | functional: mongo_expected_error {"commands": ["count", "distinct", "aggregate"], "mode": "mongo_expected_error"} |
 | s13-006 | 13 | nie | **unsupported_operation** | functional: mongo_expected_error {"commands": ["createIndexes", "listIndexes", "dropIndexes"], "mode": "mongo_expected_error"} |
-| s13-007 | 13 | tak | **parity** | functional: parity {"commands": ["hello", "buildInfo", "getParameter"]} |
+| s13-007 | 13 | tak | **FAIL** | no single-vs-sharded measured value; only commands (hello, buildInfo, getParameter) |
 | s13-008 | 13 | nie | **unsupported_operation** | functional: mongo_expected_error {"commands": ["listDatabases", "dbStats", "collStats"], "mode": "mongo_expected_error"} |
 | s13-009 | 13 | nie | **unsupported_operation** | functional: mongo_expected_error {"command": "commitTransaction", "mode": "mongo_expected_error"} |
-| s14-001 | 14 | tak | **parity** | functional: parity {"path": "/v1/server"} |
+| s14-001 | 14 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/server) |
 | s14-002 | 14 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: database_stats not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s14-003 | 14 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: database_stats not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s14-004 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "sql", "path": "/v1/exec"} |
@@ -225,9 +229,9 @@ python3 scripts/build_appendix_b_report.py
 | s14-012 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "get_graph", "path": "/v1/exec"} |
 | s14-013 | 14 | nie | **unsupported_operation** | functional: http_expected_error {"mode": "http_expected_error", "path": "/v1/replication/status"} |
 | s14-014 | 14 | nie | **unsupported_operation** | functional: http_expected_error {"mode": "http_expected_error", "path": "/v1/replication/status"} |
-| s14-015 | 14 | tak | **parity** | functional: parity {"path": "/v1/network"} |
-| s14-016 | 14 | tak | **parity** | functional: parity {"path": "/v1/auth"} |
-| s14-017 | 14 | tak | **parity** | functional: parity {"op": "list_collections"} |
+| s14-015 | 14 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/network) |
+| s14-016 | 14 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/auth) |
+| s14-017 | 14 | tak | **FAIL** | no single-vs-sharded measured value; only op list_collections |
 | s14-018 | 14 | tak | **parity** | functional: parity {"create": "sharded", "drop": true} |
 | s14-019 | 14 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "d0000003"}, "op": "find"}} |
 | s14-020 | 14 | tak | **parity** | functional: parity {"payload": {"op": "list_indexes"}} |
@@ -266,9 +270,9 @@ python3 scripts/build_appendix_b_report.py
 | s17-005 | 17 | tak | **parity** | artifact: 1M write_insert_many docs=800 batches=1 total_ms=69.174 per_batch_ms=69.174; 100M write_insert_many docs=800 batches=1 total_ms=10.742 per_batch_ms=10.742 |
 | s17-006 | 17 | tak | **parity** | artifact: 1M write_update_single p50=0.935ms p95=1.388ms n=200; write_delete_single p50=1.089ms p95=1.587ms n=1000; write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true)); write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true)); 100M update write_update_single p50=0.842ms p95=1.134ms n=200; delete write_delete_single p50=1.085ms p95=1.661ms n=1000 |
 | s17-007 | 17 | tak | **parity** | artifact: 1M write_index_build ms=3040.877; 100M write_index_build ms=246707.747 |
-| s17-008 | 17 | tak | **parity** | artifact: search via /v1/exec returns typed sharded unsupported (s14-022) |
-| s17-009 | 17 | nie | **parity** | artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013) |
-| s17-010 | 17 | nie | **parity** | artifact: replication HTTP 501 typed unsupported (s12-001) |
-| s17-011 | 17 | tak | **parity** | artifact: CPU user=3.402s sys=0.175s peak_rss=351113216B |
+| s17-008 | 17 | tak | **FAIL** | backlog T19b: real fuzzy/vector was not exercised beyond the capability probe |
+| s17-009 | 17 | nie | **unsupported_operation** | artifact: backup/restore HTTP 501 typed unsupported (s11-007/s11-013) |
+| s17-010 | 17 | nie | **unsupported_operation** | artifact: replication HTTP 501 typed unsupported (s12-001) |
+| s17-011 | 17 | tak | **FAIL** | backlog T19b: CPU/RSS measured only at 1M; 100M CPU/RSS missing |
 | s17-012 | 17 | tak | **parity** | artifact: shard_bench 1M/100M read+write logs contain no Error/panic/OOM/timeout |
 | s17-013 | 17 | tak | **parity** | artifact: 10M single and 100M sharded comparison logs |

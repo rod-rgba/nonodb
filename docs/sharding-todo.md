@@ -619,11 +619,11 @@ jest osobnym celem, bez redefiniowania baseline'u ani progów:
 
 ### 11. HTTP, backup, import, restore
 
-- [x] `/healthz`, `/readyz`, `/readyz/write` — F/P.
+- [ ] `/healthz`, `/readyz`, `/readyz/write` — F/P. — backlog: brak pomiaru single-vs-sharded (tylko ścieżka HTTP).
 - [x] `/metrics`, `/metrics/prometheus` — F/P; metryki per shard.
 - [x] `/v1/capabilities` — F/P; feature flag sharding.
-- [x] `/v1/server` — F/P.
-- [x] `/v1/network`, firewall — F/P.
+- [ ] `/v1/server` — F/P. — backlog: brak pomiaru single-vs-sharded (tylko ścieżka HTTP).
+- [ ] `/v1/network`, firewall — F/P. — backlog: brak pomiaru single-vs-sharded (tylko ścieżka HTTP).
 - [~] `/v1/auth` — F/P; uprawnienia logical collection. — nie wspierane: `unsupported_operation`
 - [~] `/v1/backups` — F/P; katalog + wszystkie shardy. — nie wspierane: `unsupported_operation`
 - [~] `/v1/backups/jobs` — F/P. — nie wspierane: `unsupported_operation`
@@ -657,13 +657,13 @@ jest osobnym celem, bez redefiniowania baseline'u ani progów:
 - [~] `insert`, `update`, `delete`, `findAndModify` — F/P. — nie wspierane: `unsupported_operation`
 - [~] `count`, `distinct`, `aggregate` — F/P. — nie wspierane: `unsupported_operation`
 - [~] `createIndexes`, `listIndexes`, `dropIndexes` — F/P. — nie wspierane: `unsupported_operation`
-- [x] `hello`, `buildInfo`, `getParameter` — F/P.
+- [ ] `hello`, `buildInfo`, `getParameter` — F/P. — backlog: brak pomiaru single-vs-sharded (tylko komendy).
 - [~] `listDatabases`, `dbStats`, `collStats` — F/P. — nie wspierane: `unsupported_operation`
 - [~] Transakcje cross-shard — jawny błąd lub wsparcie. — nie wspierane: `unsupported_operation`
 
 ### 14. GUI — strony i zakładki
 
-- [x] Connect / profile / server info — F/P.
+- [ ] Connect / profile / server info — F/P. — backlog: brak pomiaru single-vs-sharded (tylko ścieżka HTTP).
 - [~] Dashboard — nie wspierane dla baz z sharded: `sharded: database_stats not supported`.
 - [~] Storage — nie wspierane dla baz z sharded: `sharded: database_stats not supported`.
 - [~] Playground SQL — F/P. — nie wspierane: `unsupported_operation`
@@ -677,9 +677,9 @@ jest osobnym celem, bez redefiniowania baseline'u ani progów:
 - [~] Graph — F/P. — nie wspierane: `unsupported_operation`
 - [~] Replication — F/P. — nie wspierane: `unsupported_operation`
 - [~] Cluster — F/P. — nie wspierane: `unsupported_operation`
-- [x] Network — F/P.
-- [x] Authorization — F/P; endpoint auth jest globalny i zwraca ten sam wynik niezależnie od shardingu.
-- [x] Sidebar / collection list / command palette — F/P.
+- [ ] Network — F/P. — backlog: brak pomiaru single-vs-sharded (tylko ścieżka HTTP).
+- [ ] Authorization — F/P; endpoint auth jest globalny i zwraca ten sam wynik niezależnie od shardingu. — backlog: brak pomiaru single-vs-sharded (tylko ścieżka HTTP).
+- [ ] Sidebar / collection list / command palette — F/P. — backlog: brak pomiaru single-vs-sharded (tylko op list_collections).
 - [x] New collection modal — F/P; sharded fields.
 - [x] Collection Documents — F/P; cursor i targeted/scatter.
 - [x] Collection Indexes — F/P; async i unique warning.
@@ -731,10 +731,10 @@ Dla 10M i 100M, per shard i logical, cold/warm:
 - [x] `insert` i `insert_many` throughput. — sharded `insert_many`: 800 docs/batch w 69.174 ms (1M) i 10.742 ms (100M) (`s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log`).
 - [x] `update`/`delete` per `_id` i multi. — 1M update p50 0.940 ms, delete 1.075 ms; 100M update 0.842 ms, delete 1.085 ms; multi update/delete → typed `sharded: update|delete not supported` (`s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log`).
 - [x] index build time. — sharded index build 3178.226 ms na 1M i 246707.747 ms na 100M (`s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log`).
-- [x] search/fuzzy/vector TopK. — sharded zwraca typed `unsupported_operation`.
+- [ ] search/fuzzy/vector TopK. — backlog T19b: realny fuzzy/vector poza capability probe; search zwraca typed `unsupported_operation`.
 - [x] backup/restore czas i rozmiar. — sharded zwraca typed `unsupported_operation`.
 - [x] replication lag. — sharded zwraca typed `unsupported_operation`.
-- [x] CPU, peak RSS, I/O, dysk. — CPU 3.402 s user + 0.175 s sys, peak RSS 351 MB; dysk 606 MB/1M i 59.7 GB/100M (`s17-011-*`); `/proc/<pid>/io` był niedostępny, więc I/O jest raportowane jako brak danych.
+- [ ] CPU, peak RSS, I/O, dysk. — backlog T19b: 1M CPU 3.402 s user + 0.175 s sys, peak RSS 351 MB; brak pomiaru CPU/RSS dla 100M (dysk 606 MB/1M i 59.7 GB/100M; `/proc/<pid>/io` niedostępny).
 - [x] brak OOM i timeoutów. — shard_bench 1M/100M z limitem pamięci zakończony exit 0.
 - [x] porównanie z 10M single i 10×10M shard baseline. — 10M single find 0.956 ms/agg 3254.876 ms; 100M sharded find100 15.377 ms/group 316.318 ms (`s17-013-*`).
 
@@ -755,7 +755,7 @@ Dla 10M i 100M, per shard i logical, cold/warm:
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,
       `index_query/descending_ts` 1.017x; nested `$unset` i backup reopen
       przechodzą. Dowody: `docs/appendix-b-report.md`.
-- [ ] 143 pozycje Appendix B to jawny typed brak wsparcia na sharded (`[~]`).
+- [ ] 145 pozycje Appendix B to jawny typed brak wsparcia na sharded (`[~]`).
       W raporcie option C są liczone jako `unsupported_operation`, nie jako PASS;
       w programie parity pozostają backlogiem — patrz `docs/sharded-parity-program.md`.
 - [ ] **`vault-000` — vault poza zakresem akceptacji do synchronizacji z
