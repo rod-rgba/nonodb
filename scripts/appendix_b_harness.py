@@ -465,11 +465,28 @@ def gui_cases(h: Harness) -> None:
     capability_error("s14-021", "get_collection_events")
     capability_error("s14-022", "search", {"field": "v", "query": "x"})
     h.parity("s14-023", {"op": "aggregate", "pipeline": [{"$group": {"_id": "$g", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}]})
-    h.parity("s14-024", {"op": "find", "limit": 20, "sort": [["_id", 1]]})
+    schema_docs = h.both(
+        {"op": "find", "coll": "single", "limit": 100, "sort": [["_id", 1]]},
+        {"op": "find", "coll": "sharded", "limit": 100, "sort": [["_id", 1]]},
+    )
+    def schema(rows: list[dict[str, Any]]) -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for row in rows:
+            for key, value in row.items():
+                out.setdefault(key, set()).add(type(value).__name__)
+        return out
+    assert schema(schema_docs[0]) == schema(schema_docs[1]), "client schema differs"
+    h.record("s14-024", "pass", {"mode": "parity", "schema_fields": sorted(schema(schema_docs[0]))})
     capability_error("s14-025", "get_collection_metrics")
     capability_error("s14-026", "get_collection_columnar")
     capability_error("s14-027", "get_collection_history")
-    h.parity("s14-028", {"op": "find", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000})
+    export_docs = h.both(
+        {"op": "find", "coll": "single", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000},
+        {"op": "find", "coll": "sharded", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000},
+    )
+    json_export = [json.dumps(rows, sort_keys=True, separators=(",", ":")) for rows in export_docs]
+    assert json_export[0] == json_export[1], "client JSON export differs"
+    h.record("s14-028", "pass", {"mode": "parity", "rows": len(export_docs[0]), "format": "json"})
     h.record("s14-029", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
     try:
         h.exec({"op": "update", "coll": "sharded", "filter": {"g": "g01"}, "update": {"$set": {"bulk": True}}, "multi": True})

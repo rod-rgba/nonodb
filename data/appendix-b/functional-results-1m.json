@@ -859,16 +859,13 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "payload": {
-          "op": "find",
-          "limit": 20,
-          "sort": [
-            [
-              "_id",
-              1
-            ]
-          ]
-        }
+        "schema_fields": [
+          "_id",
+          "g",
+          "status",
+          "ts",
+          "v"
+        ]
       }
     },
     "s14-025": {
@@ -899,19 +896,8 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "payload": {
-          "op": "find",
-          "filter": {
-            "g": "g01"
-          },
-          "sort": [
-            [
-              "_id",
-              1
-            ]
-          ],
-          "limit": 5000
-        }
+        "rows": 5000,
+        "format": "json"
       }
     },
     "s14-029": {
