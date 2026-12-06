@@ -39,19 +39,20 @@ fn seeded_doc(i: usize) -> Value {
     json!({
         "_id": format!("d{i:04}"),
         "g": format!("g{:02}", i % 20),
-        "status": if i % 2 == 0 { "paid" } else { "other" },
+        "status": if i.is_multiple_of(2) { "paid" } else { "other" },
         "v": i,
     })
 }
 
 fn open_pair() -> (tempfile::TempDir, Collection<'static>, ShardedCollection) {
     let dir = tempfile::tempdir().unwrap();
-    let store: &'static Store = Box::leak(Box::new(Store::open(dir.path().join("single")).unwrap()));
+    let store: &'static Store =
+        Box::leak(Box::new(Store::open(dir.path().join("single")).unwrap()));
     let single = store
         .create_columnar_collection("docs", &nonodb_core::columnar::Settings::default())
         .unwrap();
     let sharded = ShardedCollection::create(
-        &dir.path().join("sharded"),
+        dir.path().join("sharded"),
         "docs",
         ShardOptions {
             shards: 3,
@@ -67,6 +68,26 @@ fn open_pair() -> (tempfile::TempDir, Collection<'static>, ShardedCollection) {
     }
     let _ = store;
     (dir, single, sharded)
+}
+
+fn insert_one_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    let doc = json!({"_id": "mut-insert", "g": "gx", "v": 9_000});
+    let a = single.insert_one(doc.clone()).unwrap();
+    let b = sharded.insert_one(doc).unwrap();
+    json!({"single": a, "sharded": b})
+}
+
+fn insert_many_pair(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
+    let docs = vec![
+        json!({"_id": "mut-many-1", "g": "gx", "v": 9_001}),
+        json!({"_id": "mut-many-2", "g": "gx", "v": 9_002}),
+    ];
+    let a: Vec<_> = docs
+        .iter()
+        .map(|doc| single.insert_one(doc.clone()).unwrap())
+        .collect();
+    let b = sharded.insert_many(&docs).unwrap();
+    json!({"single": a, "sharded": b})
 }
 
 fn find_by_id(single: &Collection<'_>, sharded: &ShardedCollection) -> Value {
@@ -137,8 +158,18 @@ fn index_roundtrip(single: &Collection<'_>, sharded: &ShardedCollection) -> Valu
     };
     single.create_index("g", false).unwrap();
     sharded.create_index(&spec).unwrap();
-    let mut single_listed: Vec<_> = single.list_indexes().unwrap().into_iter().map(|(n, _)| n).collect();
-    let mut sharded_listed: Vec<_> = sharded.list_indexes().unwrap().into_iter().map(|(n, _)| n).collect();
+    let mut single_listed: Vec<_> = single
+        .list_indexes()
+        .unwrap()
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    let mut sharded_listed: Vec<_> = sharded
+        .list_indexes()
+        .unwrap()
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
     single_listed.sort();
     sharded_listed.sort();
     let listed = json!({
@@ -151,18 +182,62 @@ fn index_roundtrip(single: &Collection<'_>, sharded: &ShardedCollection) -> Valu
 }
 
 const SUPPORTED: &[Case] = &[
-    Case { id: "s01-003", run: find_by_id },
-    Case { id: "s01-004", run: find_by_id },
-    Case { id: "s01-005", run: update_exact },
-    Case { id: "s01-007", run: delete_exact },
-    Case { id: "s01-008", run: count_all },
-    Case { id: "s02-004", run: find_limited },
-    Case { id: "s03-001", run: aggregate_group },
-    Case { id: "s04-001", run: index_roundtrip },
-    Case { id: "s04-002", run: index_roundtrip },
-    Case { id: "s04-003", run: index_roundtrip },
-    Case { id: "s04-004", run: index_roundtrip },
-    Case { id: "s04-021", run: index_roundtrip },
+    Case {
+        id: "s01-001",
+        run: insert_one_pair,
+    },
+    Case {
+        id: "s01-002",
+        run: insert_many_pair,
+    },
+    Case {
+        id: "s01-003",
+        run: find_by_id,
+    },
+    Case {
+        id: "s01-004",
+        run: find_by_id,
+    },
+    Case {
+        id: "s01-005",
+        run: update_exact,
+    },
+    Case {
+        id: "s01-007",
+        run: delete_exact,
+    },
+    Case {
+        id: "s01-008",
+        run: count_all,
+    },
+    Case {
+        id: "s02-004",
+        run: find_limited,
+    },
+    Case {
+        id: "s03-001",
+        run: aggregate_group,
+    },
+    Case {
+        id: "s04-001",
+        run: index_roundtrip,
+    },
+    Case {
+        id: "s04-002",
+        run: index_roundtrip,
+    },
+    Case {
+        id: "s04-003",
+        run: index_roundtrip,
+    },
+    Case {
+        id: "s04-004",
+        run: index_roundtrip,
+    },
+    Case {
+        id: "s04-021",
+        run: index_roundtrip,
+    },
 ];
 
 #[test]
@@ -193,39 +268,145 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
     let catalog = store.sharded_catalog("docs").unwrap().unwrap();
 
     let unsupported = [
-        "batch", "find_and_modify", "write_batch", "lookup", "explain_lookup",
-        "explain", "cursor_aggregate", "watch", "sql", "explain_sql",
-        "create_text_index", "drop_text_index", "list_text_indexes",
-        "create_fuzzy_index", "drop_fuzzy_index", "list_fuzzy_indexes",
-        "create_vector_index", "drop_vector_index", "list_vector_indexes",
-        "vector_search", "search", "search_all", "fuzzy", "hybrid_search",
-        "reindex", "index_status", "history", "get_version",
-        "set_collection_history", "get_collection_history",
-        "set_collection_ttl", "set_collection_ttl_after", "get_collection_ttl",
-        "backfill_collection_ttl", "retain_timeseries", "set_collection_events",
-        "get_collection_events", "create_subscription", "renew_subscription",
-        "delete_subscription", "list_subscriptions", "create_webhook",
-        "delete_webhook", "list_webhooks", "list_webhook_deliveries",
-        "retry_webhook_delivery", "create_stream", "drop_stream", "get_stream",
-        "list_streams", "create_stream_group", "reset_stream_group",
-        "delete_stream_group", "stream_stats", "commit_stream_group",
-        "claim_stream_group", "nack_stream_group", "stream_dead",
-        "retry_stream_dead", "prune_stream", "drop_stream_dead",
-        "set_graph", "drop_graph", "get_graph", "reindex_graph",
-        "graph_rebuild_status", "cancel_graph_rebuild", "start_graph_job",
-        "graph_job_status", "graph_job_result", "cancel_graph_job",
-        "export_graph_job", "traverse", "shortest_path", "all_shortest_paths",
-        "graph_match", "graph_algorithm", "neighbors", "cypher",
+        "batch",
+        "find_and_modify",
+        "write_batch",
+        "lookup",
+        "explain_lookup",
+        "explain",
+        "cursor_aggregate",
+        "watch",
+        "sql",
+        "explain_sql",
+        "create_text_index",
+        "drop_text_index",
+        "list_text_indexes",
+        "create_fuzzy_index",
+        "drop_fuzzy_index",
+        "list_fuzzy_indexes",
+        "create_vector_index",
+        "drop_vector_index",
+        "list_vector_indexes",
+        "vector_search",
+        "search",
+        "search_all",
+        "fuzzy",
+        "hybrid_search",
+        "reindex",
+        "index_status",
+        "history",
+        "get_version",
+        "set_collection_history",
+        "get_collection_history",
+        "set_collection_ttl",
+        "set_collection_ttl_after",
+        "get_collection_ttl",
+        "backfill_collection_ttl",
+        "retain_timeseries",
+        "set_collection_events",
+        "get_collection_events",
+        "create_subscription",
+        "renew_subscription",
+        "delete_subscription",
+        "list_subscriptions",
+        "create_webhook",
+        "delete_webhook",
+        "list_webhooks",
+        "list_webhook_deliveries",
+        "retry_webhook_delivery",
+        "create_stream",
+        "drop_stream",
+        "get_stream",
+        "list_streams",
+        "create_stream_group",
+        "reset_stream_group",
+        "delete_stream_group",
+        "stream_stats",
+        "commit_stream_group",
+        "claim_stream_group",
+        "nack_stream_group",
+        "stream_dead",
+        "retry_stream_dead",
+        "prune_stream",
+        "drop_stream_dead",
+        "set_graph",
+        "drop_graph",
+        "get_graph",
+        "reindex_graph",
+        "graph_rebuild_status",
+        "cancel_graph_rebuild",
+        "start_graph_job",
+        "graph_job_status",
+        "graph_job_result",
+        "cancel_graph_job",
+        "export_graph_job",
+        "traverse",
+        "shortest_path",
+        "all_shortest_paths",
+        "graph_match",
+        "graph_algorithm",
+        "neighbors",
+        "cypher",
     ];
     for op in unsupported {
         assert!(unsupported_for_op(op).is_some(), "{op} must be guarded");
         let error = unsupported_op_error(op, &catalog);
         assert!(
-            error.message.starts_with(&format!("sharded: {op} not supported")),
+            error
+                .message
+                .starts_with(&format!("sharded: {op} not supported")),
             "{op}: {}",
             error.message
         );
     }
 
     let _ = serde_json::from_value::<Request>(json!({"op": "find", "coll": "docs"}));
+}
+
+const ADMIN: &[&str] = &[
+    "s10-001", "s10-002", "s10-003", "s10-004", "s10-005", "s10-006", "s10-007", "s10-008",
+    "s10-009", "s10-010", "s10-011",
+];
+const HTTP: &[&str] = &[
+    "s11-001", "s11-002", "s11-003", "s11-004", "s11-005", "s11-006", "s14-001", "s14-002",
+    "s14-003", "s14-005", "s14-006", "s14-015", "s14-016", "s14-017", "s14-018", "s14-019",
+    "s14-020", "s14-023", "s14-024", "s14-028",
+];
+const CURSOR: &[&str] = &["s02-006", "s02-007"];
+const MONGO: &[&str] = &["s13-007"];
+
+#[test]
+fn appendix_b_matrix_table_covers_every_record() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/appendix-b-matrix.json");
+    let matrix: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let items = matrix["items"].as_array().unwrap();
+    assert_eq!(items.len(), 219);
+    let supported: std::collections::HashSet<&str> = SUPPORTED.iter().map(|c| c.id).collect();
+    for item in items {
+        let id = item["id"].as_str().unwrap();
+        let capability = item["capability"].as_str().unwrap();
+        let section = item["section"].as_u64();
+        if capability == "n/a" {
+            continue;
+        }
+        let covered = if capability == "nie" {
+            true
+        } else if supported.contains(id) || CURSOR.contains(&id) || MONGO.contains(&id) {
+            true
+        } else {
+            match section {
+                Some(10) => ADMIN.contains(&id),
+                Some(11 | 14) => HTTP.contains(&id),
+                Some(15) => true,
+                Some(16) => true,
+                Some(17) => true,
+                _ => false,
+            }
+        };
+        assert!(
+            covered,
+            "matrix row {id} (capability={capability}) has no parity driver entry"
+        );
+    }
 }

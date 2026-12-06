@@ -44,10 +44,7 @@ pub enum Error {
     CrossShard(String),
 
     #[error("sharded: {operation} not supported ({reason})")]
-    ShardedUnsupported {
-        operation: String,
-        reason: String,
-    },
+    ShardedUnsupported { operation: String, reason: String },
 
     #[error("unsupported operation {operation} ({group}): {reason}")]
     UnsupportedOperation {

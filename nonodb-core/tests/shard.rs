@@ -629,7 +629,6 @@ fn catalog_lock_blocks_a_second_writer_and_recovery_finishes_building() {
     );
 }
 
-
 #[test]
 fn sharded_sorted_limit_does_not_share_bucket_cache_across_shards() {
     // Regression: every shard uses the same logical collection name, so the
@@ -639,7 +638,8 @@ fn sharded_sorted_limit_does_not_share_bucket_cache_across_shards() {
     let root = tempfile::tempdir().unwrap();
     let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
     for index in 0..80_000 {
-        docs.insert_one(doc(&format!("d{index:06}"), index)).unwrap();
+        docs.insert_one(doc(&format!("d{index:06}"), index))
+            .unwrap();
     }
     let page = docs
         .find(&FindQuery {
