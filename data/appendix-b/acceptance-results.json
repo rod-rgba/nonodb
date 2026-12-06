@@ -822,15 +822,15 @@
     },
     "s17-005": {
       "status": "PASS",
-      "evidence": "write_insert_many docs=800 batches=1 total_ms=69.174 per_batch_ms=69.174"
+      "evidence": "1M write_insert_many docs=800 batches=1 total_ms=69.174 per_batch_ms=69.174; 100M write_insert_many docs=800 batches=1 total_ms=10.742 per_batch_ms=10.742"
     },
     "s17-006": {
       "status": "PASS",
-      "evidence": "write_update_single p50=0.935ms p95=1.388ms n=200; write_delete_single p50=1.089ms p95=1.587ms n=1000; write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true)); write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true))"
+      "evidence": "1M write_update_single p50=0.935ms p95=1.388ms n=200; write_delete_single p50=1.089ms p95=1.587ms n=1000; write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true)); write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true)); 100M update write_update_single p50=0.842ms p95=1.134ms n=200; delete write_delete_single p50=1.085ms p95=1.661ms n=1000"
     },
     "s17-007": {
       "status": "PASS",
-      "evidence": "write_index_build ms=3040.877"
+      "evidence": "1M write_index_build ms=3040.877; 100M write_index_build ms=246707.747"
     },
     "s17-008": {
       "status": "PASS",
@@ -850,7 +850,7 @@
     },
     "s17-012": {
       "status": "PASS",
-      "evidence": "shard_bench 1M/100M/write logs contain no Error/panic/OOM/timeout"
+      "evidence": "shard_bench 1M/100M read+write logs contain no Error/panic/OOM/timeout"
     },
     "s17-013": {
       "status": "PASS",

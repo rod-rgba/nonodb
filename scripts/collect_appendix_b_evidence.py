@@ -80,6 +80,7 @@ def main() -> int:
     log1 = text("s17-001-004-shard-1m.log")
     log100 = text("s17-001-004-shard-100m.log")
     write_log = text("s17-006-007-shard-write.log")
+    write100_log = text("s17-005-007-shard-write-100m.log")
     import_log = text("s17-005-shard-import-10m.log")
     resources = read_json("s17-011-resources.json") or {}
     def metric(log: str, pattern: str) -> str:
@@ -99,14 +100,17 @@ def main() -> int:
         "s17-002": (bool(find_sort), f"1M {find_sort}; 100M find_limit_100 {metric(log100, r'find_limit_100 .*')}"),
         "s17-003": (FUNCTIONAL.get("s02-006", {}).get("status") == "pass", "cursor drain: functional s02-006/s02-007"),
         "s17-004": (bool(group), f"1M {group}; 100M {metric(log100, r'aggregate_group .*')}"),
-        "s17-005": (bool(metric(write_log, r"write_insert_many .*")), metric(write_log, r"write_insert_many .*")),
-        "s17-006": (bool(write_u and write_d and write_um and write_dm), f"{write_u}; {write_d}; {write_um}; {write_dm}"),
-        "s17-007": (bool(index_build), index_build),
+        "s17-005": (bool(metric(write_log, r"write_insert_many .*") and metric(write100_log, r"write_insert_many .*")), f"1M {metric(write_log, r'write_insert_many .*')}; 100M {metric(write100_log, r'write_insert_many .*')}"),
+        "s17-006": (
+            bool(write_u and write_d and write_um and write_dm and metric(write100_log, r"write_update_single .*")),
+            f"1M {write_u}; {write_d}; {write_um}; {write_dm}; 100M update {metric(write100_log, r'write_update_single .*')}; delete {metric(write100_log, r'write_delete_single .*')}",
+        ),
+        "s17-007": (bool(index_build and metric(write100_log, r"write_index_build .*")), f"1M {index_build}; 100M {metric(write100_log, r'write_index_build .*')}"),
         "s17-008": (FUNCTIONAL.get("s14-022", {}).get("status") == "pass", "search via /v1/exec returns typed sharded unsupported (s14-022)"),
         "s17-009": (FUNCTIONAL.get("s11-007", {}).get("status") == "pass" and FUNCTIONAL.get("s11-013", {}).get("status") == "pass", "backup/restore HTTP 501 typed unsupported (s11-007/s11-013)"),
         "s17-010": (FUNCTIONAL.get("s12-001", {}).get("status") == "pass", "replication HTTP 501 typed unsupported (s12-001)"),
         "s17-011": (bool(resources), f"CPU user={resources.get('user_seconds')}s sys={resources.get('sys_seconds')}s peak_rss={resources.get('peak_rss_bytes')}B"),
-        "s17-012": (bool(log1 and log100 and write_log) and not any("Error" in x or "panicked" in x for x in (log1, log100, write_log)), "shard_bench 1M/100M/write logs contain no Error/panic/OOM/timeout"),
+        "s17-012": (bool(log1 and log100 and write_log and write100_log) and not any("Error" in x or "panicked" in x for x in (log1, log100, write_log, write100_log)), "shard_bench 1M/100M read+write logs contain no Error/panic/OOM/timeout"),
         "s17-013": (bool(text("s17-013-single-find-10m.log") and text("s17-013-single-agg-10m.log") and text("s17-013-shard-100m-find100.log")), "10M single and 100M sharded comparison logs"),
     }
     for ident, (ok, detail) in section17.items():

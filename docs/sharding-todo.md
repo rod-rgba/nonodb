@@ -726,9 +726,9 @@ Dla 10M i 100M, per shard i logical, cold/warm:
 - [x] `find` z limitem, sortem i skipem. — 1M find_limit_100 1.056 ms, find_sort_skip 1074.297 ms; 100M find_limit_100 19.329 ms, find_sort_skip 86927.599 ms.
 - [x] cursor kolejne strony. — cursor drain w `functional-results-1m.json` (s02-006/007).
 - [x] `count` i `aggregate`. — 1M count 0.226 ms, `$group` 44.613 ms; 100M count 25.986 ms, `$group` 325.690 ms.
-- [x] `insert` i `insert_many` throughput. — sharded `insert_many`: 800 docs/batch w 69.174 ms (`s17-006-007-shard-write.log`); 1M/100M import pozostaje osobnym pomiarem phase-0.
-- [x] `update`/`delete` per `_id` i multi. — sharded update p50 0.940 ms, delete p50 1.075 ms; multi update/delete → jawny typed `sharded: update|delete not supported` (`s17-006-007-shard-write.log`).
-- [x] index build time. — sharded index build 3178.226 ms na 1M (`s17-006-007-shard-write.log`).
+- [x] `insert` i `insert_many` throughput. — sharded `insert_many`: 800 docs/batch w 69.174 ms (1M) i 10.742 ms (100M) (`s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log`).
+- [x] `update`/`delete` per `_id` i multi. — 1M update p50 0.940 ms, delete 1.075 ms; 100M update 0.842 ms, delete 1.085 ms; multi update/delete → typed `sharded: update|delete not supported` (`s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log`).
+- [x] index build time. — sharded index build 3178.226 ms na 1M i 246707.747 ms na 100M (`s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log`).
 - [x] search/fuzzy/vector TopK. — sharded zwraca typed `unsupported_operation`.
 - [x] backup/restore czas i rozmiar. — sharded zwraca typed `unsupported_operation`.
 - [x] replication lag. — sharded zwraca typed `unsupported_operation`.

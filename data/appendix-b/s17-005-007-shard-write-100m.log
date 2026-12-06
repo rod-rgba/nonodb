@@ -1,0 +1,7 @@
+write_insert_single p50=1.036ms p95=2.844ms n=200
+write_insert_many docs=800 batches=1 total_ms=10.742 per_batch_ms=10.742
+write_delete_multi error=sharded: delete not supported (without exact `_id` touches multiple shards (multi=true))
+write_update_single p50=0.842ms p95=1.134ms n=200
+write_update_multi error=sharded: update not supported (without exact `_id` touches multiple shards (multi=true))
+write_index_build ms=246707.747
+write_delete_single p50=1.085ms p95=1.661ms n=1000
