@@ -1864,7 +1864,7 @@
       "performance": true,
       "surface": "api",
       "expected": "parity_or_typed_error",
-      "capability": "tak",
+      "capability": "nie",
       "status": "pending",
       "evidence": []
     },
