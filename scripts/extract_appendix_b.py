@@ -33,7 +33,7 @@ NO_SHARDED_PATH = {
     7: None,
     8: None,
     9: None,
-    10: set(),
+    10: {"resize_map"},
     11: {
         "/v1/backups", "/v1/backups/jobs", "/v1/backups/jobs/:id/run",
         "/v1/backups/keygen, /secret", "/v1/import",

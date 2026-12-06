@@ -248,6 +248,15 @@ def supported_cases(h: Harness) -> None:
 
 def special_error_cases(h: Harness) -> None:
     try:
+        h.exec({"op": "resize_map", "size": 2 * 1024 * 1024 * 1024})
+    except NonoDBError as exc:
+        assert exc.code == "unsupported_operation", exc
+        assert exc.message.startswith("sharded: resize_map not supported"), exc.message
+        h.record("s10-012", "pass", {"mode": "expected_error", "code": exc.code, "message": exc.message})
+    else:
+        raise AssertionError("resize_map on sharded database unexpectedly succeeded")
+
+    try:
         h.exec({"op": "aggregate", "coll": "sharded", "pipeline": [{"$lookup": {"from": "single", "localField": "g", "foreignField": "g", "as": "x"}}]})
     except NonoDBError as exc:
         assert exc.code == "unsupported_operation", exc

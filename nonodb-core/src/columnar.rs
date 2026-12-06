@@ -228,8 +228,15 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
 fn cache_scope(env: &Env, name: &str) -> u64 {
     // Every shard uses the same logical collection name (`docs`). The decoded
     // bucket cache must therefore include the environment identity, otherwise
-    // concurrent shard reads share rows by bucket number.
-    fnv1a64(format!("{}:{}", env_identity(env), name).as_bytes())
+    // concurrent shard reads share rows by bucket number. Use the env pointer
+    // plus its path (not `env_identity`, which stats data.mdb on every row
+    // lookup) so point/index reads stay on the fast path.
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (env as *const Env as usize).hash(&mut hasher);
+    env.path().hash(&mut hasher);
+    name.hash(&mut hasher);
+    hasher.finish()
 }
 
 fn bucket_key(id: u64) -> Vec<u8> {
@@ -5099,7 +5106,7 @@ where
             deleted.insert(locator);
         }
     }
-    let mut bucket_keys: Vec<Vec<u8>> = Vec::new();
+    let mut bucket_ids: Vec<u64> = Vec::new();
     let mut open_keys: Vec<Vec<u8>> = Vec::new();
     for item in db.iter(&*wtxn)? {
         let (key, _) = item?;
@@ -5107,12 +5114,20 @@ where
             Some(&KEY_OPEN_ROW) | Some(&KEY_OPEN_DOC) | Some(&KEY_RAW_DOC) => {
                 open_keys.push(key.to_vec())
             }
-            Some(&KEY_BUCKET) => bucket_keys.push(key.to_vec()),
+            Some(&KEY_BUCKET) if key.len() == 9 => {
+                bucket_ids.push(u64::from_be_bytes(key[1..9].try_into().expect("8 bytes")));
+            }
             _ => {}
         }
     }
-    bucket_keys.sort_unstable();
+    {
+        let source = bucket_source(env, name, &db, &*wtxn)?;
+        bucket_ids.extend(source.segments.keys());
+    }
+    bucket_ids.sort_unstable();
+    bucket_ids.dedup();
     open_keys.sort_unstable();
+    let mut bucket_keys: Vec<Vec<u8>> = bucket_ids.iter().map(|id| bucket_key(*id)).collect();
     bucket_keys.extend(open_keys);
 
     let mut wanted: Vec<Vec<String>> = Vec::with_capacity(fields.len() + 1);
@@ -5123,9 +5138,20 @@ where
     let mut pending: FieldBatch = Vec::new();
     for key_chunk in bucket_keys.chunks(chunk_buckets.max(1)) {
         let mut raw_chunk: Vec<(Vec<u8>, Vec<u8>)> = Vec::with_capacity(key_chunk.len());
-        for key in key_chunk {
-            if let Some(value) = db.get(&*wtxn, key)? {
-                raw_chunk.push((key.clone(), value.to_vec()));
+        {
+            let source = bucket_source(env, name, &db, &*wtxn)?;
+            for key in key_chunk {
+                let value = match db.get(&*wtxn, key.as_slice())? {
+                    Some(value) => Some(value.to_vec()),
+                    None if key.first() == Some(&KEY_BUCKET) && key.len() == 9 => {
+                        let id = u64::from_be_bytes(key[1..9].try_into().expect("8 bytes"));
+                        source.get_bucket(id)?.map(|value| value.into_owned())
+                    }
+                    None => None,
+                };
+                if let Some(value) = value {
+                    raw_chunk.push((key.clone(), value));
+                }
             }
         }
         let workers = workers.min(raw_chunk.len()).max(1);
@@ -5208,7 +5234,7 @@ where
     // Emit rows in the same `(bucket, row)` order as `all_located`. LMDB index
     // pages are order-sensitive, and inserting the last open bucket before the
     // sealed buckets grows the index by megabytes on the canonical workload.
-    let mut bucket_keys: Vec<Vec<u8>> = Vec::new();
+    let mut bucket_ids: Vec<u64> = Vec::new();
     let mut open_keys: Vec<Vec<u8>> = Vec::new();
     for item in db.iter(&*wtxn)? {
         let (key, _) = item?;
@@ -5216,19 +5242,38 @@ where
             Some(&KEY_OPEN_ROW) | Some(&KEY_OPEN_DOC) | Some(&KEY_RAW_DOC) => {
                 open_keys.push(key.to_vec())
             }
-            Some(&KEY_BUCKET) => bucket_keys.push(key.to_vec()),
+            Some(&KEY_BUCKET) if key.len() == 9 => {
+                bucket_ids.push(u64::from_be_bytes(key[1..9].try_into().expect("8 bytes")));
+            }
             _ => {}
         }
     }
-    bucket_keys.sort_unstable();
+    {
+        let source = bucket_source(env, name, &db, &*wtxn)?;
+        bucket_ids.extend(source.segments.keys());
+    }
+    bucket_ids.sort_unstable();
+    bucket_ids.dedup();
     open_keys.sort_unstable();
-    bucket_keys.extend(open_keys);
+    let mut all_keys: Vec<Vec<u8>> = bucket_ids.iter().map(|id| bucket_key(*id)).collect();
+    all_keys.extend(open_keys);
     let mut pending: Vec<(String, Value)> = Vec::new();
-    for key_chunk in bucket_keys.chunks(16) {
+    for key_chunk in all_keys.chunks(16) {
         let mut raw_chunk: Vec<(Vec<u8>, Vec<u8>)> = Vec::with_capacity(key_chunk.len());
-        for key in key_chunk {
-            if let Some(value) = db.get(&*wtxn, key)? {
-                raw_chunk.push((key.clone(), value.to_vec()));
+        {
+            let source = bucket_source(env, name, &db, &*wtxn)?;
+            for key in key_chunk {
+                let value = match db.get(&*wtxn, key.as_slice())? {
+                    Some(value) => Some(value.to_vec()),
+                    None if key.first() == Some(&KEY_BUCKET) && key.len() == 9 => {
+                        let id = u64::from_be_bytes(key[1..9].try_into().expect("8 bytes"));
+                        source.get_bucket(id)?.map(|value| value.into_owned())
+                    }
+                    None => None,
+                };
+                if let Some(value) = value {
+                    raw_chunk.push((key.clone(), value));
+                }
             }
         }
         let workers = crate::collection::columnar_backfill_workers()

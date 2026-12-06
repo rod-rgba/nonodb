@@ -4682,6 +4682,19 @@ async fn exec_inner(
         }
 
         Request::ResizeMap { size } => {
+            // Shards are independent LMDB environments; resizing only the
+            // database map would silently leave every shard on the old size.
+            let has_sharded = state
+                .store
+                .sharded_names()
+                .map(|names| !names.is_empty())
+                .unwrap_or(false);
+            if has_sharded {
+                return respond(Err(ApiError::new(
+                    "unsupported_operation",
+                    "sharded: resize_map not supported (database contains sharded collections)",
+                )));
+            }
             let store = state.store.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 let size = usize::try_from(size).map_err(|_| ApiError {
