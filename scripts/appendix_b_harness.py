@@ -550,6 +550,7 @@ def unsupported_cases(h: Harness) -> None:
 
 
 def main() -> int:
+    global OUT
     parser = argparse.ArgumentParser()
     parser.add_argument("--rows", type=int, default=int(os.environ.get("APPENDIX_B_ROWS", "500")))
     parser.add_argument("--out", type=Path, default=None)
