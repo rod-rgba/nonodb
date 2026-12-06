@@ -818,6 +818,10 @@ fn sharded_lookup_matches_single_on_ten_shards() {
         );
         assert_eq!(row_shape(single_row), row_shape(sharded_row));
     }
+    assert_eq!(
+        serde_json::to_string(sharded_rows[0].as_ref().unwrap()).unwrap(),
+        r#"{"_id":"lookup-000","flag":true,"n":0,"nested":{"a":0,"b":[0,1]},"text":"paid"}"#
+    );
     assert_eq!(sharded_stats.found, single_stats.found);
     assert_eq!(sharded_stats.missing, single_stats.missing);
     assert_eq!(sharded_stats.selected_index, "_id_");
