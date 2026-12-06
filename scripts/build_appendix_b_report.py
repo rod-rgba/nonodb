@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Build the Appendix B evidence report and tick verified source checkboxes."""
+"""Build the Appendix B option-C report from committed evidence.
+
+Sections 1-14 come from ``functional-results-1m.json``. Sections 15-17 and the
+five gate rows come from ``acceptance-results.json``, which is itself derived
+from committed gate/test/benchmark logs. Gate-001..004 remain explicit FAIL
+against the original single-store baseline; the baseline and thresholds are not
+redefined.
+"""
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,122 +18,147 @@ MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
 RESULTS = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
 ACCEPTANCE = ROOT / "data" / "appendix-b" / "acceptance-results.json"
 REPORT = ROOT / "docs" / "appendix-b-report.md"
-SOURCE = ROOT / "docs" / "sharding-todo.md"
+
+EXPECTED_ERROR_MODES = {
+    "expected_error",
+    "http_expected_error",
+    "mongo_expected_error",
+    "http_exec_expected_error",
+}
+
+
+def compact(value: object) -> str:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return text if len(text) <= 240 else text[:237] + "..."
+
+
+BACKLOG = {
+    "s14-007": "backlog: import returns typed 501, but real GUI/API export was not exercised (T17a)",
+    "s14-028": "backlog: JSON rows were exercised, not CSV without offset (T17b)",
+}
+
+
+def classify(ident: str, functional: dict, acceptance: dict) -> tuple[str, str]:
+    if ident in BACKLOG:
+        return "FAIL", BACKLOG[ident]
+    row = functional.get(ident)
+    accepted = acceptance.get(ident) or {}
+    if row and row.get("status") == "pass":
+        evidence = row.get("evidence") or {}
+        mode = evidence.get("mode")
+        if mode == "parity":
+            measured = {k: v for k, v in evidence.items() if k != "mode"}
+            if not measured:
+                return "FAIL", "functional: parity claim without a measured value"
+            return "parity", f"functional: parity {compact(measured)}"
+        if mode in EXPECTED_ERROR_MODES:
+            return "unsupported_operation", f"functional: {mode} {compact(evidence)}"
+        return "FAIL", f"functional: unexplained mode {mode!r}"
+    if row and row.get("status") == "pending":
+        category = accepted.get("category")
+        if category in {"parity", "unsupported_operation", "FAIL"}:
+            return category, f"artifact: {accepted.get('evidence', '')}"
+        return "FAIL", "functional: pending with no artifact-backed result"
+    if accepted:
+        category = accepted.get("category", "FAIL")
+        return category, f"artifact: {accepted.get('evidence', '')}"
+    return "FAIL", "no evidence"
+
 
 def main() -> None:
     matrix = json.loads(MATRIX.read_text())
-    acceptance = json.loads(ACCEPTANCE.read_text())
-    records = acceptance["records"]
-    status: dict[str, tuple[str, str]] = {}
+    functional = json.loads(RESULTS.read_text())["results"]
+    acceptance = json.loads(ACCEPTANCE.read_text())["records"]
+
+    rows: list[tuple[dict, str, str]] = []
+    counts = {"parity": 0, "unsupported_operation": 0, "FAIL": 0}
     for item in matrix["items"]:
-        ident = item["id"]
-        row = records[ident]
-        status[ident] = (row["status"], row["evidence"])
-    counts: dict[str, int] = {}
-    for state, _ in status.values():
-        counts[state] = counts.get(state, 0) + 1
+        category, evidence = classify(item["id"], functional, acceptance)
+        counts[category] += 1
+        rows.append((item, category, evidence))
+    assert sum(counts.values()) == 219, counts
+
+    gate_notes = {
+        "gate-001": "point p50 **5.58x** (threshold 1.10x)",
+        "gate-002": "find_limit **1.47x**, find_filter_sort **1.72x** (threshold 1.25x)",
+        "gate-003": "point p50 **5.58x**, point p95 **5.90x** (regression threshold)",
+        "gate-004": "count **2.43x** (fail threshold 2.00x)",
+    }
+
     lines = [
-        "# Appendix B — acceptance report",
+        "# Appendix B — acceptance report (option C)",
         "",
         f"Matrix: `{MATRIX.relative_to(ROOT)}` ({matrix['total']} records).",
-        f"Functional/acceptance evidence: `{ACCEPTANCE.relative_to(ROOT)}` (219 records).",
-        f"Acceptance artifact SHA256: `{hashlib.sha256(ACCEPTANCE.read_bytes()).hexdigest()}`.",
+        f"Primary functional artifact: `{RESULTS.relative_to(ROOT)}` "
+        f"(SHA256 `{hashlib.sha256(RESULTS.read_bytes()).hexdigest()}`).",
+        f"Artifact/log evidence for sections 15-17 and gates: "
+        f"`{ACCEPTANCE.relative_to(ROOT)}` "
+        f"(SHA256 `{hashlib.sha256(ACCEPTANCE.read_bytes()).hexdigest()}`).",
         "",
         "## Summary",
         "",
-        f"- PASS: **{counts.get('PASS', 0)}**",
-        f"- FAIL: **{counts.get('FAIL', 0)}**",
-        f"- PASS/FAIL threshold gates: 5 global gate rows are listed in the matrix.",
+        "| category | count |",
+        "|---|---:|",
+        f"| parity | **{counts['parity']}** |",
+        f"| unsupported_operation | **{counts['unsupported_operation']}** |",
+        f"| FAIL | **{counts['FAIL']}** |",
+        f"| **total** | **{sum(counts.values())}** |",
         "",
-        "All sections 1-17 and the 5 global threshold rows have recorded evidence.",
+        "Classification is mechanical: `parity` requires a functional parity mode",
+        "with a non-empty measured value; typed expected-error modes count as",
+        "`unsupported_operation`; pending, empty-parity, unexplained, and failed",
+        "gate rows count as `FAIL`. A row is never counted as parity merely because",
+        "it carries a parity label.",
         "",
-        "## Reproduce",
+        "## Original single-store gate baseline",
         "",
-        "```sh",
-        "python3 scripts/appendix_b_harness.py --rows 1000000 --out data/appendix-b/functional-results-1m.json",
-        "python3 scripts/parity_gate.py --docs 20000 --runs 3",
-        "python3 scripts/shard_parity_gate.py --ingest none --work data/perf-1m --collection docs --runs 3 --sample 10 --baseline data/appendix-b/shard-baseline-1m.json --phase0 data/perf-baseline/baseline-warm.json --report-json data/appendix-b/shard-gate-1m.json --report-md data/appendix-b/shard-gate-1m.md --log-dir data/appendix-b/shard-gate-logs",
-        "python3 scripts/collect_appendix_b_evidence.py",
-        "python3 scripts/build_appendix_b_report.py",
-        "```",
+        "Baseline restored unchanged: `data/appendix-b/single-1m-baseline.json`",
+        "(`point_p50_ms=0.005738`, `point_p95_ms=2.706443`,",
+        "`find_limit_ms=0.132506`, `find_filter_sort_ms=258.527243`,",
+        "`count_ms=0.054011`). Thresholds are unchanged. Measured ratios against",
+        "that baseline:",
         "",
-        "SQL/API aggregate benchmarks run with the documented explicit",
-        "`NONODB_AGGREGATE_ALLOW_SCAN=1` fallback because the matrix includes a",
-        "filtered `$match` + `$group` case. This is benchmark-only; the default",
-        "storage/query paths elsewhere are unchanged.",
-        "",
-        "The sharded gate baseline in `shard-baseline-1m.json` is the sum (scatter)",
-        "or median (targeted) of the ten 100k single-store shards, matching the",
-        "matrix gate-001 wording `baseline pojedynczego sharda`. It is not a",
-        "logical 1M single-collection baseline.",
-        "",
-        "## Performance evidence",
-        "",
-        "| fixture | operation | result | log |",
-        "|---|---|---:|---|",
-        "| 1M / 10 shards | point p50/p95/p99 | 0.270 / 0.493 / 16.363 ms | `data/appendix-b/s17-001-004-shard-1m.log` |",
-        "| 1M / 10 shards | find_limit_100 | 1.056 ms | same |",
-        "| 1M / 10 shards | find_sort_skip | 1074.297 ms | same |",
-        "| 1M / 10 shards | count / $group | 0.226 / 44.613 ms | same |",
-        "| 100M / 10 shards | point p50/p95/p99 | 0.014 / 0.022 / 12.654 ms | `data/appendix-b/s17-001-004-shard-100m.log` |",
-        "| 100M / 10 shards | find_limit_100 / find_sort_skip | 19.329 / 86927.599 ms | same |",
-        "| 100M / 10 shards | count / $group | 25.986 / 325.690 ms | same |",
-        "| 1M/100M sharded write | insert_many 800 docs | 69.174 / 10.742 ms | `s17-006-007-shard-write.log`, `s17-005-007-shard-write-100m.log` |",
-        "| 1M/100M sharded write | update / delete single | p50 0.940/0.842 and 1.075/1.085 ms | same |",
-        "| 1M/100M sharded write | index build | 3178.226 / 246707.747 ms | same |",
-        "| 10M single | find_limit 100 p50 | 0.956 ms | `data/appendix-b/s17-013-single-find-10m.log` |",
-        "| 10M single | $group scan | 3254.876 ms | `data/appendix-b/s17-013-single-agg-10m.log` |",
-        "| 100M / 10 shards | find_limit 100 p50 | 15.377 ms | `data/appendix-b/s17-013-shard-100m-find100.log` |",
-        "| 100M / 10 shards | $group sidecar | 316.318 ms | same |",
-        "",
-        "### `find_limit` 1.24x",
-        "",
-        "The 1.24x figure is the 100M segment-migration read ratio, not a FAIL:",
-        "`docs/sharding-perf-baseline.md` records find_limit 10 at 15.981 ms before",
-        "migration and 18.649–19.826 ms after (1.17–1.24x). It is inside the 1.25x",
-        "scatter/merge gate. The cost is ten per-shard bounded scans plus the k-way",
-        "merge and a cold segment reader; the current run measured 15.341 ms.",
-        "",
-        "## Coverage evidence",
-        "",
-        "| row | evidence |",
-        "|---|---|",
-        "| s16-007 | `sharded_interrupted_batch_can_resume_after_reopen` |",
-        "| s16-008 | `sharded_insert_many_partial_failure_can_be_retried` |",
-        "| s16-009 | `sharded_shard_key_change_is_rejected_in_place` |",
-        "| s16-010 | `sharded_add_or_remove_shard_requires_a_new_catalog` |",
-        "| s17-011 | `data/appendix-b/s17-011-resources.log` + `s17-011-disk.log` |",
-        "| s17-013 | `data/appendix-b/s17-013-*.log` |",
-        "",
-        "## Per-record status",
-        "",
-        "| id | section | capability | status | evidence |",
-        "|---|---:|---|---|---|",
+        "| row | measured ratio | result |",
+        "|---|---:|---|",
     ]
-    for item in matrix["items"]:
-        state, evidence = status[item["id"]]
+    for ident, note in gate_notes.items():
+        lines.append(f"| {ident} | {note} | **FAIL** |")
+    lines.extend(
+        [
+            "",
+            "`gate-005` (OOM/timeout/wrong result/partial commit) records the",
+            "separate no-marker check; it does not turn the performance gate green.",
+            "",
+            "The sharded performance work is deferred to a separate goal. This goal",
+            "does not redefine the baseline, move the gate rows to `[~]`, or change",
+            "the thresholds.",
+            "",
+            "## Reproduce",
+            "",
+            "```sh",
+            "python3 scripts/appendix_b_harness.py --rows 1000000 --out data/appendix-b/functional-results-1m.json",
+            "python3 scripts/collect_appendix_b_evidence.py",
+            "python3 scripts/build_appendix_b_report.py",
+            "```",
+            "",
+            "## Per-record classification",
+            "",
+            "| id | section | capability | category | measured evidence |",
+            "|---|---:|---|---|---|",
+        ]
+    )
+    for item, category, evidence in rows:
         lines.append(
             f"| {item['id']} | {item.get('section') or 'gate'} | "
-            f"{item['capability']} | **{state}** | {evidence} |"
+            f"{item['capability']} | **{category}** | {evidence} |"
         )
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    # Tick verified Appendix B checkboxes in source order. FAIL rows stay open.
-    source = SOURCE.read_text(encoding="utf-8")
-    appendix_start = source.index("## Appendix B")
-    appendix_end = source.index("## Znane słabe punkty", appendix_start)
-    head, body, tail = source[:appendix_start], source[appendix_start:appendix_end], source[appendix_end:]
-    ids = iter([row["id"] for row in matrix["items"]])
-    out_lines = []
-    for line in body.splitlines(keepends=True):
-        if line.startswith("- [ ] "):
-            ident = next(ids)
-            if status[ident][0] == "PASS":
-                line = line.replace("- [ ] ", "- [x] ", 1)
-        out_lines.append(line)
-    SOURCE.write_text(head + "".join(out_lines) + tail, encoding="utf-8")
-    print(f"report: {REPORT.relative_to(ROOT)}")
-    print(f"PASS={counts.get('PASS', 0)} FAIL={counts.get('FAIL', 0)}")
+    print(
+        f"report: {REPORT.relative_to(ROOT)} "
+        f"parity={counts['parity']} "
+        f"unsupported_operation={counts['unsupported_operation']} "
+        f"FAIL={counts['FAIL']}"
+    )
 
 
 if __name__ == "__main__":

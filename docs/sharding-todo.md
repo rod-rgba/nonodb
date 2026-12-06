@@ -459,12 +459,14 @@ Dla każdej funkcji obowiązują dwa testy:
   brak OOM, timeoutu i niekontrolowanego fan-outu.
 
 Progi egzekwowane przez `scripts/shard_parity_gate.py` (`compare_value`);
-stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3`, failures=0):
+stan bieżący — **niespełnione** względem oryginalnego baseline'u single-store.
+Raport pokazuje gate-001..004 jako jawny FAIL; optymalizacja wydajności sharded
+jest osobnym celem, bez redefiniowania baseline'u ani progów:
 
-- [x] targeted single-shard: mediana ≤ 1.10x baseline pojedynczego sharda (single-store per shard),
-- [x] scatter/merge: ≤ 1.25x sumy baseline’ów shardów,
-- [x] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia,
-- [x] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy,
+- [ ] targeted single-shard: mediana ≤ 1.10x baseline single-store,
+- [ ] scatter/merge: ≤ 1.25x sumy baseline’ów shardów,
+- [ ] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia,
+- [ ] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy,
 - [x] każdy OOM, timeout, błędny wynik lub cichy partial commit = fail.
 
 ### 1. CRUD i podstawowe zapytania
@@ -688,7 +690,7 @@ stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3
 - [~] Collection Metrics — F/P. — nie wspierane: `unsupported_operation`
 - [~] Collection Settings — F/P. — nie wspierane: `unsupported_operation`
 - [~] Collection History — F/P. — nie wspierane: `unsupported_operation`
-- [x] Collection Export JSON/CSV — F/P; bez offsetu.
+- [ ] Collection Export JSON/CSV — F/P; bez offsetu. — backlog GUI: realny CSV bez offsetu (T17b).
 - [~] Collection Import JSON/NDJSON/CSV — F/P. — nie wspierane: `unsupported_operation`
 - [~] Bulk delete / bulk set field — F/P; batch po `_id`. — nie wspierane: `cross_shard`
 
@@ -753,9 +755,9 @@ Dla 10M i 100M, per shard i logical, cold/warm:
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,
       `index_query/descending_ts` 1.017x; nested `$unset` i backup reopen
       przechodzą. Dowody: `docs/appendix-b-report.md`.
-- [ ] 134 pozycje Appendix B to jawny typed brak wsparcia na sharded (`[~]`).
-      W akceptacji Appendix B jest to dopuszczalny PASS; w programie parity
-      pozostaje backlogiem — patrz `docs/sharded-parity-program.md`.
+- [ ] 143 pozycje Appendix B to jawny typed brak wsparcia na sharded (`[~]`).
+      W raporcie option C są liczone jako `unsupported_operation`, nie jako PASS;
+      w programie parity pozostają backlogiem — patrz `docs/sharded-parity-program.md`.
 - [ ] **`vault-000` — vault poza zakresem akceptacji do synchronizacji z
       `upstream/main`.** Ten branch ma stary model (szyfrowanie całego
       dokumentu, brak `field_vault.rs`); `upstream/main` ma **per-field
