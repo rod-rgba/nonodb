@@ -22,6 +22,7 @@ NO_SHARDED_PATH = {
     2: {"lookup", "explain_lookup", "explain", "cursor_aggregate", "watch"},
     3: {"sql", "explain_sql", "$lookup cross-shard", "rollupy timeseries"},
     4: {
+        "unique index",
         "create_text_index", "drop_text_index", "list_text_indexes",
         "create_fuzzy_index", "drop_fuzzy_index", "list_fuzzy_indexes",
         "create_vector_index", "drop_vector_index", "list_vector_indexes",
@@ -33,7 +34,7 @@ NO_SHARDED_PATH = {
     7: None,
     8: None,
     9: None,
-    10: {"resize_map"},
+    10: {"resize_map", "database_stats", "get_quota", "set_quota", "sync", "map_info"},
     11: {
         "/v1/backups", "/v1/backups/jobs", "/v1/backups/jobs/:id/run",
         "/v1/backups/keygen, /secret", "/v1/import",
@@ -49,7 +50,8 @@ NO_SHARDED_PATH = {
         "listDatabases, dbStats, collStats", "Transakcje cross-shard",
     },
     14: {
-        "Playground SQL", "Database export/import", "Backups", "Import",
+        "Playground SQL", "Dashboard", "Storage", "Database settings",
+        "Database export/import", "Backups", "Import",
         "Eventing", "Streams", "Graph", "Replication", "Cluster",
         "Collection Changes", "Collection Search", "Collection Metrics",
         "Collection Settings", "Collection History",
@@ -99,10 +101,11 @@ def main() -> None:
             section = int(heading.group(1))
             title = heading.group(2).strip()
             continue
-        if not line.startswith("- [ ] "):
+        checkbox = re.match(r"^- \[([ x~])\] (.*)$", line)
+        if not checkbox:
             continue
 
-        raw = clean(line[6:])
+        raw = clean(checkbox.group(2))
         if section is None:
             # The five global gate thresholds are part of Appendix B's 219
             # checkboxes but are not one of the 17 feature sections.

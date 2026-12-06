@@ -332,19 +332,50 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "paths": [
-          "/metrics",
-          "/metrics/prometheus"
-        ]
+        "sharded_metrics": {
+          "buckets": 15627,
+          "collection": "sharded",
+          "data_bytes": 10501210,
+          "id_bytes": 46000038,
+          "open_bytes": 4899,
+          "rows": 1000002,
+          "sealed_bytes": 10496311,
+          "sharded": true,
+          "shards": 3
+        }
       }
     },
     "s11-003": {
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "paths": [
-          "/v1/capabilities"
-        ]
+        "sharding": {
+          "aggregate": false,
+          "async_index_jobs": false,
+          "backup_includes_shards": false,
+          "bulk_by_ids": false,
+          "create_collection": true,
+          "cross_shard_writes": false,
+          "cursor_pagination": false,
+          "enabled": true,
+          "global_sort": true,
+          "global_unique_indexes": false,
+          "graph": false,
+          "max_shards": 64,
+          "offset_pagination": "unsupported_for_scatter",
+          "point_ops": true,
+          "profiles": [
+            "columnar"
+          ],
+          "replication_catalog_metadata": false,
+          "restore_validates_catalog": false,
+          "search": false,
+          "shard_keys": [
+            "hash"
+          ],
+          "sql": false,
+          "streams": false
+        }
       }
     },
     "s11-004": {

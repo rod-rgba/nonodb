@@ -1646,6 +1646,14 @@ async fn metrics_handler(
     let mut snapshot = metrics::snapshot();
     let mut columnar = Vec::new();
     for name in state.store.collections().unwrap_or_default() {
+        if state
+            .store
+            .sharded_names()
+            .unwrap_or_default()
+            .contains(&name)
+        {
+            continue;
+        }
         if let Ok(Some(stats)) = state.store.columnar_stats(&name) {
             columnar.push(json!({
                 "collection": name,
@@ -1660,6 +1668,23 @@ async fn metrics_handler(
                 "sealed_bytes": stats.sealed_bytes,
                 "id_bytes": stats.id_bytes,
             }));
+        }
+    }
+    for name in state.store.sharded_names().unwrap_or_default() {
+        if let Ok(collection) = crate::sharding::cached_sharded(state.store.env().path(), &name) {
+            if let Ok(stats) = collection.stats() {
+                columnar.push(json!({
+                    "collection": name,
+                    "sharded": true,
+                    "shards": stats.shards,
+                    "rows": stats.rows,
+                    "buckets": stats.buckets,
+                    "data_bytes": stats.data_bytes,
+                    "open_bytes": stats.open_bytes,
+                    "sealed_bytes": stats.sealed_bytes,
+                    "id_bytes": stats.id_bytes,
+                }));
+            }
         }
     }
     if let Some(object) = snapshot.as_object_mut() {
@@ -1793,6 +1818,27 @@ async fn prometheus_handler(
     }
     let role = replicator::role();
     let mut body = metrics::prometheus();
+    for name in state.store.sharded_names().unwrap_or_default() {
+        if let Ok(collection) = crate::sharding::cached_sharded(state.store.env().path(), &name) {
+            if let Ok(stats) = collection.stats() {
+                let fields = [
+                    ("nonodb_columnar_rows", stats.rows),
+                    ("nonodb_columnar_buckets", stats.buckets),
+                    ("nonodb_columnar_data_bytes", stats.data_bytes),
+                    ("nonodb_columnar_open_bytes", stats.open_bytes),
+                    ("nonodb_columnar_sealed_bytes", stats.sealed_bytes),
+                    ("nonodb_columnar_id_bytes", stats.id_bytes),
+                ];
+                for (metric, value) in fields {
+                    body.push_str(&format!(
+                        "{metric}{{collection=\"{}\"}} {value}\n",
+                        name.replace('\\', "\\\\").replace('"', "\\\"")
+                    ));
+                }
+            }
+        }
+    }
+
     metrics::append_stream_metrics(&mut body, &stream_rows);
     metrics::append_replication_metrics(
         &mut body,
@@ -1805,6 +1851,14 @@ async fn prometheus_handler(
         &acks,
     );
     for name in state.store.collections().unwrap_or_default() {
+        if state
+            .store
+            .sharded_names()
+            .unwrap_or_default()
+            .contains(&name)
+        {
+            continue;
+        }
         if let Ok(Some(stats)) = state.store.columnar_stats(&name) {
             let fields = [
                 ("nonodb_columnar_rows", stats.rows),

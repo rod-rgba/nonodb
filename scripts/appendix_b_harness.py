@@ -328,6 +328,21 @@ def http_cases(h: Harness) -> None:
             get(path, 200)
         h.record(item, "pass", {"mode": "parity", "paths": paths})
 
+    metrics_json = get("/metrics", 200).json()
+    sharded_metrics = [
+        item
+        for item in metrics_json.get("columnar_collections", [])
+        if item.get("collection") == "sharded" and item.get("sharded") is True
+    ]
+    assert sharded_metrics and sharded_metrics[0].get("sharded") is True, metrics_json
+    assert sharded_metrics[0].get("shards") == 3, sharded_metrics[0]
+    prometheus = get("/metrics/prometheus", 200).text
+    assert 'collection="sharded"' in prometheus, prometheus[:500]
+    h.record("s11-002", "pass", {"mode": "parity", "sharded_metrics": sharded_metrics[0]})
+    capabilities = get("/v1/capabilities", 200).json()
+    assert capabilities["features"]["sharding"]["enabled"] is True, capabilities
+    h.record("s11-003", "pass", {"mode": "parity", "sharding": capabilities["features"]["sharding"]})
+
     auth = get("/v1/auth", 400)
     assert auth.json()["error"]["code"] == "auth_disabled", auth.text
     h.record("s11-006", "pass", {"mode": "parity", "path": "/v1/auth"})

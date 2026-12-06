@@ -126,7 +126,7 @@ def main() -> int:
     parity_ok = "Failures: 0" in text("parity-gate-summary.md")
     no_oom = not any(
         marker in text(name)
-        for name in ("s17-001-004-shard-1m.log", "s17-001-004-shard-100m.log", "s17-006-007-shard-write.log")
+        for name in ("s17-001-004-shard-1m.log", "s17-001-004-shard-100m.log", "s17-006-007-shard-write.log", "s17-005-007-shard-write-100m.log")
         for marker in ("OOM", "out of memory", "timed out", "timeout", "panicked")
     )
     gate5_ok = gate_ok and not shard_gate.get("failures") and workspace_ok and parity_ok and no_oom
