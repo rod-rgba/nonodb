@@ -48,6 +48,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert!(coll.find_by_key(id)?.is_some());
         points.push(ms(started.elapsed()));
     }
+    let lookup_sample: usize = std::env::var("SINGLE_BENCH_LOOKUP_SAMPLE")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(1_000);
+    let lookup_ids: Vec<String> = coll
+        .find(&FindQuery {
+            filter: json!({}),
+            limit: Some(lookup_sample),
+            ..Default::default()
+        })?
+        .into_iter()
+        .filter_map(|document| document["_id"].as_str().map(str::to_string))
+        .collect();
+    let mut lookups = Vec::with_capacity(lookup_ids.len());
+    for id in &lookup_ids {
+        let started = Instant::now();
+        let rows = coll.lookup("_id", &[json!(id)], None)?;
+        assert!(rows.first().is_some_and(Option::is_some));
+        lookups.push(ms(started.elapsed()));
+    }
     let mut filtered = Vec::new();
     for _ in 0..3 {
         let started = Instant::now();
@@ -57,8 +78,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             limit: Some(100),
             ..Default::default()
         })?;
-        assert!(!rows.is_empty());
-        filtered.push(ms(started.elapsed()));
+        if std::env::var("SINGLE_BENCH_SKIP_FILTER").ok().as_deref() != Some("1") {
+            assert!(!rows.is_empty());
+            filtered.push(ms(started.elapsed()));
+        }
     }
     println!(
         "{}",
@@ -68,6 +91,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "point_p50_ms": median(points.clone()),
             "point_p95_ms": p95(points),
             "find_limit_ms": median(find),
+            "lookup_p50_ms": median(lookups.clone()),
+            "lookup_p95_ms": p95(lookups),
+            "lookup_n": lookup_ids.len(),
             "find_filter_sort_ms": median(filtered),
         })
     );

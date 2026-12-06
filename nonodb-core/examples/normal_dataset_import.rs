@@ -9,6 +9,7 @@
 use std::time::Instant;
 
 use nonodb_core::columnar::Settings as ColumnarSettings;
+use nonodb_core::shard::{ShardOptions, ShardedCollection};
 use nonodb_core::{CollectionProfile, Store};
 use serde_json::{json, Value};
 
@@ -49,6 +50,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(64usize * 1024 * 1024 * 1024);
+    if profile == "sharded" {
+        let sharded = ShardedCollection::create(
+            dir,
+            name,
+            ShardOptions {
+                shards: 10,
+                map_size,
+                settings: ColumnarSettings::default(),
+                ..Default::default()
+            },
+        )?;
+        let started = Instant::now();
+        let mut written = 0usize;
+        while written < docs {
+            let end = (written + batch).min(docs);
+            let rows: Vec<Value> = (written..end).map(doc).collect();
+            sharded.insert_many(&rows)?;
+            written = end;
+            if written % 1_000_000 < batch {
+                eprintln!(
+                    "imported {written} docs in {:.1}s",
+                    started.elapsed().as_secs_f64()
+                );
+            }
+        }
+        let stats = sharded.stats()?;
+        println!(
+            "done: {written} docs in {:.1}s, shards={} rows={} data_bytes={}",
+            started.elapsed().as_secs_f64(),
+            stats.shards,
+            stats.rows,
+            stats.data_bytes
+        );
+        return Ok(());
+    }
+
     let store = Store::open_with_map_size(dir, map_size)?;
     if store.collections()?.iter().any(|existing| existing == name) {
         return Err(format!("collection {name} already exists").into());

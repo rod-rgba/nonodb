@@ -756,3 +756,204 @@ fn sharded_add_or_remove_shard_requires_a_new_catalog() {
     // operation, never an in-place catalog mutation.
     assert_eq!(added.count(&json!({})).unwrap(), 15);
 }
+
+#[test]
+fn sharded_lookup_matches_single_on_ten_shards() {
+    let root = tempfile::tempdir().unwrap();
+    let sharded = ShardedCollection::create(root.path(), "docs", options(10)).unwrap();
+    let single_dir = root.path().join("single");
+    let single_store = Store::open_with_map_size(&single_dir, options(10).map_size).unwrap();
+    let single = single_store
+        .create_columnar_collection("docs", &nonodb_core::columnar::Settings::default())
+        .unwrap();
+
+    let mut values = Vec::new();
+    for index in 0..250 {
+        let id = format!("lookup-{index:03}");
+        let row = json!({
+            "_id": id,
+            "n": index,
+            "text": if index % 3 == 0 { "paid" } else { "other" },
+            "nested": {"a": index % 5, "b": [index, index + 1]},
+            "flag": index % 2 == 0,
+        });
+        single.insert_one(row.clone()).unwrap();
+        sharded.insert_one(row).unwrap();
+        values.push(Value::String(format!("lookup-{index:03}")));
+    }
+    values.push(Value::String("lookup-003".into()));
+    values.push(Value::String("missing".into()));
+
+    let by = vec!["_id".to_string()];
+    let (single_rows, single_stats) = single.lookup_fields_report(&by, &values, None).unwrap();
+    let (sharded_rows, sharded_stats) = sharded.lookup_fields_report(&by, &values, None).unwrap();
+    assert_eq!(sharded_rows, single_rows);
+    assert_eq!(sharded_stats.found, single_stats.found);
+    assert_eq!(sharded_stats.missing, single_stats.missing);
+    assert_eq!(sharded_stats.selected_index, "_id_");
+    assert!(sharded_stats.primary);
+    assert_eq!(sharded_rows.len(), 252);
+    assert_eq!(sharded_rows[3], sharded_rows[250]);
+    assert!(sharded_rows[251].is_none());
+
+    let too_many = vec![Value::String("lookup-000".into()); nonodb_core::MAX_LOOKUP_VALUES + 1];
+    assert!(matches!(
+        sharded.lookup_fields_report(&by, &too_many, None),
+        Err(Error::Query(message)) if message.contains("10000")
+    ));
+}
+
+#[test]
+fn sharded_lookup_enforces_global_64_mib_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let sharded = ShardedCollection::create(root.path(), "docs", options(10)).unwrap();
+    let payload = "x".repeat(1_024_000);
+    let mut values = Vec::new();
+    // 66 distinct ~1 MiB documents exceed 64 MiB only if the limit is
+    // enforced after merging shard results, not independently per shard.
+    for index in 0..66 {
+        let id = format!("large-{index:02}");
+        sharded
+            .insert_one(json!({"_id": id, "payload": payload}))
+            .unwrap();
+        values.push(Value::String(format!("large-{index:02}")));
+    }
+    let error = sharded
+        .lookup("_id", &values, None)
+        .expect_err("global lookup budget must reject the merged payload");
+    assert!(
+        matches!(error, Error::ResultTooLarge(bytes, limit) if bytes > limit),
+        "{error}"
+    );
+}
+
+#[test]
+fn sharded_find_and_modify_is_shard_atomic_and_upserts() {
+    let root = tempfile::tempdir().unwrap();
+    let sharded = ShardedCollection::create(root.path(), "docs", options(5)).unwrap();
+    sharded.insert_one(doc("fm-1", 1)).unwrap();
+
+    let before = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"_id": "fm-1"}),
+            update: Some(&json!({"$set": {"v": 2}})),
+            sort: &[],
+            new: false,
+            upsert: false,
+            remove: false,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap();
+    assert_eq!(before.value.as_ref().unwrap()["v"], 1);
+    assert_eq!(before.matched, 1);
+    assert_eq!(before.modified, 1);
+
+    let after = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"_id": "fm-1"}),
+            update: Some(&json!({"$set": {"v": 3}})),
+            sort: &[],
+            new: true,
+            upsert: false,
+            remove: false,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap();
+    assert_eq!(after.value.as_ref().unwrap()["v"], 3);
+
+    let upsert = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"_id": "fm-new"}),
+            update: Some(&json!({"$set": {"v": 9}})),
+            sort: &[],
+            new: true,
+            upsert: true,
+            remove: false,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap();
+    assert_eq!(upsert.upserted_id.as_deref(), Some("fm-new"));
+    assert_eq!(sharded.find_by_key("fm-new").unwrap().unwrap()["v"], 9);
+
+    let generated = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"v": 11}),
+            update: Some(&json!({"$set": {"v": 11}})),
+            sort: &[],
+            new: true,
+            upsert: true,
+            remove: false,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap();
+    let id = generated.upserted_id.expect("upsert assigns an id");
+    assert_eq!(sharded.find_by_key(&id).unwrap().unwrap()["v"], 11);
+
+    let removed = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"_id": "fm-1"}),
+            update: None,
+            sort: &[],
+            new: false,
+            upsert: false,
+            remove: true,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap();
+    assert_eq!(removed.value.as_ref().unwrap()["v"], 3);
+    assert!(sharded.find_by_key("fm-1").unwrap().is_none());
+
+    let error = sharded
+        .find_and_modify(&nonodb_core::FindAndModifyOptions {
+            filter: &json!({"v": 9}),
+            update: Some(&json!({"$set": {"v": 10}})),
+            sort: &[],
+            new: false,
+            upsert: false,
+            remove: false,
+            array_filters: &[],
+            projection: None,
+        })
+        .unwrap_err();
+    assert!(
+        matches!(&error, Error::ShardedUnsupported { operation, .. } if operation == "find_and_modify"),
+        "{error}"
+    );
+}
+
+#[test]
+fn sharded_history_and_get_version_merge_one_timeline() {
+    let root = tempfile::tempdir().unwrap();
+    let mut sharded = ShardedCollection::create(root.path(), "docs", options(5)).unwrap();
+    sharded.set_history(10).unwrap();
+    sharded.insert_one(doc("hist-1", 1)).unwrap();
+    sharded
+        .update(&json!({"_id": "hist-1"}), &json!({"$set": {"v": 2}}), false)
+        .unwrap();
+    sharded
+        .update(&json!({"_id": "hist-1"}), &json!({"$set": {"v": 3}}), false)
+        .unwrap();
+
+    let history = sharded.history("hist-1", None, true).unwrap();
+    assert_eq!(history.len(), 3);
+    assert_eq!(history[0].op, "update");
+    assert_eq!(history[0].doc.as_ref().unwrap()["v"], 3);
+    assert_eq!(history[2].op, "insert");
+    assert!(history.windows(2).all(|pair| pair[0].rev >= pair[1].rev));
+
+    let expected = history[1].clone();
+    let version = sharded
+        .get_version("hist-1", expected.rev)
+        .unwrap()
+        .expect("exact revision");
+    assert_eq!(version, expected);
+
+    let page = sharded.history("hist-1", Some(2), false).unwrap();
+    assert_eq!(page.len(), 2);
+    assert!(page.iter().all(|entry| entry.doc.is_none()));
+}

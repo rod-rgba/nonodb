@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 use nonodb_core::shard::{ShardCatalog, ShardKey, ShardedCollection};
 use nonodb_core::{CollectionProfile, FindQuery, IndexSpec, Store};
 
-use crate::protocol::{ApiError, Request};
+use crate::protocol::{ApiError, LookupBy, Request};
 
 /// Default cap for a single logical collection. Matches the contract env.
 pub const DEFAULT_SHARD_MAX_COUNT: usize = 64;
@@ -189,14 +189,9 @@ pub struct UnsupportedSpec {
 /// create validation that is explicitly handled elsewhere.
 pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
     let spec = match op {
-        // P0-3 point surface is wired below. Cross-shard filters are rejected
-        // by `ShardedCollection`; find/count may scatter-gather.
-        "lookup" | "explain_lookup" | "history" | "get_version" | "find_and_modify" => {
-            UnsupportedSpec {
-                group: "point_read",
-                reason: "sharded_point_reader_not_wired",
-            }
-        }
+        // Point surface is wired in `try_execute`; only `write_batch` below
+        // must stay rejected because a shard-scoped transaction cannot make a
+        // cross-shard batch atomic.
         // Multi-write must not ride on the point-read path: a shard-scoped
         // reader would silently accept a non-atomic cross-shard batch.
         "write_batch" => UnsupportedSpec {
@@ -525,6 +520,78 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
     let collection = cached_sharded(store.env().path(), coll)?;
 
     let value = match req {
+        Request::Lookup {
+            by,
+            values,
+            fields,
+            projection,
+            ..
+        } => {
+            let started = std::time::Instant::now();
+            let by = by
+                .clone()
+                .unwrap_or(LookupBy::Field("_id".to_string()))
+                .into_fields();
+            let projection = crate::lookup_projection(fields.as_deref(), projection.as_ref())?;
+            let report = collection.lookup_fields_report(&by, values, projection.as_ref());
+            crate::lookup_response(coll, &by, report, started.elapsed(), false)?
+        }
+        Request::ExplainLookup {
+            by,
+            values,
+            fields,
+            projection,
+            ..
+        } => {
+            let started = std::time::Instant::now();
+            let by = by
+                .clone()
+                .unwrap_or(LookupBy::Field("_id".to_string()))
+                .into_fields();
+            let projection = crate::lookup_projection(fields.as_deref(), projection.as_ref())?;
+            let report = collection.lookup_fields_report(&by, values, projection.as_ref());
+            crate::lookup_response(coll, &by, report, started.elapsed(), true)?
+        }
+        Request::FindAndModify {
+            filter,
+            update,
+            sort,
+            new,
+            upsert,
+            remove,
+            array_filters,
+            projection,
+            ..
+        } => {
+            let outcome = collection.find_and_modify(&nonodb_core::FindAndModifyOptions {
+                filter,
+                update: update.as_ref(),
+                sort,
+                new: *new,
+                upsert: *upsert,
+                remove: *remove,
+                array_filters,
+                projection: projection.as_ref(),
+            })?;
+            json!({
+                "value": outcome.value,
+                "matched": outcome.matched,
+                "modified": outcome.modified,
+                "upserted_id": outcome.upserted_id,
+            })
+        }
+        Request::History {
+            id,
+            limit,
+            include_docs,
+            ..
+        } => json!({
+            "revisions": collection.history(id, *limit, *include_docs)?
+        }),
+        Request::GetVersion { id, version, .. } => {
+            let entry = collection.get_version(id, *version)?;
+            serde_json::to_value(entry).map_err(nonodb_core::Error::from)?
+        }
         Request::Find {
             filter,
             projection,
@@ -804,6 +871,41 @@ mod tests {
         let out = try_execute(&store, &find).unwrap().unwrap();
         assert_eq!(out.as_array().unwrap().len(), 1);
 
+        let lookup: Request = serde_json::from_value(json!({
+            "op": "lookup",
+            "coll": "docs",
+            "values": ["doc-1", "missing"]
+        }))
+        .unwrap();
+        let out = try_execute(&store, &lookup).unwrap().unwrap();
+        assert_eq!(out["found"], 1);
+        assert_eq!(out["results"].as_array().unwrap().len(), 2);
+        assert_eq!(out["results"][0]["_id"], "doc-1");
+        assert!(out["results"][1].is_null());
+
+        let explain: Request = serde_json::from_value(json!({
+            "op": "explain_lookup",
+            "coll": "docs",
+            "values": ["doc-1", "missing"]
+        }))
+        .unwrap();
+        let out = try_execute(&store, &explain).unwrap().unwrap();
+        assert_eq!(out["selected_index"], "_id_");
+        assert_eq!(out["found"], 1);
+        assert_eq!(out["missing"], 1);
+
+        let fam: Request = serde_json::from_value(json!({
+            "op": "find_and_modify",
+            "coll": "docs",
+            "filter": {"_id": "doc-1"},
+            "update": {"$set": {"n": 5}},
+            "new": true
+        }))
+        .unwrap();
+        let out = try_execute(&store, &fam).unwrap().unwrap();
+        assert_eq!(out["value"]["n"], 5);
+        assert_eq!(out["modified"], 1);
+
         let count: Request = serde_json::from_value(json!({
             "op": "count",
             "coll": "docs",
@@ -812,6 +914,18 @@ mod tests {
         .unwrap();
         let out = try_execute(&store, &count).unwrap().unwrap();
         assert_eq!(out["count"], 1);
+
+        let write_batch: Request = serde_json::from_value(json!({
+            "op": "write_batch",
+            "ops": []
+        }))
+        .unwrap();
+        let err = preflight_request(&store, &write_batch).unwrap_err();
+        assert_eq!(err.code, "unsupported_operation");
+        assert_eq!(
+            err.details.as_ref().and_then(|value| value.get("reason")),
+            Some(&Value::String("cross_shard_atomicity_not_wired".into()))
+        );
 
         let update: Request = serde_json::from_value(json!({
             "op": "update",
@@ -947,6 +1061,16 @@ mod tests {
             let err = ApiError::new("unsupported_operation", "x");
             assert_eq!(err.code, "unsupported_operation");
         }
+        assert_eq!(spec("write_batch").group, "multi_write");
+        assert_eq!(
+            spec("write_batch").reason,
+            "cross_shard_atomicity_not_wired"
+        );
+        assert!(unsupported_for_op("lookup").is_none());
+        assert!(unsupported_for_op("explain_lookup").is_none());
+        assert!(unsupported_for_op("find_and_modify").is_none());
+        assert!(unsupported_for_op("history").is_none());
+        assert!(unsupported_for_op("get_version").is_none());
         assert!(unsupported_for_op("list_collections").is_none());
         assert!(unsupported_for_op("sync").is_none());
         assert!(unsupported_for_op("insert").is_none());

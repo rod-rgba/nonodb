@@ -1,0 +1,84 @@
+{
+  "schema": "nono.t2_point_reader_lookup_1m.v1",
+  "status": "PASS",
+  "dataset": {
+    "documents": 1000000,
+    "shards": 10,
+    "generator": "nonodb-core/examples/normal_dataset_import.rs",
+    "single_path": "data/lookup-single-1m",
+    "sharded_path": "data/lookup-sharded-1m"
+  },
+  "measurement": {
+    "operation": "lookup by _id, one key per call",
+    "samples_per_run": 1000,
+    "runs": 3,
+    "aggregation": "median of per-run p50/p95"
+  },
+  "single_store": {
+    "runs": [
+      {
+        "p50_ms": 0.00906,
+        "p95_ms": 0.01063,
+        "n": 1000,
+        "rows": 1000000
+      },
+      {
+        "p50_ms": 0.006158,
+        "p95_ms": 0.010803,
+        "n": 1000,
+        "rows": 1000000
+      },
+      {
+        "p50_ms": 0.006259,
+        "p95_ms": 0.006849,
+        "n": 1000,
+        "rows": 1000000
+      }
+    ],
+    "p50_ms": 0.006259,
+    "p95_ms": 0.01063
+  },
+  "sharded": {
+    "runs": [
+      {
+        "p50_ms": 0.007,
+        "p95_ms": 0.013,
+        "p99_ms": 0.017,
+        "n": 1000
+      },
+      {
+        "p50_ms": 0.007,
+        "p95_ms": 0.013,
+        "p99_ms": 0.022,
+        "n": 1000
+      },
+      {
+        "p50_ms": 0.007,
+        "p95_ms": 0.013,
+        "p99_ms": 0.021,
+        "n": 1000
+      }
+    ],
+    "p50_ms": 0.007,
+    "p95_ms": 0.013
+  },
+  "ratios": {
+    "p50": 1.1184,
+    "p95": 1.223,
+    "limit": 1.25
+  },
+  "commands": [
+    "TARGET_PROFILE=columnar NONODB_MAP_SIZE=8589934592 ./target/release/examples/normal_dataset_import data/lookup-single-1m docs 1000000 2000",
+    "TARGET_PROFILE=sharded NONODB_MAP_SIZE=8589934592 ./target/release/examples/normal_dataset_import data/lookup-sharded-1m docs 1000000 2000",
+    "SINGLE_BENCH_SKIP_FILTER=1 SINGLE_BENCH_LOOKUP_SAMPLE=1000 ./target/release/examples/single_bench data/lookup-single-1m docs 100",
+    "SHARD_BENCH_LOOKUP_SAMPLE=1000 ./target/release/examples/shard_bench data/lookup-sharded-1m docs 100"
+  ],
+  "logs": [
+    "data/appendix-b/t2-logs/single-1.json",
+    "data/appendix-b/t2-logs/single-2.json",
+    "data/appendix-b/t2-logs/single-3.json",
+    "data/appendix-b/t2-logs/shard-1.log",
+    "data/appendix-b/t2-logs/shard-2.log",
+    "data/appendix-b/t2-logs/shard-3.log"
+  ]
+}

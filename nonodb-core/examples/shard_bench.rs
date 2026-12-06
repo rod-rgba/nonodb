@@ -153,6 +153,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 points.len()
             );
         }
+        let lookup_sample = env_usize("SHARD_BENCH_LOOKUP_SAMPLE", 1_000);
+        let lookup_ids: Vec<String> = docs
+            .find(&FindQuery {
+                filter: json!({}),
+                limit: Some(lookup_sample),
+                ..Default::default()
+            })?
+            .into_iter()
+            .filter_map(|doc| doc["_id"].as_str().map(str::to_string))
+            .collect();
+        let mut lookups = Vec::with_capacity(lookup_ids.len());
+        for id in &lookup_ids {
+            let started = Instant::now();
+            let rows = docs.lookup("_id", &[json!(id)], None)?;
+            assert!(rows.first().is_some_and(Option::is_some), "missing {id}");
+            lookups.push(started.elapsed());
+        }
+        lookups.sort_unstable();
+        if !lookups.is_empty() {
+            println!(
+                "lookup p50={:.3}ms p95={:.3}ms p99={:.3}ms n={}",
+                ms(lookups[lookups.len() / 2]),
+                ms(lookups[(lookups.len() * 95) / 100]),
+                ms(lookups[(lookups.len() * 99) / 100]),
+                lookups.len()
+            );
+        }
+
         let started = Instant::now();
         let rows = docs.find(&FindQuery {
             filter: json!({}),

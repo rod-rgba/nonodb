@@ -302,10 +302,7 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
 
     let unsupported = [
         "batch",
-        "find_and_modify",
         "write_batch",
-        "lookup",
-        "explain_lookup",
         "explain",
         "cursor_aggregate",
         "watch",
@@ -327,8 +324,6 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
         "hybrid_search",
         "reindex",
         "index_status",
-        "history",
-        "get_version",
         "set_collection_history",
         "get_collection_history",
         "set_collection_ttl",

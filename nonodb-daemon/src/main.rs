@@ -5444,7 +5444,7 @@ fn validate_lookup_input(by: &[String], values: &[Value]) -> Result<(), ApiError
     Ok(())
 }
 
-fn lookup_response(
+pub(crate) fn lookup_response(
     coll: &str,
     by: &[String],
     report: nonodb_core::Result<(Vec<Option<Value>>, nonodb_core::LookupStats)>,
@@ -5509,7 +5509,7 @@ fn lookup_response(
     }
 }
 
-fn lookup_projection(
+pub(crate) fn lookup_projection(
     fields: Option<&[String]>,
     projection: Option<&Value>,
 ) -> Result<Option<Value>, ApiError> {

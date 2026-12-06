@@ -5,7 +5,7 @@
 //! module deliberately exposes sharding in the type so callers can see when a
 //! query becomes scatter-gather.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -17,7 +17,10 @@ use serde_json::{json, Map, Value};
 
 use crate::columnar::Settings as ColumnarSettings;
 use crate::error::{Error, Result};
-use crate::{FindQuery, IndexSpec, Store};
+use crate::{
+    FindAndModifyOptions, FindAndModifyOutcome, FindQuery, HistoryEntry, IndexSpec, LookupStats,
+    Store, MAX_LOOKUP_RESPONSE_BYTES, MAX_LOOKUP_VALUES,
+};
 
 const CATALOG_FILE: &str = "catalog.json";
 const CATALOG_LOCK: &str = "CATALOG.lock";
@@ -960,6 +963,256 @@ impl ShardedCollection {
         self.collection(self.shard_for(id))?.find_by_key(id)
     }
 
+    /// Ordered point lookup by `_id` or a unique index.
+    ///
+    /// `_id` keys route to exactly one shard. Other keys are looked up on every
+    /// shard and the first non-null result is kept; local unique indexes cannot
+    /// prove global uniqueness, so callers see deterministic first-shard wins
+    /// rather than a silently duplicated cross-shard answer.
+    pub fn lookup_fields_report(
+        &self,
+        by: &[String],
+        values: &[Value],
+        projection: Option<&Value>,
+    ) -> Result<(Vec<Option<Value>>, LookupStats)> {
+        if by.is_empty() || by.iter().any(String::is_empty) {
+            return Err(Error::Query("lookup field must not be empty".into()));
+        }
+        if values.len() > MAX_LOOKUP_VALUES {
+            return Err(Error::Query(format!(
+                "lookup accepts at most {MAX_LOOKUP_VALUES} values"
+            )));
+        }
+        let mut stats = LookupStats {
+            requested_keys: values.len(),
+            unique_keys: unique_lookup_keys(values),
+            ..LookupStats::default()
+        };
+        if values.is_empty() {
+            return Ok((Vec::new(), stats));
+        }
+        // Single-key point reads are the hot path. Skip the per-shard bucket
+        // allocation entirely: one key routes to exactly one shard.
+        if values.len() == 1 && by.len() == 1 && by[0] == "_id" {
+            if let Some(id) = values[0].as_str() {
+                let (rows, shard_stats) = self
+                    .collection(self.shard_for(id))?
+                    .lookup_fields_report(by, values, projection)?;
+                stats.selected_index = "_id_".into();
+                stats.index_fields = by.to_vec();
+                stats.primary = true;
+                stats.covering = shard_stats.covering;
+                stats.index_include = shard_stats.index_include;
+                stats.index_entries_read = shard_stats.index_entries_read;
+                stats.documents_read = shard_stats.documents_read;
+                stats.bytes_read = shard_stats.bytes_read;
+                let result_bytes =
+                    rows.iter()
+                        .flatten()
+                        .try_fold(0usize, |total, doc| -> Result<usize> {
+                            Ok(total.saturating_add(serde_json::to_vec(doc)?.len()))
+                        })?;
+                if result_bytes > MAX_LOOKUP_RESPONSE_BYTES {
+                    return Err(Error::ResultTooLarge(
+                        result_bytes,
+                        MAX_LOOKUP_RESPONSE_BYTES,
+                    ));
+                }
+                stats.found = rows.iter().filter(|row| row.is_some()).count();
+                stats.missing = rows.len().saturating_sub(stats.found);
+                stats.result_bytes = result_bytes as u64;
+                return Ok((rows, stats));
+            }
+        }
+
+        let mut out = vec![None; values.len()];
+        if by.len() == 1 && by[0] == "_id" && values.iter().all(Value::is_string) {
+            stats.selected_index = "_id_".into();
+            stats.index_fields = by.to_vec();
+            stats.primary = true;
+            let mut by_shard: Vec<Vec<(usize, Value)>> =
+                (0..self.stores.len()).map(|_| Vec::new()).collect();
+            for (position, value) in values.iter().enumerate() {
+                let id = value.as_str().expect("checked string");
+                by_shard[self.shard_for(id)].push((position, value.clone()));
+            }
+            let mut counters = LookupStats::default();
+            for (shard, jobs) in by_shard.into_iter().enumerate() {
+                if jobs.is_empty() {
+                    continue;
+                }
+                let shard_values: Vec<Value> =
+                    jobs.iter().map(|(_, value)| value.clone()).collect();
+                let (rows, shard_stats) =
+                    self.collection(shard)?
+                        .lookup_fields_report(by, &shard_values, projection)?;
+                for ((position, _), row) in jobs.into_iter().zip(rows) {
+                    out[position] = row;
+                }
+                accumulate_lookup_stats(&mut counters, &shard_stats);
+                stats.covering |= shard_stats.covering;
+                stats.index_include = shard_stats.index_include;
+            }
+            stats.index_entries_read = counters.index_entries_read;
+            stats.documents_read = counters.documents_read;
+            stats.bytes_read = counters.bytes_read;
+        } else {
+            let mut counters = LookupStats::default();
+            for shard in 0..self.stores.len() {
+                let (rows, shard_stats) = self
+                    .collection(shard)?
+                    .lookup_fields_report(by, values, projection)?;
+                for (position, row) in rows.into_iter().enumerate() {
+                    if out[position].is_none() {
+                        out[position] = row;
+                    }
+                }
+                if stats.selected_index.is_empty() {
+                    stats.selected_index = shard_stats.selected_index.clone();
+                    stats.index_fields = shard_stats.index_fields.clone();
+                    stats.primary = shard_stats.primary;
+                    stats.covering = shard_stats.covering;
+                    stats.index_include = shard_stats.index_include.clone();
+                }
+                accumulate_lookup_stats(&mut counters, &shard_stats);
+            }
+            stats.index_entries_read = counters.index_entries_read;
+            stats.documents_read = counters.documents_read;
+            stats.bytes_read = counters.bytes_read;
+        }
+
+        let mut result_bytes = 0usize;
+        let mut found = 0usize;
+        for doc in out.iter().flatten() {
+            found = found.saturating_add(1);
+            result_bytes = result_bytes.saturating_add(serde_json::to_vec(doc)?.len());
+        }
+        if result_bytes > MAX_LOOKUP_RESPONSE_BYTES {
+            return Err(Error::ResultTooLarge(
+                result_bytes,
+                MAX_LOOKUP_RESPONSE_BYTES,
+            ));
+        }
+        stats.found = found;
+        stats.missing = out.len().saturating_sub(found);
+        stats.result_bytes = result_bytes as u64;
+        Ok((out, stats))
+    }
+
+    pub fn lookup_fields(
+        &self,
+        by: &[String],
+        values: &[Value],
+        projection: Option<&Value>,
+    ) -> Result<Vec<Option<Value>>> {
+        Ok(self.lookup_fields_report(by, values, projection)?.0)
+    }
+
+    pub fn lookup(
+        &self,
+        by: &str,
+        values: &[Value],
+        projection: Option<&Value>,
+    ) -> Result<Vec<Option<Value>>> {
+        self.lookup_fields(&[by.to_string()], values, projection)
+    }
+
+    /// Atomic find-and-modify inside the shard selected by an exact `_id`.
+    ///
+    /// An upsert without `_id` generates the id first, so the document is
+    /// written to the shard that will route it on the next read. Reads and
+    /// writes that are not pinned to one shard are rejected instead of being
+    /// silently applied to only one of them.
+    pub fn find_and_modify(&self, opts: &FindAndModifyOptions<'_>) -> Result<FindAndModifyOutcome> {
+        let default_id = if let Some(id) = filter_id(opts.filter) {
+            Some(Value::String(id.clone()))
+        } else if opts.upsert {
+            if opts.filter.get("_id").is_some() {
+                return Err(Error::InvalidId);
+            }
+            Some(Value::String(uuid::Uuid::new_v4().to_string()))
+        } else {
+            return Err(Error::ShardedUnsupported {
+                operation: "find_and_modify".into(),
+                reason: "without exact `_id` could match more than one shard".into(),
+            });
+        };
+        let id = default_id
+            .as_ref()
+            .and_then(Value::as_str)
+            .ok_or(Error::InvalidId)?;
+        let shard = self.shard_for(id);
+        let store = &self.stores[shard];
+        let mut wtxn = store.write_txn()?;
+        let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
+        let outcome =
+            collection.find_and_modify_txn_with_id(&mut wtxn, opts, default_id.as_ref())?;
+        wtxn.commit()?;
+        Ok(outcome)
+    }
+
+    /// Document revisions merged across every shard, newest first.
+    ///
+    /// A document routes to one shard, but collecting from all shards keeps the
+    /// timeline correct after an offline re-shard or an import that placed the
+    /// same `_id` in a different shard.
+    pub fn history(
+        &self,
+        id: &str,
+        limit: Option<usize>,
+        include_docs: bool,
+    ) -> Result<Vec<HistoryEntry>> {
+        let mut entries = Vec::new();
+        for shard in 0..self.stores.len() {
+            entries.extend(self.collection(shard)?.history(id, None, include_docs)?);
+        }
+        entries.sort_by(|left, right| {
+            right
+                .rev
+                .cmp(&left.rev)
+                .then_with(|| right.at.cmp(&left.at))
+        });
+        entries.dedup_by(|left, right| {
+            left.rev == right.rev
+                && left.at == right.at
+                && left.op == right.op
+                && left.deleted == right.deleted
+                && left.doc == right.doc
+        });
+        if let Some(limit) = limit {
+            entries.truncate(limit);
+        }
+        Ok(entries)
+    }
+
+    /// One exact revision merged across every shard.
+    pub fn get_version(&self, id: &str, rev: u64) -> Result<Option<HistoryEntry>> {
+        let mut found = None;
+        for shard in 0..self.stores.len() {
+            if let Some(entry) = self.collection(shard)?.get_version(id, rev)? {
+                found = Some(entry);
+                break;
+            }
+        }
+        Ok(found)
+    }
+
+    /// Enables per-shard history and records the same limit in the catalog.
+    ///
+    /// This is the metadata hook T1 will later expose through the daemon. It is
+    /// deliberately `&mut self`: long-lived collection handles cache the history
+    /// setting, so they are reopened after the shard metadata changes.
+    pub fn set_history(&mut self, max_versions: usize) -> Result<()> {
+        for store in &self.stores {
+            store.set_collection_history(&self.catalog.collection, max_versions)?;
+        }
+        self.catalog.history_max_versions = (max_versions > 0).then_some(max_versions);
+        self.catalog.next_version();
+        write_catalog(&self.root, &self.catalog)?;
+        self.collections = persistent_collections(&self.stores, &self.catalog.collection)?;
+        Ok(())
+    }
+
     /// Seals open buckets on every shard.
     pub fn seal(&self) -> Result<usize> {
         let mut total = 0usize;
@@ -1460,6 +1713,22 @@ impl ShardedCollection {
     }
 }
 
+fn unique_lookup_keys(values: &[Value]) -> usize {
+    let mut seen = HashSet::with_capacity(values.len());
+    for value in values {
+        seen.insert(value.to_string());
+    }
+    seen.len()
+}
+
+fn accumulate_lookup_stats(total: &mut LookupStats, shard: &LookupStats) {
+    total.index_entries_read = total
+        .index_entries_read
+        .saturating_add(shard.index_entries_read);
+    total.documents_read = total.documents_read.saturating_add(shard.documents_read);
+    total.bytes_read = total.bytes_read.saturating_add(shard.bytes_read);
+}
+
 /// Returns the document `_id`, assigning the same UUID v4 shape as the
 /// single-collection insert path when it is absent.
 fn ensure_doc_id(doc: &mut Value) -> Result<String> {
@@ -1482,6 +1751,12 @@ fn direct_id(filter: &Value) -> Option<String> {
         return None;
     }
     object.get("_id")?.as_str().map(str::to_string)
+}
+
+/// Exact string `_id` even when the filter has extra predicates. Safe for
+/// routing: all documents with that `_id` live on one shard.
+fn filter_id(filter: &Value) -> Option<String> {
+    filter.as_object()?.get("_id")?.as_str().map(str::to_string)
 }
 
 fn stable_hash(value: &str) -> u64 {
