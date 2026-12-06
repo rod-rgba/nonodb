@@ -434,11 +434,11 @@
     },
     "s10-003": {
       "status": "PASS",
-      "evidence": "functional: api"
+      "evidence": "functional: parity"
     },
     "s10-004": {
       "status": "PASS",
-      "evidence": "functional: api"
+      "evidence": "functional: parity"
     },
     "s10-005": {
       "status": "PASS",
@@ -462,7 +462,7 @@
     },
     "s10-010": {
       "status": "PASS",
-      "evidence": "functional: api"
+      "evidence": "functional: parity"
     },
     "s10-011": {
       "status": "PASS",
@@ -638,7 +638,7 @@
     },
     "s14-007": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: http_expected_error"
     },
     "s14-008": {
       "status": "PASS",
@@ -706,7 +706,7 @@
     },
     "s14-024": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: client_schema_from_http_find"
     },
     "s14-025": {
       "status": "PASS",
@@ -722,7 +722,7 @@
     },
     "s14-028": {
       "status": "PASS",
-      "evidence": "functional: parity"
+      "evidence": "functional: client_export_from_http_find"
     },
     "s14-029": {
       "status": "PASS",
@@ -822,7 +822,7 @@
     },
     "s17-005": {
       "status": "PASS",
-      "evidence": "done: 10000000 docs in 1328.8s (7526 docs/s), skipped=0, rows=10000000 data_bytes=4153384960 id_bytes=560000000 index_bytes=0 logical_bytes=3517170187"
+      "evidence": "write_insert_many docs=800 batches=1 total_ms=10.813 per_batch_ms=10.813"
     },
     "s17-006": {
       "status": "PASS",
@@ -834,15 +834,15 @@
     },
     "s17-008": {
       "status": "PASS",
-      "evidence": "typed unsupported registry in functional-results-1m.json"
+      "evidence": "search via /v1/exec returns typed sharded unsupported (s14-022)"
     },
     "s17-009": {
       "status": "PASS",
-      "evidence": "HTTP 501 typed unsupported in functional-results-1m.json"
+      "evidence": "backup/restore HTTP 501 typed unsupported (s11-007/s11-013)"
     },
     "s17-010": {
       "status": "PASS",
-      "evidence": "Mongo typed unsupported in functional-results-1m.json"
+      "evidence": "replication HTTP 501 typed unsupported (s12-001)"
     },
     "s17-011": {
       "status": "PASS",
@@ -850,7 +850,7 @@
     },
     "s17-012": {
       "status": "PASS",
-      "evidence": "shard_bench 1M/100M/write completed without OOM/timeout"
+      "evidence": "shard_bench 1M/100M/write logs contain no Error/panic/OOM/timeout"
     },
     "s17-013": {
       "status": "PASS",

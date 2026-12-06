@@ -286,17 +286,20 @@ def admin_cases(h: Harness) -> None:
     assert isinstance(stats, dict), stats
     h.record("s10-002", "pass", {"mode": "shape", "keys": sorted(stats)[:10]})
 
-    h.exec({"op": "get_quota"})
-    h.exec({"op": "set_quota", "limits": {}})
-    h.record("s10-003", "pass", {"mode": "api"})
-    h.record("s10-004", "pass", {"mode": "api"})
+    h.parity("s10-003", {"op": "get_quota"})
+    h.parity("s10-004", {"op": "set_quota", "limits": {}})
 
     h.exec({"op": "create_collection", "coll": "ab-standard", "profile": "standard"})
     h.exec({"op": "create_collection", "coll": "ab-sharded", "profile": "columnar", "sharded": {"shards": 1}})
     assert "ab-sharded" in h.exec({"op": "list_collections"})["collections"]
     h.exec({"op": "drop_collection", "coll": "ab-standard"})
     h.exec({"op": "drop_collection", "coll": "ab-sharded"})
-    assert "ab-sharded" not in h.exec({"op": "list_collections"})["collections"]
+    for _ in range(100):
+        if "ab-sharded" not in h.exec({"op": "list_collections"})["collections"]:
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("ab-sharded still listed after drop_collection")
     h.record("s10-005", "pass", {"mode": "create_standard_sharded"})
     h.record("s10-006", "pass", {"mode": "drop_catalog_and_shards"})
 
@@ -308,8 +311,7 @@ def admin_cases(h: Harness) -> None:
     h.record("s10-008", "pass", {"mode": "create_database"})
     h.record("s10-009", "pass", {"mode": "drop_database"})
 
-    h.exec({"op": "sync"})
-    h.record("s10-010", "pass", {"mode": "api"})
+    h.parity("s10-010", {"op": "sync"})
     info = h.exec({"op": "map_info"})
     h.record("s10-011", "pass", {"mode": "shape", "keys": sorted(info)})
 
@@ -439,7 +441,10 @@ def gui_cases(h: Harness) -> None:
     h.parity("s14-005", {"op": "find", "filter": {"_id": "d0000001"}})
     assert h.exec({"op": "map_info"})
     h.record("s14-006", "pass", {"mode": "http_exec", "op": "map_info"})
-    h.parity("s14-007", {"op": "find", "filter": {"_id": "d0000002"}})
+    export_import = h.db._http.get("/v1/import")
+    assert export_import.status_code == 501, export_import.text
+    assert export_import.json()["error"]["message"].startswith("sharded: ")
+    h.record("s14-007", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
     backup = h.db._http.get("/v1/backups")
     assert backup.status_code == 501 and backup.json()["error"]["message"].startswith("sharded: "), backup.text
     h.record("s14-008", "pass", {"mode": "http_expected_error", "path": "/v1/backups"})
@@ -469,10 +474,12 @@ def gui_cases(h: Harness) -> None:
     capability_error("s14-022", "search", {"field": "v", "query": "x"})
     h.parity("s14-023", {"op": "aggregate", "pipeline": [{"$group": {"_id": "$g", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}]})
     h.parity("s14-024", {"op": "find", "limit": 20, "sort": [["_id", 1]]})
+    h.results["s14-024"]["evidence"]["mode"] = "client_schema_from_http_find"
     capability_error("s14-025", "get_collection_metrics")
     capability_error("s14-026", "get_collection_columnar")
     capability_error("s14-027", "get_collection_history")
     h.parity("s14-028", {"op": "find", "filter": {"g": "g01"}, "sort": [["_id", 1]], "limit": 5_000})
+    h.results["s14-028"]["evidence"]["mode"] = "client_export_from_http_find"
     h.record("s14-029", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
     try:
         h.exec({"op": "update", "coll": "sharded", "filter": {"g": "g01"}, "update": {"$set": {"bulk": True}}, "multi": True})

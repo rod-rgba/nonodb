@@ -461,7 +461,7 @@ Dla każdej funkcji obowiązują dwa testy:
 Progi egzekwowane przez `scripts/shard_parity_gate.py` (`compare_value`);
 stan bieżący — **spełnione** (`scripts/parity_gate.py --docs 20000 --runs 3`, failures=0):
 
-- [x] targeted single-shard: mediana ≤ 1.10x baseline single-store,
+- [x] targeted single-shard: mediana ≤ 1.10x baseline pojedynczego sharda (single-store per shard),
 - [x] scatter/merge: ≤ 1.25x sumy baseline’ów shardów,
 - [x] p95 > 1.50x lub mediana > 1.25x = regresja do wyjaśnienia,
 - [x] > 2.00x = fail, chyba że jawnie zaakceptowany band środowiskowy,

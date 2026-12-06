@@ -242,13 +242,20 @@
     "s10-003": {
       "status": "pass",
       "evidence": {
-        "mode": "api"
+        "mode": "parity",
+        "payload": {
+          "op": "get_quota"
+        }
       }
     },
     "s10-004": {
       "status": "pass",
       "evidence": {
-        "mode": "api"
+        "mode": "parity",
+        "payload": {
+          "op": "set_quota",
+          "limits": {}
+        }
       }
     },
     "s10-005": {
@@ -284,7 +291,10 @@
     "s10-010": {
       "status": "pass",
       "evidence": {
-        "mode": "api"
+        "mode": "parity",
+        "payload": {
+          "op": "sync"
+        }
       }
     },
     "s10-011": {
@@ -733,13 +743,8 @@
     "s14-007": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
-        "payload": {
-          "op": "find",
-          "filter": {
-            "_id": "d0000002"
-          }
-        }
+        "mode": "http_expected_error",
+        "path": "/v1/import"
       }
     },
     "s14-008": {
@@ -888,7 +893,7 @@
     "s14-024": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
+        "mode": "client_schema_from_http_find",
         "payload": {
           "op": "find",
           "limit": 20,
@@ -928,7 +933,7 @@
     "s14-028": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
+        "mode": "client_export_from_http_find",
         "payload": {
           "op": "find",
           "filter": {

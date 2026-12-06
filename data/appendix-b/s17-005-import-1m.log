@@ -1,4 +1,0 @@
-imported 1000000 docs in 10.8s (92939 docs/s)
-done: 1000000 docs in 10.8s (92933 docs/s), rows=1000000 data_bytes=222982144 id_bytes=24000000 index_bytes=0
-before: rows=1000000 data=185632972 id=24000000 buckets=1000 open_buckets=0 open_bytes=185632972
-after: compacted=1000000 in 22.394427794s rows=1000000 data=22312418 id=49000000 buckets=1954

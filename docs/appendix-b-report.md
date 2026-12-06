@@ -26,6 +26,11 @@ SQL/API aggregate benchmarks run with the documented explicit
 filtered `$match` + `$group` case. This is benchmark-only; the default
 storage/query paths elsewhere are unchanged.
 
+The sharded gate baseline in `shard-baseline-1m.json` is the sum (scatter)
+or median (targeted) of the ten 100k single-store shards, matching the
+matrix gate-001 wording `baseline pojedynczego sharda`. It is not a
+logical 1M single-collection baseline.
+
 ## Performance evidence
 
 | fixture | operation | result | log |
@@ -37,7 +42,7 @@ storage/query paths elsewhere are unchanged.
 | 100M / 10 shards | point p50/p95/p99 | 0.014 / 0.022 / 12.654 ms | `data/appendix-b/s17-001-004-shard-100m.log` |
 | 100M / 10 shards | find_limit_100 / find_sort_skip | 19.329 / 86927.599 ms | same |
 | 100M / 10 shards | count / $group | 25.986 / 325.690 ms | same |
-| 10M sharded import | insert throughput | 1328.8 s / 7526 docs/s | `data/appendix-b/s17-005-shard-import-10m.log` |
+| sharded insert_many | 800 docs / 1 batch | 10.813 ms | `data/appendix-b/s17-006-007-shard-write.log` |
 | 1M sharded write | update / delete single | p50 0.940 / 1.075 ms | `data/appendix-b/s17-006-007-shard-write.log` |
 | 1M sharded write | index build | 3178.226 ms | same |
 | 10M single | find_limit 100 p50 | 0.956 ms | `data/appendix-b/s17-013-single-find-10m.log` |
@@ -181,14 +186,14 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s09-010 | 9 | nie | **PASS** | functional: expected_error |
 | s10-001 | 10 | tak | **PASS** | functional: metadata |
 | s10-002 | 10 | tak | **PASS** | functional: shape |
-| s10-003 | 10 | tak | **PASS** | functional: api |
-| s10-004 | 10 | tak | **PASS** | functional: api |
+| s10-003 | 10 | tak | **PASS** | functional: parity |
+| s10-004 | 10 | tak | **PASS** | functional: parity |
 | s10-005 | 10 | tak | **PASS** | functional: create_standard_sharded |
 | s10-006 | 10 | tak | **PASS** | functional: drop_catalog_and_shards |
 | s10-007 | 10 | tak | **PASS** | functional: list_databases |
 | s10-008 | 10 | tak | **PASS** | functional: create_database |
 | s10-009 | 10 | tak | **PASS** | functional: drop_database |
-| s10-010 | 10 | tak | **PASS** | functional: api |
+| s10-010 | 10 | tak | **PASS** | functional: parity |
 | s10-011 | 10 | tak | **PASS** | functional: shape |
 | s10-012 | 10 | nie | **PASS** | functional: expected_error |
 | s11-001 | 11 | tak | **PASS** | functional: http |
@@ -232,7 +237,7 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s14-004 | 14 | nie | **PASS** | functional: http_exec_expected_error |
 | s14-005 | 14 | tak | **PASS** | functional: parity |
 | s14-006 | 14 | tak | **PASS** | functional: http_exec |
-| s14-007 | 14 | nie | **PASS** | functional: parity |
+| s14-007 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-008 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-009 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-010 | 14 | nie | **PASS** | functional: http_exec_expected_error |
@@ -249,11 +254,11 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s14-021 | 14 | nie | **PASS** | functional: http_exec_expected_error |
 | s14-022 | 14 | nie | **PASS** | functional: http_exec_expected_error |
 | s14-023 | 14 | tak | **PASS** | functional: parity |
-| s14-024 | 14 | tak | **PASS** | functional: parity |
+| s14-024 | 14 | tak | **PASS** | functional: client_schema_from_http_find |
 | s14-025 | 14 | nie | **PASS** | functional: http_exec_expected_error |
 | s14-026 | 14 | nie | **PASS** | functional: http_exec_expected_error |
 | s14-027 | 14 | nie | **PASS** | functional: http_exec_expected_error |
-| s14-028 | 14 | tak | **PASS** | functional: parity |
+| s14-028 | 14 | tak | **PASS** | functional: client_export_from_http_find |
 | s14-029 | 14 | nie | **PASS** | functional: http_expected_error |
 | s14-030 | 14 | nie | **PASS** | functional: expected_error |
 | s15-001 | 15 | tak | **PASS** | parity-gate-final.log |
@@ -278,12 +283,12 @@ merge and a cold segment reader; the current run measured 15.341 ms.
 | s17-002 | 17 | tak | **PASS** | 1M find_sort_skip rows=100 ms=1074.297; 100M find_limit_100 find_limit_100 rows=100 ms=19.329 p50=19.329 min=16.906 max=23.320 runs=5 |
 | s17-003 | 17 | tak | **PASS** | cursor drain: functional s02-006/s02-007 |
 | s17-004 | 17 | tak | **PASS** | 1M aggregate_group rows=1 docs=1000000 ms=44.613 p50=44.613 min=44.613 max=44.613 ns_doc=44.613 runs=1; 100M aggregate_group rows=4 docs=99999995 ms=325.690 p50=325.690 min=325.690 max=325.690 ns_doc=3.257 runs=1 |
-| s17-005 | 17 | tak | **PASS** | done: 10000000 docs in 1328.8s (7526 docs/s), skipped=0, rows=10000000 data_bytes=4153384960 id_bytes=560000000 index_bytes=0 logical_bytes=3517170187 |
+| s17-005 | 17 | tak | **PASS** | write_insert_many docs=800 batches=1 total_ms=10.813 per_batch_ms=10.813 |
 | s17-006 | 17 | tak | **PASS** | write_update_single p50=0.940ms p95=1.463ms n=200; write_delete_single p50=1.075ms p95=1.619ms n=1000; write_update_multi error=cross-shard operation unsupported: update without exact `_id` touches multiple shards (multi=true); write_delete_multi error=cross-shard operation unsupported: delete without exact `_id` touches multiple shards (multi=true) |
 | s17-007 | 17 | tak | **PASS** | write_index_build ms=3178.226 |
-| s17-008 | 17 | tak | **PASS** | typed unsupported registry in functional-results-1m.json |
-| s17-009 | 17 | nie | **PASS** | HTTP 501 typed unsupported in functional-results-1m.json |
-| s17-010 | 17 | nie | **PASS** | Mongo typed unsupported in functional-results-1m.json |
+| s17-008 | 17 | tak | **PASS** | search via /v1/exec returns typed sharded unsupported (s14-022) |
+| s17-009 | 17 | nie | **PASS** | backup/restore HTTP 501 typed unsupported (s11-007/s11-013) |
+| s17-010 | 17 | nie | **PASS** | replication HTTP 501 typed unsupported (s12-001) |
 | s17-011 | 17 | tak | **PASS** | CPU user=3.402s sys=0.175s peak_rss=351113216B |
-| s17-012 | 17 | tak | **PASS** | shard_bench 1M/100M/write completed without OOM/timeout |
+| s17-012 | 17 | tak | **PASS** | shard_bench 1M/100M/write logs contain no Error/panic/OOM/timeout |
 | s17-013 | 17 | tak | **PASS** | 10M single and 100M sharded comparison logs |

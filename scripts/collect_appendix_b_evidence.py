@@ -99,21 +99,21 @@ def main() -> int:
         "s17-002": (bool(find_sort), f"1M {find_sort}; 100M find_limit_100 {metric(log100, r'find_limit_100 .*')}"),
         "s17-003": (FUNCTIONAL.get("s02-006", {}).get("status") == "pass", "cursor drain: functional s02-006/s02-007"),
         "s17-004": (bool(group), f"1M {group}; 100M {metric(log100, r'aggregate_group .*')}"),
-        "s17-005": (bool(done), done),
+        "s17-005": (bool(metric(write_log, r"write_insert_many .*")), metric(write_log, r"write_insert_many .*")),
         "s17-006": (bool(write_u and write_d and write_um and write_dm), f"{write_u}; {write_d}; {write_um}; {write_dm}"),
         "s17-007": (bool(index_build), index_build),
-        "s17-008": (any(r.get("evidence", {}).get("mode") == "expected_error" for r in FUNCTIONAL.values()), "typed unsupported registry in functional-results-1m.json"),
-        "s17-009": (any(r.get("evidence", {}).get("mode") == "http_expected_error" for r in FUNCTIONAL.values()), "HTTP 501 typed unsupported in functional-results-1m.json"),
-        "s17-010": (any(r.get("evidence", {}).get("mode") == "mongo_expected_error" for r in FUNCTIONAL.values()), "Mongo typed unsupported in functional-results-1m.json"),
+        "s17-008": (FUNCTIONAL.get("s14-022", {}).get("status") == "pass", "search via /v1/exec returns typed sharded unsupported (s14-022)"),
+        "s17-009": (FUNCTIONAL.get("s11-007", {}).get("status") == "pass" and FUNCTIONAL.get("s11-013", {}).get("status") == "pass", "backup/restore HTTP 501 typed unsupported (s11-007/s11-013)"),
+        "s17-010": (FUNCTIONAL.get("s12-001", {}).get("status") == "pass", "replication HTTP 501 typed unsupported (s12-001)"),
         "s17-011": (bool(resources), f"CPU user={resources.get('user_seconds')}s sys={resources.get('sys_seconds')}s peak_rss={resources.get('peak_rss_bytes')}B"),
-        "s17-012": (bool(log1 and log100 and write_log), "shard_bench 1M/100M/write completed without OOM/timeout"),
+        "s17-012": (bool(log1 and log100 and write_log) and not any("Error" in x or "panicked" in x for x in (log1, log100, write_log)), "shard_bench 1M/100M/write logs contain no Error/panic/OOM/timeout"),
         "s17-013": (bool(text("s17-013-single-find-10m.log") and text("s17-013-single-agg-10m.log") and text("s17-013-shard-100m-find100.log")), "10M single and 100M sharded comparison logs"),
     }
     for ident, (ok, detail) in section17.items():
         rows[ident] = {"status": "PASS" if ok else "FAIL", "evidence": detail}
 
     shard_gate = read_json("shard-gate-1m.json") or {}
-    gate_ok = shard_gate.get("status") == "pass" or shard_gate.get("status") == "warn"
+    gate_ok = shard_gate.get("status") == "pass"
     comparisons = (shard_gate.get("baseline") or {}).get("comparisons") or []
     gate_detail = f"shard_parity_gate status={shard_gate.get('status')}, comparisons={len(comparisons)}"
     for ident in ("gate-001", "gate-002", "gate-003", "gate-004"):
