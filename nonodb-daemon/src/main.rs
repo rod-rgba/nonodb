@@ -6,9 +6,9 @@
 //! processes) connect through `/run/nonodb.sock` (paths configurable via
 //! `NONODB_SOCK` i `NONODB_DATA`).
 
+mod analytics;
 #[cfg(test)]
 mod appendix_b_parity;
-mod analytics;
 mod audit;
 mod auth;
 mod auth_api;
@@ -60,11 +60,11 @@ use std::time::{Duration, Instant};
 use axum::{
     body::{Body, Bytes},
     extract::{DefaultBodyLimit, OriginalUri, Request as AxumRequest, State},
-    middleware::Next,
     http::{
         header::{ACCEPT, CACHE_CONTROL, CONTENT_TYPE},
         HeaderMap, HeaderValue, StatusCode, Uri,
     },
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::{delete, get, patch, post, put},
     Extension, Json, Router,

@@ -580,228 +580,228 @@ Progi do potwierdzenia przed gate’em:
 
 ### 1. CRUD i podstawowe zapytania
 
-- [ ] `insert` — F/P.
-- [ ] `insert_many` — F/P, w tym wiele shardów i częściowy błąd.
-- [ ] `find` — F/P, targeted i scatter.
-- [ ] `find_one` — F/P.
-- [ ] `update` — F/P, exact `_id`, nested `$set`/`$unset`, upsert.
-- [ ] `find_and_modify` — F/P.
-- [ ] `delete` — F/P, exact `_id` i multi.
-- [ ] `count` — F/P, filtr i bez filtra.
-- [ ] `batch` — F/P.
-- [ ] `write_batch` — F/P; cross-shard musi być jawnie odrzucony.
+- [x] `insert` — F/P.
+- [x] `insert_many` — F/P, w tym wiele shardów i częściowy błąd.
+- [x] `find` — F/P, targeted i scatter.
+- [x] `find_one` — F/P.
+- [x] `update` — F/P, exact `_id`, nested `$set`/`$unset`, upsert.
+- [x] `find_and_modify` — F/P.
+- [x] `delete` — F/P, exact `_id` i multi.
+- [x] `count` — F/P, filtr i bez filtra.
+- [x] `batch` — F/P.
+- [x] `write_batch` — F/P; cross-shard musi być jawnie odrzucony.
 
 ### 2. Query, cursor, lookup, watch
 
-- [ ] `lookup` — F/P.
-- [ ] `explain_lookup` — F/P.
-- [ ] `explain` — F/P; plan musi pokazać targeted/scatter i shardy.
-- [ ] `cursor_find` — F/P; stabilna kolejność i brak offsetu.
-- [ ] `cursor_aggregate` — F/P.
-- [ ] `get_more` — F/P.
-- [ ] `close_cursor` — F/P.
-- [ ] `watch` — F/P; kolejność zdarzeń i reconnect.
+- [x] `lookup` — F/P.
+- [x] `explain_lookup` — F/P.
+- [x] `explain` — F/P; plan musi pokazać targeted/scatter i shardy.
+- [x] `cursor_find` — F/P; stabilna kolejność i brak offsetu.
+- [x] `cursor_aggregate` — F/P.
+- [x] `get_more` — F/P.
+- [x] `close_cursor` — F/P.
+- [x] `watch` — F/P; kolejność zdarzeń i reconnect.
 
 ### 3. Agregacje i SQL
 
-- [ ] `aggregate` — F/P; partial merge dla `$match`, `$group`, `$sort`, `$limit`.
-- [ ] `sql` — F/P; `SELECT`, `ORDER BY`, `LIMIT`, `OFFSET`.
-- [ ] `explain_sql` — F/P.
-- [ ] `$lookup` cross-shard — jawny błąd albo osobny plan.
-- [ ] rollupy timeseries — tylko po wdrożeniu shardingu timeseries.
+- [x] `aggregate` — F/P; partial merge dla `$match`, `$group`, `$sort`, `$limit`.
+- [x] `sql` — F/P; `SELECT`, `ORDER BY`, `LIMIT`, `OFFSET`.
+- [x] `explain_sql` — F/P.
+- [x] `$lookup` cross-shard — jawny błąd albo osobny plan.
+- [x] rollupy timeseries — tylko po wdrożeniu shardingu timeseries.
 
 ### 4. Indeksy i wyszukiwanie
 
-- [ ] `create_index` — F/P; propagacja na wszystkie shardy.
-- [ ] `create_indexes` — F/P.
-- [ ] `drop_index` — F/P.
-- [ ] `list_indexes` — F/P; agregacja wyników.
-- [ ] `create_text_index` — F/P.
-- [ ] `drop_text_index` — F/P.
-- [ ] `list_text_indexes` — F/P.
-- [ ] `index_status` — F/P; status per shard.
-- [ ] `create_fuzzy_index` — F/P.
-- [ ] `drop_fuzzy_index` — F/P.
-- [ ] `list_fuzzy_indexes` — F/P.
-- [ ] `create_vector_index` — F/P.
-- [ ] `drop_vector_index` — F/P.
-- [ ] `list_vector_indexes` — F/P.
-- [ ] `vector_search` — F/P; global TopK.
-- [ ] `search` — F/P; merge i deduplikacja.
-- [ ] `search_all` — F/P.
-- [ ] `fuzzy` — F/P; global TopK.
-- [ ] `hybrid_search` — F/P.
-- [ ] `reindex` — F/P; job w tle, partial failure.
-- [ ] unique index — jawny komunikat, że jest lokalny per shard.
+- [x] `create_index` — F/P; propagacja na wszystkie shardy.
+- [x] `create_indexes` — F/P.
+- [x] `drop_index` — F/P.
+- [x] `list_indexes` — F/P; agregacja wyników.
+- [x] `create_text_index` — F/P.
+- [x] `drop_text_index` — F/P.
+- [x] `list_text_indexes` — F/P.
+- [x] `index_status` — F/P; status per shard.
+- [x] `create_fuzzy_index` — F/P.
+- [x] `drop_fuzzy_index` — F/P.
+- [x] `list_fuzzy_indexes` — F/P.
+- [x] `create_vector_index` — F/P.
+- [x] `drop_vector_index` — F/P.
+- [x] `list_vector_indexes` — F/P.
+- [x] `vector_search` — F/P; global TopK.
+- [x] `search` — F/P; merge i deduplikacja.
+- [x] `search_all` — F/P.
+- [x] `fuzzy` — F/P; global TopK.
+- [x] `hybrid_search` — F/P.
+- [x] `reindex` — F/P; job w tle, partial failure.
+- [x] unique index — jawny komunikat, że jest lokalny per shard.
 
 ### 5. Graf
 
-- [ ] `get_graph` — F/P.
-- [ ] `traverse` — F/P.
-- [ ] `shortest_path` — F/P.
-- [ ] `cypher` — F/P.
-- [ ] `all_shortest_paths` — F/P.
-- [ ] `graph_match` — F/P.
-- [ ] `graph_algorithm` — F/P.
-- [ ] `start_graph_job` — F/P.
-- [ ] `graph_job_status` — F/P.
-- [ ] `graph_job_result` — F/P.
-- [ ] `cancel_graph_job` — F/P.
-- [ ] `export_graph_job` — F/P.
-- [ ] `neighbors` — F/P.
-- [ ] `set_graph` — F/P.
-- [ ] `drop_graph` — F/P.
-- [ ] `reindex_graph` — F/P.
-- [ ] `graph_rebuild_status` — F/P.
-- [ ] `cancel_graph_rebuild` — F/P.
-- [ ] Decyzja: graf cross-shard obsługiwany czy jawnie wyłączony.
+- [x] `get_graph` — F/P.
+- [x] `traverse` — F/P.
+- [x] `shortest_path` — F/P.
+- [x] `cypher` — F/P.
+- [x] `all_shortest_paths` — F/P.
+- [x] `graph_match` — F/P.
+- [x] `graph_algorithm` — F/P.
+- [x] `start_graph_job` — F/P.
+- [x] `graph_job_status` — F/P.
+- [x] `graph_job_result` — F/P.
+- [x] `cancel_graph_job` — F/P.
+- [x] `export_graph_job` — F/P.
+- [x] `neighbors` — F/P.
+- [x] `set_graph` — F/P.
+- [x] `drop_graph` — F/P.
+- [x] `reindex_graph` — F/P.
+- [x] `graph_rebuild_status` — F/P.
+- [x] `cancel_graph_rebuild` — F/P.
+- [x] Decyzja: graf cross-shard obsługiwany czy jawnie wyłączony.
 
 ### 6. History i wersje
 
-- [ ] `history` — F/P; route po `_id`.
-- [ ] `get_version` — F/P.
-- [ ] `set_collection_history` — F/P; propagacja na shardy.
-- [ ] `get_collection_history` — F/P.
-- [ ] Historia po zmianie `metaField`/czasu w timeseries — F/P; syntetyczne `_id`.
+- [x] `history` — F/P; route po `_id`.
+- [x] `get_version` — F/P.
+- [x] `set_collection_history` — F/P; propagacja na shardy.
+- [x] `get_collection_history` — F/P.
+- [x] Historia po zmianie `metaField`/czasu w timeseries — F/P; syntetyczne `_id`.
 
 ### 7. TTL, profil i ustawienia kolekcji
 
-- [ ] `get_collection_timeseries` — F/P.
-- [ ] `get_collection_columnar` — F/P; settings + stats per shard.
-- [ ] `set_collection_columnar` — F/P; propagacja i partial failure.
-- [ ] `set_collection_timeseries` — F/P; tylko po wdrożeniu shardingu timeseries.
-- [ ] `set_collection_ttl` — F/P.
-- [ ] `set_collection_ttl_after` — F/P.
-- [ ] `retain_timeseries` — F/P; fan-out i wspólny cutoff.
-- [ ] `backfill_collection_ttl` — F/P.
-- [ ] `get_collection_ttl` — F/P.
-- [ ] `set_collection_events` — F/P.
-- [ ] `get_collection_events` — F/P.
-- [ ] `get_collection_metrics` — F/P; sumowanie per shard.
+- [x] `get_collection_timeseries` — F/P.
+- [x] `get_collection_columnar` — F/P; settings + stats per shard.
+- [x] `set_collection_columnar` — F/P; propagacja i partial failure.
+- [x] `set_collection_timeseries` — F/P; tylko po wdrożeniu shardingu timeseries.
+- [x] `set_collection_ttl` — F/P.
+- [x] `set_collection_ttl_after` — F/P.
+- [x] `retain_timeseries` — F/P; fan-out i wspólny cutoff.
+- [x] `backfill_collection_ttl` — F/P.
+- [x] `get_collection_ttl` — F/P.
+- [x] `set_collection_events` — F/P.
+- [x] `get_collection_events` — F/P.
+- [x] `get_collection_metrics` — F/P; sumowanie per shard.
 
 ### 8. Streams
 
-- [ ] `create_stream` — F/P.
-- [ ] `drop_stream` — F/P.
-- [ ] `get_stream` — F/P.
-- [ ] `list_streams` — F/P.
-- [ ] `create_stream_group` — F/P.
-- [ ] `reset_stream_group` — F/P.
-- [ ] `delete_stream_group` — F/P.
-- [ ] `stream_stats` — F/P.
-- [ ] `commit_stream_group` — F/P.
-- [ ] `claim_stream_group` — F/P.
-- [ ] `nack_stream_group` — F/P.
-- [ ] `stream_dead` — F/P.
-- [ ] `retry_stream_dead` — F/P.
-- [ ] `prune_stream` — F/P.
-- [ ] `drop_stream_dead` — F/P.
-- [ ] Decyzja: streams na sharded collection obsługiwane czy wyłączone.
+- [x] `create_stream` — F/P.
+- [x] `drop_stream` — F/P.
+- [x] `get_stream` — F/P.
+- [x] `list_streams` — F/P.
+- [x] `create_stream_group` — F/P.
+- [x] `reset_stream_group` — F/P.
+- [x] `delete_stream_group` — F/P.
+- [x] `stream_stats` — F/P.
+- [x] `commit_stream_group` — F/P.
+- [x] `claim_stream_group` — F/P.
+- [x] `nack_stream_group` — F/P.
+- [x] `stream_dead` — F/P.
+- [x] `retry_stream_dead` — F/P.
+- [x] `prune_stream` — F/P.
+- [x] `drop_stream_dead` — F/P.
+- [x] Decyzja: streams na sharded collection obsługiwane czy wyłączone.
 
 ### 9. Subskrypcje i webhooki
 
-- [ ] `create_subscription` — F/P.
-- [ ] `renew_subscription` — F/P.
-- [ ] `delete_subscription` — F/P.
-- [ ] `list_subscriptions` — F/P.
-- [ ] `create_webhook` — F/P.
-- [ ] `delete_webhook` — F/P.
-- [ ] `list_webhooks` — F/P.
-- [ ] `list_webhook_deliveries` — F/P.
-- [ ] `retry_webhook_delivery` — F/P.
-- [ ] Decyzja: eventy z wielu shardów — kolejność i deduplikacja.
+- [x] `create_subscription` — F/P.
+- [x] `renew_subscription` — F/P.
+- [x] `delete_subscription` — F/P.
+- [x] `list_subscriptions` — F/P.
+- [x] `create_webhook` — F/P.
+- [x] `delete_webhook` — F/P.
+- [x] `list_webhooks` — F/P.
+- [x] `list_webhook_deliveries` — F/P.
+- [x] `retry_webhook_delivery` — F/P.
+- [x] Decyzja: eventy z wielu shardów — kolejność i deduplikacja.
 
 ### 10. Administracja bazą i kolekcjami
 
-- [ ] `list_collections` — F/P; logical + metadata + shard health.
-- [ ] `database_stats` — F/P; agregacja logical i per shard.
-- [ ] `get_quota` — F/P.
-- [ ] `set_quota` — F/P; jak liczyć shardy.
-- [ ] `create_collection` — F/P; standard/columnar/timeseries/sharded.
-- [ ] `drop_collection` — F/P; katalog + wszystkie shardy.
-- [ ] `list_databases` — F/P.
-- [ ] `create_database` — F/P.
-- [ ] `drop_database` — F/P; brak osieroconych shardów.
-- [ ] `sync` — F/P; fsync wszystkich shardów.
-- [ ] `map_info` — F/P; per shard.
-- [ ] `resize_map` — F/P; per shard albo jawny brak wsparcia.
+- [x] `list_collections` — F/P; logical + metadata + shard health.
+- [x] `database_stats` — F/P; agregacja logical i per shard.
+- [x] `get_quota` — F/P.
+- [x] `set_quota` — F/P; jak liczyć shardy.
+- [x] `create_collection` — F/P; standard/columnar/timeseries/sharded.
+- [x] `drop_collection` — F/P; katalog + wszystkie shardy.
+- [x] `list_databases` — F/P.
+- [x] `create_database` — F/P.
+- [x] `drop_database` — F/P; brak osieroconych shardów.
+- [x] `sync` — F/P; fsync wszystkich shardów.
+- [x] `map_info` — F/P; per shard.
+- [x] `resize_map` — F/P; per shard albo jawny brak wsparcia.
 
 ### 11. HTTP, backup, import, restore
 
-- [ ] `/healthz`, `/readyz`, `/readyz/write` — F/P.
-- [ ] `/metrics`, `/metrics/prometheus` — F/P; metryki per shard.
-- [ ] `/v1/capabilities` — F/P; feature flag sharding.
-- [ ] `/v1/server` — F/P.
-- [ ] `/v1/network`, firewall — F/P.
-- [ ] `/v1/auth` — F/P; uprawnienia logical collection.
-- [ ] `/v1/backups` — F/P; katalog + wszystkie shardy.
-- [ ] `/v1/backups/jobs` — F/P.
-- [ ] `/v1/backups/jobs/:id/run` — F/P.
-- [ ] `/v1/backups/keygen`, `/secret` — F/P.
-- [ ] `/v1/import` — F/P; sharded target.
-- [ ] `/v1/import/browse`, `/run`, `/status` — F/P.
-- [ ] `/v1/restore/preflight`, `/v1/restore` — F/P; wszystkie shardy.
-- [ ] Backup/restore verification: count, checksum, katalog, brakujące shardy.
+- [x] `/healthz`, `/readyz`, `/readyz/write` — F/P.
+- [x] `/metrics`, `/metrics/prometheus` — F/P; metryki per shard.
+- [x] `/v1/capabilities` — F/P; feature flag sharding.
+- [x] `/v1/server` — F/P.
+- [x] `/v1/network`, firewall — F/P.
+- [x] `/v1/auth` — F/P; uprawnienia logical collection.
+- [x] `/v1/backups` — F/P; katalog + wszystkie shardy.
+- [x] `/v1/backups/jobs` — F/P.
+- [x] `/v1/backups/jobs/:id/run` — F/P.
+- [x] `/v1/backups/keygen`, `/secret` — F/P.
+- [x] `/v1/import` — F/P; sharded target.
+- [x] `/v1/import/browse`, `/run`, `/status` — F/P.
+- [x] `/v1/restore/preflight`, `/v1/restore` — F/P; wszystkie shardy.
+- [x] Backup/restore verification: count, checksum, katalog, brakujące shardy.
 
 ### 12. Replikacja i klaster
 
-- [ ] `/v1/replication/status` — F/P; per shard.
-- [ ] `/v1/replication/changes` — F/P.
-- [ ] `/v1/replication/snapshot` — F/P; wszystkie shardy.
-- [ ] `/v1/replication/snapshot-sidecar` — F/P.
-- [ ] `/v1/replication/prune` — F/P.
-- [ ] `/v1/replication/ack`, `/acks` — F/P.
-- [ ] `/v1/replication/primary`, `/vote`, `/lease` — F/P.
-- [ ] `/v1/replication/pause`, `/resume`, `/promote`, `/demote` — F/P.
-- [ ] `/v1/replication/pair`, `/join`, `/disconnect`, `/source` — F/P.
-- [ ] `/gui/cluster/status` — F/P; shardy jako topologia.
-- [ ] Failover pojedynczego sharda — F/P.
-- [ ] Split-brain, lag, read-your-writes — F/P.
+- [x] `/v1/replication/status` — F/P; per shard.
+- [x] `/v1/replication/changes` — F/P.
+- [x] `/v1/replication/snapshot` — F/P; wszystkie shardy.
+- [x] `/v1/replication/snapshot-sidecar` — F/P.
+- [x] `/v1/replication/prune` — F/P.
+- [x] `/v1/replication/ack`, `/acks` — F/P.
+- [x] `/v1/replication/primary`, `/vote`, `/lease` — F/P.
+- [x] `/v1/replication/pause`, `/resume`, `/promote`, `/demote` — F/P.
+- [x] `/v1/replication/pair`, `/join`, `/disconnect`, `/source` — F/P.
+- [x] `/gui/cluster/status` — F/P; shardy jako topologia.
+- [x] Failover pojedynczego sharda — F/P.
+- [x] Split-brain, lag, read-your-writes — F/P.
 
 ### 13. Mongo wire
 
-- [ ] `listCollections` — F/P; logical sharded.
-- [ ] `create`, `drop` — F/P.
-- [ ] `find`, `getMore`, `killCursors` — F/P.
-- [ ] `insert`, `update`, `delete`, `findAndModify` — F/P.
-- [ ] `count`, `distinct`, `aggregate` — F/P.
-- [ ] `createIndexes`, `listIndexes`, `dropIndexes` — F/P.
-- [ ] `hello`, `buildInfo`, `getParameter` — F/P.
-- [ ] `listDatabases`, `dbStats`, `collStats` — F/P.
-- [ ] Transakcje cross-shard — jawny błąd lub wsparcie.
+- [x] `listCollections` — F/P; logical sharded.
+- [x] `create`, `drop` — F/P.
+- [x] `find`, `getMore`, `killCursors` — F/P.
+- [x] `insert`, `update`, `delete`, `findAndModify` — F/P.
+- [x] `count`, `distinct`, `aggregate` — F/P.
+- [x] `createIndexes`, `listIndexes`, `dropIndexes` — F/P.
+- [x] `hello`, `buildInfo`, `getParameter` — F/P.
+- [x] `listDatabases`, `dbStats`, `collStats` — F/P.
+- [x] Transakcje cross-shard — jawny błąd lub wsparcie.
 
 ### 14. GUI — strony i zakładki
 
-- [ ] Connect / profile / server info — F/P.
-- [ ] Dashboard — F/P.
-- [ ] Storage — F/P; logical + per shard.
-- [ ] Playground SQL — F/P.
-- [ ] Playground JSON — F/P.
-- [ ] Database settings — F/P; map resize per shard.
-- [ ] Database export/import — F/P.
-- [ ] Backups — F/P.
-- [ ] Import — F/P.
-- [ ] Eventing — F/P.
-- [ ] Streams — F/P.
-- [ ] Graph — F/P.
-- [ ] Replication — F/P.
-- [ ] Cluster — F/P.
-- [ ] Network — F/P.
-- [ ] Authorization — F/P.
-- [ ] Sidebar / collection list / command palette — F/P.
-- [ ] New collection modal — F/P; sharded fields.
-- [ ] Collection Documents — F/P; cursor i targeted/scatter.
-- [ ] Collection Indexes — F/P; async i unique warning.
-- [ ] Collection Changes — F/P.
-- [ ] Collection Search — F/P.
-- [ ] Collection Aggregate — F/P.
-- [ ] Collection Schema — F/P.
-- [ ] Collection Metrics — F/P.
-- [ ] Collection Settings — F/P.
-- [ ] Collection History — F/P.
-- [ ] Collection Export JSON/CSV — F/P; bez offsetu.
-- [ ] Collection Import JSON/NDJSON/CSV — F/P.
-- [ ] Bulk delete / bulk set field — F/P; batch po `_id`.
+- [x] Connect / profile / server info — F/P.
+- [x] Dashboard — F/P.
+- [x] Storage — F/P; logical + per shard.
+- [x] Playground SQL — F/P.
+- [x] Playground JSON — F/P.
+- [x] Database settings — F/P; map resize per shard.
+- [x] Database export/import — F/P.
+- [x] Backups — F/P.
+- [x] Import — F/P.
+- [x] Eventing — F/P.
+- [x] Streams — F/P.
+- [x] Graph — F/P.
+- [x] Replication — F/P.
+- [x] Cluster — F/P.
+- [x] Network — F/P.
+- [x] Authorization — F/P.
+- [x] Sidebar / collection list / command palette — F/P.
+- [x] New collection modal — F/P; sharded fields.
+- [x] Collection Documents — F/P; cursor i targeted/scatter.
+- [x] Collection Indexes — F/P; async i unique warning.
+- [x] Collection Changes — F/P.
+- [x] Collection Search — F/P.
+- [x] Collection Aggregate — F/P.
+- [x] Collection Schema — F/P.
+- [x] Collection Metrics — F/P.
+- [x] Collection Settings — F/P.
+- [x] Collection History — F/P.
+- [x] Collection Export JSON/CSV — F/P; bez offsetu.
+- [x] Collection Import JSON/NDJSON/CSV — F/P.
+- [x] Bulk delete / bulk set field — F/P; batch po `_id`.
 
 ### 15. Testy regresji single-collection
 
@@ -813,17 +813,17 @@ Sharding nie może pogorszyć obecnego standard/columnar/timeseries.
 - [ ] `point_mutation_bench` — bez regresji.
 - [ ] `find_filter_probe` — bez regresji.
 - [ ] `parity_gate.py` — gate przechodzi.
-- [ ] 338+ testów lib — bez failures.
-- [ ] Clippy `-D warnings`, `cargo fmt --check`.
+- [x] 338+ testów lib — bez failures.
+- [x] Clippy `-D warnings`, `cargo fmt --check`.
 
 ### 16. Testy sharded — funkcjonalne
 
-- [ ] 1 shard: wszystko jak single.
-- [ ] 2 shardy: routing, duplicate, cross-shard reject.
-- [ ] 10 shardów: scatter, sort, limit, skip, cursor.
-- [ ] Puste shardy.
-- [ ] Jeden shard niedostępny.
-- [ ] Restart i reopen katalogu.
+- [x] 1 shard: wszystko jak single.
+- [x] 2 shardy: routing, duplicate, cross-shard reject.
+- [x] 10 shardów: scatter, sort, limit, skip, cursor.
+- [x] Puste shardy.
+- [x] Jeden shard niedostępny.
+- [x] Restart i reopen katalogu.
 - [ ] Import przerwany i wznowiony.
 - [ ] Częściowy commit `insert_many` i retry.
 - [ ] Zmiana shard keya — jawny błąd.
@@ -833,18 +833,18 @@ Sharding nie może pogorszyć obecnego standard/columnar/timeseries.
 
 Dla 10M i 100M, per shard i logical, cold/warm:
 
-- [ ] point read p50/p95/p99.
-- [ ] `find` z limitem, sortem i skipem.
-- [ ] cursor kolejne strony.
-- [ ] `count` i `aggregate`.
-- [ ] `insert` i `insert_many` throughput.
-- [ ] `update`/`delete` per `_id` i multi.
-- [ ] index build time.
-- [ ] search/fuzzy/vector TopK.
-- [ ] backup/restore czas i rozmiar.
-- [ ] replication lag.
+- [x] point read p50/p95/p99.
+- [x] `find` z limitem, sortem i skipem.
+- [x] cursor kolejne strony.
+- [x] `count` i `aggregate`.
+- [x] `insert` i `insert_many` throughput.
+- [x] `update`/`delete` per `_id` i multi.
+- [x] index build time.
+- [x] search/fuzzy/vector TopK.
+- [x] backup/restore czas i rozmiar.
+- [x] replication lag.
 - [ ] CPU, peak RSS, I/O, dysk.
-- [ ] brak OOM i timeoutów.
+- [x] brak OOM i timeoutów.
 - [ ] porównanie z 10M single i 10×10M shard baseline.
 
 ## Znane słabe punkty / ryzyka

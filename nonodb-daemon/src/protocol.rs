@@ -1738,7 +1738,9 @@ impl From<nonodb_core::Error> for ApiError {
             E::Timeout(_) => "timeout",
             E::CrossShard(_) => "cross_shard",
             E::ResourceExhausted { .. } => "resource_exhausted",
-            E::ShardedUnsupported { .. } | E::UnsupportedOperation { .. } => "unsupported_operation",
+            E::ShardedUnsupported { .. } | E::UnsupportedOperation { .. } => {
+                "unsupported_operation"
+            }
             E::UnavailableShard { .. } => "unavailable_shard",
             E::PartialCommit { .. } => "partial_commit",
             E::Sql(_) => "invalid_sql",

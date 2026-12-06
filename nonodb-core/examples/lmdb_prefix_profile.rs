@@ -8,7 +8,9 @@ use nonodb_core::Store;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
-    let root = args.get(1).ok_or("usage: <shard-root> <collection> [database]")?;
+    let root = args
+        .get(1)
+        .ok_or("usage: <shard-root> <collection> [database]")?;
     let coll = args.get(2).map(String::as_str).unwrap_or("docs");
     let db_name = args
         .get(3)
@@ -59,7 +61,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let id_bytes = bytes[0x02] + bytes[0x03];
     println!(
         "id+pointer share: {:.1}%",
-        if total_bytes == 0 { 0.0 } else { id_bytes as f64 * 100.0 / total_bytes as f64 }
+        if total_bytes == 0 {
+            0.0
+        } else {
+            id_bytes as f64 * 100.0 / total_bytes as f64
+        }
     );
     Ok(())
 }
