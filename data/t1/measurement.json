@@ -1,7 +1,7 @@
 {
   "fixtures": {
-    "1m": "data/fixtures/t1-appendix-1m.clean.zst",
-    "100m": "data/fixtures/shard-perf-write.clean.zst",
+    "1m": "data/lookup-sharded-1m (disposable cp -a run root; 3 logged runs reused)",
+    "100m": "data/shard-perf-write restored from data/fixtures/shard-perf-write.clean.zst for each of 3 runs",
     "restored_with": "nonodb-cli restore (frozen NOARCH01 archive)"
   },
   "runs": 3,
@@ -282,5 +282,13 @@
         38.324
       ]
     }
-  }
+  },
+  "notes": [
+    "100M: nonodb-cli restore of the frozen NOARCH01 image (22,746,197,153 B, 100,000,045 docs, 64,153,383,253 B uncompressed) before each run.",
+    "1M: data/lookup-sharded-1m is a database root, which the backup command rejects as an archive source; the three runs used disposable cp -a roots of that fixture.",
+    "T12a4 archive was absent; the image was built once from the clean docs fixture with --db docs and reused for all runs, never rebuilt between runs.",
+    "retain_timeseries is a real cross-shard delete; at before=0 it reports 100,000,045 remaining rows and the count scan is the measured bottleneck.",
+    "get_collection_history 1M median is below the 1 us clock; the ratio uses the 1 us floor.",
+    "Three runs per fixture; median reported. All over-budget rows are explicit FAILs owned by T19d."
+  ]
 }
