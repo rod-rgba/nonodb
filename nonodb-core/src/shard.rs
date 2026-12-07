@@ -2847,13 +2847,17 @@ mod tests {
             0,
             "metrics/columnar stats must not scan shard keyspaces"
         );
-        INDEX_STATUS_FALLBACK_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
+        // Poison the catalog with a marker that only a catalog read can return.
+        // `list_indexes_by_shard` would return the real `n` index instead.
+        let mut catalog = read_catalog(&docs.root).unwrap();
+        catalog.indexes = Some(vec![vec![("catalog-sentinel".to_string(), false)]; 3]);
+        publish_catalog(&docs.root, &mut catalog).unwrap();
         let indexes = docs.index_status();
         assert_eq!(indexes.len(), 3);
-        assert!(indexes.iter().all(|shard| shard.len() == 1));
-        assert_eq!(
-            INDEX_STATUS_FALLBACK_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-            0,
+        assert!(
+            indexes
+                .iter()
+                .all(|shard| shard == &vec![("catalog-sentinel".to_string(), false)]),
             "index_status must read the catalog, not list indexes by opening shards"
         );
 

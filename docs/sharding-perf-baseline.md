@@ -643,10 +643,11 @@ most one 512-row bucket plus the limit per shard (not the 5,000-document
 collection). It then deletes every id/guard key from all shards without
 updating `KEY_STATS` and asserts a fresh full scan sees zero id bytes while
 `stats()` still reports the cached id bytes — so restoring the old
-`db.iter`-based stats implementation fails this test. `index_status` additionally
-asserts that the pre-T1c `list_indexes_by_shard` fallback was called zero
-times. A separate daemon unit test exercises the real `index_status` handler,
-including the legacy `indexes: null` one-time migration.
+`db.iter`-based stats implementation fails this test. `index_status` additionally poisons the
+catalog with a sentinel per-shard list: a fallback to `list_indexes_by_shard`
+would return the real index and fail the assertion. A separate daemon unit
+test does the same through the real `index_status` handler, then covers the
+legacy `indexes: null` one-time migration.
 
 Artifact: `data/t1c/measurement.json`; build provenance:
 `data/t1c/build-provenance.json` (both sizes measured after the same release
