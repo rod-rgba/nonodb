@@ -1601,21 +1601,43 @@ impl<'e> Collection<'e> {
         // semantics.
         let mut docs: Vec<Value> = Vec::with_capacity(limit);
         if self.profile.is_columnar() {
-            let mut all = crate::columnar::all_docs(&*wtxn, self.env, &self.name)?;
-            all.sort_by(|a, b| {
-                a.get("_id")
-                    .map(id::key_from_value)
-                    .unwrap_or_default()
-                    .cmp(&b.get("_id").map(id::key_from_value).unwrap_or_default())
-            });
-            for doc in all {
-                if !matches(&doc, &filter) {
-                    continue;
-                }
-                docs.push(doc);
-                if docs.len() >= limit {
-                    break;
-                }
+            // Bounded page ordered by `_id`: do not materialize the whole
+            // collection just to backfill `limit` documents. The `_id` index
+            // keeps this O(limit) even on a 100M-document shard.
+            if after.is_none() {
+                // First page: stop after one bounded bucket scan. A full
+                // `find` with `sort: _id` decodes every bucket before applying
+                // the limit, which is unacceptable on a 100M-document shard.
+                // Raw scan also sees TTL-hidden documents, as backfill needs.
+                docs = crate::columnar::find_limited_sequential(
+                    &*wtxn,
+                    self.env,
+                    &self.name,
+                    &FindQuery {
+                        filter: serde_json::json!({}),
+                        limit: Some(limit),
+                        ..Default::default()
+                    },
+                )?
+                .unwrap_or_default();
+                docs.sort_by(|a, b| {
+                    a.get("_id")
+                        .map(id::key_from_value)
+                        .unwrap_or_default()
+                        .cmp(&b.get("_id").map(id::key_from_value).unwrap_or_default())
+                });
+            } else {
+                docs = crate::columnar::find(
+                    &*wtxn,
+                    self.env,
+                    &self.name,
+                    &FindQuery {
+                        filter,
+                        sort: vec![("_id".to_string(), 1)],
+                        limit: Some(limit),
+                        ..Default::default()
+                    },
+                )?;
             }
         } else {
             for item in self.db.iter(wtxn)? {

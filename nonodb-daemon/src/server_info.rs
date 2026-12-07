@@ -167,6 +167,9 @@ pub fn capabilities() -> Value {
                 "streams": false,
                 "point_ops": true,
                 "create_collection": true,
+                "catalog_metadata": true,
+                "ttl": true,
+                "collection_settings": true,
             },
             "migration": {
                 "mongodb_ddl": true,

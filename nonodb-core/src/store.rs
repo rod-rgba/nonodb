@@ -4672,6 +4672,12 @@ impl Store {
     /// Reads the logical catalog of a sharded collection, or `None` when the
     /// name is not sharded.
     pub fn sharded_catalog(&self, name: &str) -> Result<Option<ShardCatalog>> {
+        // The on-disk catalog is the source of truth. The META_DB copy is only
+        // the registry/fallback used by offline tools and legacy databases.
+        let root = self.env.path().join(name);
+        if root.join("catalog.json").exists() {
+            return crate::shard::read_catalog(&root).map(Some);
+        }
         let rtxn = self.read_txn()?;
         let out = self.sharded_catalog_in(&rtxn, name)?;
         rtxn.commit()?;
@@ -4689,6 +4695,11 @@ impl Store {
 
     /// Cheap metadata-only catalog info (health included); never opens a shard.
     pub fn sharded_catalog_info(&self, name: &str) -> Result<Option<CatalogInfo>> {
+        let root = self.env.path().join(name);
+        if root.join("catalog.json").exists() {
+            return crate::shard::read_catalog(&root)
+                .map(|catalog| Some(catalog.info(self.env.path())));
+        }
         let rtxn = self.read_txn()?;
         let out = self.sharded_catalog_info_in(&rtxn, name)?;
         rtxn.commit()?;
@@ -5239,6 +5250,9 @@ mod tests {
             routing_epoch: 1,
             state: crate::shard::CatalogState::Active,
             ttl_seconds: None,
+            ttl_field: None,
+            write_profile: String::new(),
+            timeseries: None,
             ttl_purge_history: false,
             history_max_versions: None,
             repair_required: false,

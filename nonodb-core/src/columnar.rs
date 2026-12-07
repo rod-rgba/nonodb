@@ -8830,7 +8830,7 @@ pub struct FindBucketCache {
 /// It decodes one bucket at a time, applies deletes/overlays, and stops as soon
 /// as `skip + limit` visible rows have been emitted. Memory is O(one bucket +
 /// limit), not O(collection size).
-fn find_limited_sequential(
+pub(crate) fn find_limited_sequential(
     rtxn: &RoTxn<'_>,
     env: &Env,
     name: &str,

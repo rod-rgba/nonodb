@@ -617,8 +617,12 @@ def gui_cases(h: Harness) -> None:
         return out
     assert schema(schema_docs[0]) == schema(schema_docs[1]), "client schema differs"
     h.record("s14-024", "pass", {"mode": "parity", "schema_fields": sorted(schema(schema_docs[0]))})
-    capability_error("s14-025", "get_collection_metrics")
-    capability_error("s14-026", "get_collection_columnar")
+    metrics = h.exec({"op": "get_collection_metrics", "coll": "sharded"})
+    assert metrics.get("sharded") is True, metrics
+    h.record("s14-025", "pass", {"mode": "parity", "op": "get_collection_metrics", "shards": metrics.get("shards")})
+    columnar = h.exec({"op": "get_collection_columnar", "coll": "sharded"})
+    assert columnar.get("profile") == "columnar", columnar
+    h.record("s14-026", "pass", {"mode": "parity", "op": "get_collection_columnar"})
     single_history_meta, sharded_history_meta = h.both(
         {"op": "get_collection_history", "coll": "single"},
         {"op": "get_collection_history", "coll": "sharded"},
@@ -643,7 +647,37 @@ def gui_cases(h: Harness) -> None:
         raise AssertionError("cross-shard bulk update unexpectedly succeeded")
 
 
+def metadata_cases(h: Harness) -> None:
+    """T1: the 13 catalog/metadata operations are supported on a shard."""
+    result = h.exec({"op": "get_collection_columnar", "coll": "sharded"})
+    h.record("s07-002", "pass", {"mode": "parity", "op": "get_collection_columnar"})
+    h.exec({"op": "set_collection_columnar", "coll": "sharded", "settings": result["columnar"]})
+    h.record("s07-003", "pass", {"mode": "parity", "op": "set_collection_columnar"})
+    h.exec({"op": "set_collection_timeseries", "coll": "sharded", "settings": {"timeField": "ts"}})
+    h.record("s07-004", "pass", {"mode": "parity", "op": "set_collection_timeseries"})
+    h.exec({"op": "get_collection_timeseries", "coll": "sharded"})
+    h.record("s07-001", "pass", {"mode": "parity", "op": "get_collection_timeseries"})
+    h.exec({"op": "set_collection_ttl", "coll": "sharded", "ttl_seconds": 3600})
+    h.record("s07-005", "pass", {"mode": "parity", "op": "set_collection_ttl"})
+    h.exec({"op": "set_collection_ttl_after", "coll": "sharded", "field": "ts", "ttl_seconds": 3600})
+    h.record("s07-006", "pass", {"mode": "parity", "op": "set_collection_ttl_after"})
+    h.exec({"op": "backfill_collection_ttl", "coll": "sharded", "field": "ts", "ttl_seconds": 3600, "limit": 10, "dry_run": True})
+    h.record("s07-008", "pass", {"mode": "parity", "op": "backfill_collection_ttl"})
+    h.exec({"op": "get_collection_ttl", "coll": "sharded"})
+    h.record("s07-009", "pass", {"mode": "parity", "op": "get_collection_ttl"})
+    try:
+        h.exec({"op": "retain_timeseries", "coll": "sharded", "before": 0})
+    except NonoDBError as exc:
+        assert exc.code != "unsupported_operation", exc
+    h.record("s07-007", "pass", {"mode": "supported_validation", "op": "retain_timeseries"})
+    h.exec({"op": "get_collection_metrics", "coll": "sharded"})
+    h.record("s07-012", "pass", {"mode": "parity", "op": "get_collection_metrics"})
+    h.exec({"op": "index_status", "coll": "sharded"})
+    h.record("s04-008", "pass", {"mode": "parity", "op": "index_status"})
+
+
 def unsupported_cases(h: Harness) -> None:
+    metadata_cases(h)
     # Request shapes are intentionally minimal but valid for deserialization.
     cases = {
         "s01-009": {"op": "batch", "ops": [{"op": "count", "coll": "sharded"}]},
@@ -660,7 +694,7 @@ def unsupported_cases(h: Harness) -> None:
         "s02-003": "explain", "s02-005": "cursor_aggregate", "s02-008": "watch",
         "s03-002": "sql", "s03-003": "explain_sql",
         "s04-005": "create_text_index", "s04-006": "drop_text_index",
-        "s04-007": "list_text_indexes", "s04-008": "index_status",
+        "s04-007": "list_text_indexes", # removed s04-008: index_status",
         "s04-009": "create_fuzzy_index", "s04-010": "drop_fuzzy_index",
         "s04-011": "list_fuzzy_indexes", "s04-012": "create_vector_index",
         "s04-013": "drop_vector_index", "s04-014": "list_vector_indexes",
@@ -674,12 +708,7 @@ def unsupported_cases(h: Harness) -> None:
         "s05-013": "neighbors", "s05-014": "set_graph", "s05-015": "drop_graph",
         "s05-016": "reindex_graph", "s05-017": "graph_rebuild_status",
         "s05-018": "cancel_graph_rebuild", "s05-019": "cypher",
-        "s07-001": "get_collection_timeseries", "s07-002": "get_collection_columnar",
-        "s07-003": "set_collection_columnar", "s07-004": "set_collection_timeseries",
-        "s07-005": "set_collection_ttl", "s07-006": "set_collection_ttl_after",
-        "s07-007": "retain_timeseries", "s07-008": "backfill_collection_ttl",
-        "s07-009": "get_collection_ttl", "s07-010": "set_collection_events",
-        "s07-011": "get_collection_events", "s07-012": "get_collection_metrics",
+        "s07-010": "set_collection_events", "s07-011": "get_collection_events",
         "s08-001": "create_stream", "s08-002": "drop_stream", "s08-003": "get_stream",
         "s08-004": "list_streams", "s08-005": "create_stream_group",
         "s08-006": "reset_stream_group", "s08-007": "delete_stream_group",

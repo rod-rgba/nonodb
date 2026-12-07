@@ -21,10 +21,11 @@ scan; it does not enable any row below.
 | `explain` | `sharded: explain not supported (no_global_plan)` | parity table |
 | `cursor_aggregate` | `sharded: cursor_aggregate not supported` | parity table |
 | `watch` | `sharded: watch not supported (no_global_sequence)` | parity table |
-| `index_status`, text/fuzzy/vector index/search/reindex | `sharded: <fn> not supported (search/... )` | parity table; harness `s04-005..s04-020` |
+| text/fuzzy/vector index/search/reindex | `sharded: <fn> not supported (search/... )` | parity table; harness `s04-005..s04-020` |
+| `index_status` | supported: global build progress plus per-shard index listing (T1) | harness `s04-008` |
 | `$lookup`, `$unwind`, `$facet`, `$bucket` and non-mergeable `$group` accumulators | `sharded: <stage> not supported (...)` | `nonodb-core/tests/shard.rs`; harness `s03-004` |
 | graph (`get_graph`, `traverse`, `shortest_path`, `cypher`, jobs, `neighbors`, ...) | `sharded: <fn> not supported (cross_shard_traversal)` | parity table; harness graph rows |
-| TTL/timeseries metadata (`set/get_collection_ttl`, `backfill_collection_ttl`, `retain_timeseries`, timeseries/columnar metadata) | `sharded: <fn> not supported (catalog_ttl_not_wired/admin)` | parity table; harness `s07-*` |
+| TTL/timeseries/columnar metadata (`set/get_collection_ttl`, `backfill_collection_ttl`, `retain_timeseries`, timeseries/columnar metadata) | supported through the catalog and every shard; `retain_timeseries` keeps profile validation (T1) | harness `s07-*`; `docs/sharding-perf-baseline.md` (T1) |
 | events/subscriptions/webhooks (`set/get_collection_events`, `create_subscription`, webhooks, ...) | `sharded: <fn> not supported (no_global_sequence)` | parity table; harness `s09-*` |
 | streams (`create_stream`, groups, dead-letter, stats, ...) | `sharded: <fn> not supported (no_global_sequence)` | parity table; harness `s08-*` |
 | Mongo wire data commands with any sharded collection in the store | `sharded: <command> not supported` | `nonodb-daemon/src/mongo_wire.rs`; `functional-results.json` `s13-*` |

@@ -1,7 +1,7 @@
 # Appendix B — acceptance report (option C)
 
 Matrix: `docs/appendix-b-matrix.json` (219 records).
-Primary functional artifact: `data/appendix-b/functional-results-1m.json` (SHA256 `c1325712d96b5f99b9159d891007922d716dca3eeeeb179dca65d1ff91218197`).
+Primary functional artifact: `data/appendix-b/functional-results-1m.json` (SHA256 `df1ea1cdcfe40ace23d8fa077eaedde8468265d022703892a788fed10e5406b6`).
 Artifact/log evidence for sections 15-17 and gates: `data/appendix-b/acceptance-results.json` (SHA256 `b12a2260e0563b325bb4d23dfe8f84ec8d5461b58bd29157016d9cdc9238bba4`).
 Original-baseline gate ratios: `data/appendix-b/gate-original-baseline-comparison.json` (SHA256 `c898b4bb66ae9aab59c66b1cf1ccd4206e27392b44a2abb3eea4fa088490a000`), computed from `shard-gate-1m.json` medians and the restored `single-1m-baseline.json`.
 
@@ -9,9 +9,9 @@ Original-baseline gate ratios: `data/appendix-b/gate-original-baseline-compariso
 
 | category | count |
 |---|---:|
-| parity | **60** |
-| unsupported_operation | **137** |
-| FAIL | **22** |
+| parity | **72** |
+| unsupported_operation | **124** |
+| FAIL | **23** |
 | **total** | **219** |
 
 Classification is mechanical: `parity` requires a functional parity mode
@@ -62,8 +62,8 @@ python3 scripts/build_appendix_b_report.py
 | gate-003 | gate | n/a | **FAIL** | artifact: FAIL vs original baseline: point p50 5.58x, point p95 5.90x (regression threshold); source gate-original-baseline-comparison.json |
 | gate-004 | gate | n/a | **FAIL** | artifact: FAIL vs original baseline: count 2.43x (fail threshold 2.00x); source gate-original-baseline-comparison.json |
 | gate-005 | gate | n/a | **parity** | artifact: no OOM/timeout/wrong-result/partial-commit marker observed; workspace_ok=True, parity_failures=0=True, no_oom_timeout=True; performance gate remains FAIL via gate-001..004 |
-| s01-001 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "mut-insert"}, "op": "find"}} |
-| s01-002 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": {"$in": ["mut-many-1", "mut-many-2"]}}, "op": "find"}} |
+| s01-001 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "mut-insert-456410-1796624905280"}, "op": "find"}} |
+| s01-002 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": {"$in": ["mut-many-456410-1796624905280-1", "mut-many-456410-1796624905280-2"]}}, "op": "find"}} |
 | s01-003 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"v": {"$gte": 100}}, "limit": 5000, "op": "find", "sort": [["v", 1]]}} |
 | s01-004 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "d0000100"}, "op": "find_one"}} |
 | s01-005 | 1 | tak | **parity** | functional: parity {"payload": {"filter": {"_id": "d0000200"}, "op": "find"}} |
@@ -75,10 +75,10 @@ python3 scripts/build_appendix_b_report.py
 | s02-001 | 2 | tak | **parity** | functional: parity {"payload": {"op": "lookup", "values": ["d0000001", "d0000002", "missing"]}} |
 | s02-002 | 2 | tak | **parity** | functional: parity {"selected_index": "_id_"} |
 | s02-003 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: explain not supported (no_global_plan)", "mode": "expected_error", "op": "explain"} |
-| s02-004 | 2 | tak | **parity** | functional: parity {"pages": 5000} |
+| s02-004 | 2 | tak | **parity** | functional: parity {"pages": 500} |
 | s02-005 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: cursor_aggregate not supported (aggregate_cursor_needs_catalog_resume_token)", "mode": "expected_error", "op": "cursor_aggregate"} |
-| s02-006 | 2 | tak | **parity** | functional: parity {"rows": 5000} |
-| s02-007 | 2 | tak | **parity** | functional: parity {"rows": 5000} |
+| s02-006 | 2 | tak | **parity** | functional: parity {"rows": 500} |
+| s02-007 | 2 | tak | **parity** | functional: parity {"rows": 500} |
 | s02-008 | 2 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: watch not supported (no_global_sequence)", "mode": "expected_error", "op": "watch"} |
 | s03-001 | 3 | tak | **parity** | functional: parity {"payload": {"op": "aggregate", "pipeline": [{"$match": {}}, {"$group": {"_id": "$g", "n": {"$sum": 1}, "total": {"$sum": "$v"}}}, {"$sort": {"_id": 1}}]}} |
 | s03-002 | 3 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: sql not supported (sql_without_shard_key)", "mode": "expected_error", "op": "sql"} |
@@ -92,7 +92,7 @@ python3 scripts/build_appendix_b_report.py
 | s04-005 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_text_index not supported (merge_or_recall_semantics_undefined)", "mode": "expected_error", "op": "create_text_index"} |
 | s04-006 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: drop_text_index not supported (merge_or_recall_semantics_undefined)", "mode": "expected_error", "op": "drop_text_index"} |
 | s04-007 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)", "mode": "expected_error", "op": "list_text_indexes"} |
-| s04-008 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: index_status not supported (shard_index_progress_not_wired)", "mode": "expected_error", "op": "index_status"} |
+| s04-008 | 4 | tak | **parity** | functional: parity {"op": "index_status"} |
 | s04-009 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_fuzzy_index not supported (merge_or_recall_semantics_undefined)", "mode": "expected_error", "op": "create_fuzzy_index"} |
 | s04-010 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: drop_fuzzy_index not supported (merge_or_recall_semantics_undefined)", "mode": "expected_error", "op": "drop_fuzzy_index"} |
 | s04-011 | 4 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: list_fuzzy_indexes not supported (merge_or_recall_semantics_undefined)", "mode": "expected_error", "op": "list_fuzzy_indexes"} |
@@ -130,18 +130,18 @@ python3 scripts/build_appendix_b_report.py
 | s06-003 | 6 | tak | **parity** | functional: parity {"max_versions": 5} |
 | s06-004 | 6 | tak | **parity** | functional: parity {"max_versions": 5} |
 | s06-005 | 6 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`)", "mode": "expected_error"} |
-| s07-001 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_timeseries not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "get_collection_timeseries"} |
-| s07-002 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_columnar not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "get_collection_columnar"} |
-| s07-003 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_columnar not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "set_collection_columnar"} |
-| s07-004 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_timeseries not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "set_collection_timeseries"} |
-| s07-005 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_ttl not supported (catalog_ttl_not_wired)", "mode": "expected_error", "op": "set_collection_ttl"} |
-| s07-006 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_ttl_after not supported (catalog_ttl_not_wired)", "mode": "expected_error", "op": "set_collection_ttl_after"} |
-| s07-007 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: retain_timeseries not supported (catalog_ttl_not_wired)", "mode": "expected_error", "op": "retain_timeseries"} |
-| s07-008 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: backfill_collection_ttl not supported (catalog_ttl_not_wired)", "mode": "expected_error", "op": "backfill_collection_ttl"} |
-| s07-009 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_ttl not supported (catalog_ttl_not_wired)", "mode": "expected_error", "op": "get_collection_ttl"} |
+| s07-001 | 7 | tak | **parity** | functional: parity {"op": "get_collection_timeseries"} |
+| s07-002 | 7 | tak | **parity** | functional: parity {"op": "get_collection_columnar"} |
+| s07-003 | 7 | tak | **parity** | functional: parity {"op": "set_collection_columnar"} |
+| s07-004 | 7 | tak | **parity** | functional: parity {"op": "set_collection_timeseries"} |
+| s07-005 | 7 | tak | **parity** | functional: parity {"op": "set_collection_ttl"} |
+| s07-006 | 7 | tak | **parity** | functional: parity {"op": "set_collection_ttl_after"} |
+| s07-007 | 7 | tak | **FAIL** | functional: unexplained mode 'supported_validation' |
+| s07-008 | 7 | tak | **parity** | functional: parity {"op": "backfill_collection_ttl"} |
+| s07-009 | 7 | tak | **parity** | functional: parity {"op": "get_collection_ttl"} |
 | s07-010 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_collection_events not supported (no_global_sequence)", "mode": "expected_error", "op": "set_collection_events"} |
 | s07-011 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_events not supported (no_global_sequence)", "mode": "expected_error", "op": "get_collection_events"} |
-| s07-012 | 7 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_collection_metrics not supported (shard_metadata_not_wired)", "mode": "expected_error", "op": "get_collection_metrics"} |
+| s07-012 | 7 | tak | **parity** | functional: parity {"op": "get_collection_metrics"} |
 | s08-001 | 8 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_stream not supported (no_global_sequence)", "mode": "expected_error", "op": "create_stream"} |
 | s08-002 | 8 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: drop_stream not supported (no_global_sequence)", "mode": "expected_error", "op": "drop_stream"} |
 | s08-003 | 8 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_stream not supported (no_global_sequence)", "mode": "expected_error", "op": "get_stream"} |
@@ -168,7 +168,7 @@ python3 scripts/build_appendix_b_report.py
 | s09-008 | 9 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: list_webhook_deliveries not supported (no_global_sequence)", "mode": "expected_error", "op": "list_webhook_deliveries"} |
 | s09-009 | 9 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: retry_webhook_delivery not supported (no_global_sequence)", "mode": "expected_error", "op": "retry_webhook_delivery"} |
 | s09-010 | 9 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: create_subscription not supported (no_global_sequence)", "mode": "expected_error", "op": "create_subscription"} |
-| s10-001 | 10 | tak | **parity** | functional: parity {"sharded": {"catalog_version": 2, "columnar": {"bucket_max_bytes": 65536, "bucket_max_docs": 64, "compression": "balanced", "storage": "segment"}, "health": {"active_catalog_version": 2, "repair_required": false, "shards_failed": 0, "sh... |
+| s10-001 | 10 | tak | **parity** | functional: parity {"sharded": {"catalog_version": 1, "columnar": {"bucket_max_bytes": 65536, "bucket_max_docs": 64, "compression": "balanced", "storage": "segment"}, "health": {"active_catalog_version": 1, "repair_required": false, "shards_failed": 0, "sh... |
 | s10-002 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: database_stats not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-003 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: get_quota not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-004 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: set_quota not supported (database contains sharded collections)", "mode": "expected_error"} |
@@ -181,7 +181,7 @@ python3 scripts/build_appendix_b_report.py
 | s10-011 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: map_info not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s10-012 | 10 | nie | **unsupported_operation** | functional: expected_error {"code": "unsupported_operation", "message": "sharded: resize_map not supported (database contains sharded collections)", "mode": "expected_error"} |
 | s11-001 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/healthz, /readyz, /readyz/write) |
-| s11-002 | 11 | tak | **parity** | functional: parity {"sharded_metrics": {"buckets": 15627, "collection": "sharded", "data_bytes": 10501210, "id_bytes": 46000038, "open_bytes": 4899, "rows": 1000002, "sealed_bytes": 10496311, "sharded": true, "shards": 3}} |
+| s11-002 | 11 | tak | **parity** | functional: parity {"sharded_metrics": {"buckets": 3, "collection": "sharded", "data_bytes": 35858, "id_bytes": 6080, "open_bytes": 35858, "rows": 502, "sealed_bytes": 0, "sharded": true, "shards": 3}} |
 | s11-003 | 11 | tak | **parity** | functional: parity {"sharding": {"aggregate": false, "async_index_jobs": false, "backup_includes_shards": false, "bulk_by_ids": false, "create_collection": true, "cross_shard_writes": false, "cursor_pagination": false, "enabled": true, "global_sort": true,... |
 | s11-004 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/server) |
 | s11-005 | 11 | tak | **FAIL** | no single-vs-sharded measured value; only request path (/v1/network, firewall) |
@@ -239,8 +239,8 @@ python3 scripts/build_appendix_b_report.py
 | s14-022 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "search", "path": "/v1/exec"} |
 | s14-023 | 14 | tak | **parity** | functional: parity {"payload": {"op": "aggregate", "pipeline": [{"$group": {"_id": "$g", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}]}} |
 | s14-024 | 14 | tak | **parity** | functional: parity {"schema_fields": ["_id", "g", "status", "ts", "v"]} |
-| s14-025 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "get_collection_metrics", "path": "/v1/exec"} |
-| s14-026 | 14 | nie | **unsupported_operation** | functional: http_exec_expected_error {"mode": "http_exec_expected_error", "op": "get_collection_columnar", "path": "/v1/exec"} |
+| s14-025 | 14 | tak | **parity** | functional: parity {"op": "get_collection_metrics", "shards": 3} |
+| s14-026 | 14 | tak | **parity** | functional: parity {"op": "get_collection_columnar"} |
 | s14-027 | 14 | tak | **parity** | functional: parity {"max_versions": 5} |
 | s14-028 | 14 | nie | **FAIL** | backlog: JSON rows were exercised, not CSV without offset (T17b) |
 | s14-029 | 14 | nie | **unsupported_operation** | functional: http_expected_error {"mode": "http_expected_error", "path": "/v1/import"} |

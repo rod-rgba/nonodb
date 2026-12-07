@@ -210,10 +210,6 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "cursors",
             reason: "aggregate_cursor_needs_catalog_resume_token",
         },
-        "index_status" => UnsupportedSpec {
-            group: "index",
-            reason: "shard_index_progress_not_wired",
-        },
         "create_text_index"
         | "drop_text_index"
         | "list_text_indexes"
@@ -231,14 +227,6 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
         | "hybrid_search" => UnsupportedSpec {
             group: "search",
             reason: "merge_or_recall_semantics_undefined",
-        },
-        "set_collection_ttl"
-        | "set_collection_ttl_after"
-        | "get_collection_ttl"
-        | "backfill_collection_ttl"
-        | "retain_timeseries" => UnsupportedSpec {
-            group: "ttl",
-            reason: "catalog_ttl_not_wired",
         },
         "set_collection_events"
         | "get_collection_events"
@@ -297,18 +285,6 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
         "batch" => UnsupportedSpec {
             group: "batch",
             reason: "single_read_txn_cannot_span_shards",
-        },
-        "create_collection" => UnsupportedSpec {
-            group: "admin",
-            reason: "sharded_catalog_publish_not_wired",
-        },
-        "get_collection_columnar"
-        | "set_collection_columnar"
-        | "get_collection_timeseries"
-        | "set_collection_timeseries"
-        | "get_collection_metrics" => UnsupportedSpec {
-            group: "admin",
-            reason: "shard_metadata_not_wired",
         },
         "list_collections" | "database_stats" | "get_quota" | "set_quota" | "sync" | "map_info"
         | "resize_map" => return None,
@@ -416,18 +392,20 @@ fn invalidate_sharded(root: &Path, coll: &str) {
     }
 }
 
-/// Applies a sharded history limit to every physical shard and publishes it in
-/// the logical catalog. The cached handles are dropped first because they cache
-/// the history setting from their open-time metadata.
-fn set_sharded_history(store: &Store, coll: &str, max_versions: usize) -> Result<(), ApiError> {
+/// Drops cached shard handles, runs one catalog-authoritative mutation, and
+/// invalidates again so the next request observes the new metadata.
+fn mutate_sharded<T>(
+    store: &Store,
+    coll: &str,
+    mutate: impl FnOnce(&mut ShardedCollection) -> Result<T, ApiError>,
+) -> Result<T, ApiError> {
     let root = store.env().path();
     invalidate_sharded(root, coll);
     let mut collection = ShardedCollection::open(root, coll)?;
-    collection.set_history(max_versions)?;
-    store.register_sharded(coll, collection.catalog())?;
+    let out = mutate(&mut collection)?;
     drop(collection);
     invalidate_sharded(root, coll);
-    Ok(())
+    Ok(out)
 }
 
 /// Additive catalogue metadata for `list_collections`. Kept here so the daemon
@@ -448,21 +426,36 @@ pub fn create_sharded(
     plan: &ValidatedShardedCreate,
     settings: nonodb_core::columnar::Settings,
 ) -> Result<Value, ApiError> {
-    invalidate_sharded(store.env().path(), coll);
-    if store.sharded_catalog(coll)?.is_some() || store.collection_profile(coll)?.is_some() {
+    let root = store.env().path();
+    invalidate_sharded(root, coll);
+    let registered = store.sharded_names()?.iter().any(|name| name == coll);
+    if registered || store.collection_profile(coll)?.is_some() {
         return Err(ApiError::new(
             "collection_exists",
             format!("collection `{coll}` already exists"),
         ));
     }
-    let root = store.env().path();
+    // A killed create can leave shard directories/catalog.json behind without
+    // the META_DB registration. That is an uncommitted attempt, not a
+    // collection: remove it before retrying so create is all-or-nothing from
+    // the client's point of view.
+    let collection_root = root.join(coll);
+    if collection_root.exists() {
+        std::fs::remove_dir_all(&collection_root).map_err(nonodb_core::Error::from)?;
+    }
     let options = nonodb_core::shard::ShardOptions {
         shards: plan.shards,
         map_size: plan.map_size,
         settings,
         key: plan.shard_key,
     };
-    let collection = nonodb_core::shard::ShardedCollection::create(root, coll, options)?;
+    let collection = match nonodb_core::shard::ShardedCollection::create(root, coll, options) {
+        Ok(collection) => collection,
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&collection_root);
+            return Err(error.into());
+        }
+    };
     let catalog = collection.catalog().clone();
     let catalog_version = match store.register_sharded(coll, &catalog) {
         Ok(version) => version,
@@ -482,6 +475,21 @@ pub fn create_sharded(
         "map_size": plan.map_size,
         "catalog_version": catalog_version,
     }))
+}
+
+/// Runtime metrics for a sharded logical collection. The request counters are
+/// the logical collection's counters (every routed shard operation increments
+/// them) plus the aggregate storage statistics read from every shard.
+pub fn collection_metrics(store: &Store, database: &str, coll: &str) -> Result<Value, ApiError> {
+    let collection = cached_sharded(store.env().path(), coll)?;
+    let stats = collection.stats()?;
+    let mut value = crate::metrics::collection_snapshot(database, coll);
+    value["sharded"] = json!(true);
+    value["shards"] = json!(collection.shard_count());
+    value["catalog_version"] = json!(collection.catalog_version());
+    value["write_profile"] = json!(collection.catalog().effective_write_profile());
+    value["storage"] = serde_json::to_value(stats).map_err(nonodb_core::Error::from)?;
+    Ok(value)
 }
 
 /// Executes the P0 point surface against a sharded logical collection.
@@ -527,10 +535,14 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
         return Ok(Some(json!({ "dropped": removed })));
     }
     if let Request::SetCollectionHistory { max_versions, .. } = req {
-        set_sharded_history(store, coll, *max_versions)?;
+        let version = mutate_sharded(store, coll, |collection| {
+            collection.set_history(*max_versions)?;
+            Ok(collection.catalog_version())
+        })?;
         return Ok(Some(json!({
             "coll": coll,
             "max_versions": max_versions,
+            "catalog_version": version,
         })));
     }
     if matches!(req, Request::GetCollectionHistory { .. }) {
@@ -542,6 +554,176 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             "coll": coll,
             "max_versions": max_versions,
         })));
+    }
+
+    if let Request::SetCollectionTtl {
+        ttl_seconds,
+        purge_history,
+        ..
+    } = req
+    {
+        let value = mutate_sharded(store, coll, |collection| {
+            let version = collection.set_ttl(*ttl_seconds, *purge_history)?;
+            let (ttl, field, purge) = collection.ttl();
+            Ok(json!({
+                "coll": coll,
+                "ttl_seconds": ttl,
+                "ttl_field": field,
+                "purge_history": purge,
+                "catalog_version": version,
+            }))
+        })?;
+        return Ok(Some(value));
+    }
+    if let Request::SetCollectionTtlAfter {
+        field,
+        ttl_seconds,
+        purge_history,
+        ..
+    } = req
+    {
+        let value = mutate_sharded(store, coll, |collection| {
+            let version = collection.set_ttl_after(field, *ttl_seconds, *purge_history)?;
+            let (ttl, ttl_field, purge) = collection.ttl();
+            Ok(json!({
+                "coll": coll,
+                "ttl_seconds": ttl,
+                "ttl_field": ttl_field,
+                "purge_history": purge,
+                "catalog_version": version,
+            }))
+        })?;
+        return Ok(Some(value));
+    }
+    if let Request::SetCollectionColumnar { settings, .. } = req {
+        let value = mutate_sharded(store, coll, |collection| {
+            let version = collection.set_columnar_settings(settings)?;
+            Ok(json!({
+                "coll": coll,
+                "columnar": settings,
+                "write_profile": collection.catalog().effective_write_profile(),
+                "catalog_version": version,
+            }))
+        })?;
+        return Ok(Some(value));
+    }
+    if let Request::SetCollectionTimeSeries { settings, .. } = req {
+        let value = mutate_sharded(store, coll, |collection| {
+            let version = collection.set_timeseries_settings(settings)?;
+            Ok(json!({
+                "coll": coll,
+                "timeseries": settings,
+                "catalog_version": version,
+            }))
+        })?;
+        return Ok(Some(value));
+    }
+    if let Request::BackfillCollectionTtl {
+        field,
+        ttl_seconds,
+        after,
+        limit,
+        dry_run,
+        ..
+    } = req
+    {
+        let dry_run = dry_run.unwrap_or(false);
+        let limit = limit.unwrap_or(1000);
+        invalidate_sharded(store.env().path(), coll);
+        let collection = ShardedCollection::open(store.env().path(), coll)?;
+        let (result, shards) =
+            collection.backfill_ttl(field, *ttl_seconds, after.as_ref(), limit, dry_run)?;
+        drop(collection);
+        invalidate_sharded(store.env().path(), coll);
+        return Ok(Some(json!({
+            "coll": coll,
+            "field": field,
+            "dry_run": dry_run,
+            "result": result,
+            "shards": shards,
+        })));
+    }
+    if let Request::RetainTimeSeries { before, .. } = req {
+        let before_ms = match nonodb_core::date::parse_value(before) {
+            Some(ms) => ms,
+            None => before.as_i64().ok_or_else(|| {
+                ApiError::new(
+                    "invalid_query",
+                    "`before` must be a date or epoch milliseconds",
+                )
+            })?,
+        };
+        invalidate_sharded(store.env().path(), coll);
+        let collection = ShardedCollection::open(store.env().path(), coll)?;
+        let report = collection.retain_timeseries(before_ms)?;
+        drop(collection);
+        invalidate_sharded(store.env().path(), coll);
+        return Ok(Some(json!({
+            "coll": coll,
+            "before_ms": before_ms,
+            "report": report,
+        })));
+    }
+    if let Request::GetCollectionTtl { .. } = req {
+        let catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
+            ApiError::new("not_found", format!("collection `{coll}` does not exist"))
+        })?;
+        return Ok(Some(json!({
+            "coll": coll,
+            "ttl_seconds": catalog.ttl_seconds,
+            "ttl_field": catalog.ttl_field,
+            "purge_history": catalog.ttl_purge_history,
+        })));
+    }
+    if let Request::GetCollectionColumnar { .. } = req {
+        let catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
+            ApiError::new("not_found", format!("collection `{coll}` does not exist"))
+        })?;
+        let collection = cached_sharded(store.env().path(), coll)?;
+        let stats = collection.stats()?;
+        return Ok(Some(json!({
+            "coll": coll,
+            "profile": "columnar",
+            "columnar": catalog.settings,
+            "write_profile": catalog.effective_write_profile(),
+            "stats": stats,
+            "shards": collection.shard_count(),
+        })));
+    }
+    if let Request::GetCollectionTimeSeries { .. } = req {
+        let catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
+            ApiError::new("not_found", format!("collection `{coll}` does not exist"))
+        })?;
+        let Some(settings) = catalog.timeseries else {
+            return Err(ApiError::new(
+                "invalid_query",
+                format!("collection `{coll}` is not a time-series collection"),
+            ));
+        };
+        return Ok(Some(json!({
+            "coll": coll,
+            "profile": "timeseries",
+            "timeseries": settings,
+            "stats": Value::Null,
+        })));
+    }
+    if let Request::IndexStatus { .. } = req {
+        let collection = cached_sharded(store.env().path(), coll)?;
+        let builds: Vec<_> = nonodb_core::progress::snapshot()
+            .into_iter()
+            .filter(|build| {
+                build.collection == coll.as_str()
+                    || build.collection == collection.catalog().collection
+            })
+            .collect();
+        let mut shards = Vec::with_capacity(collection.shard_count());
+        for shard in 0..collection.shard_count() {
+            shards.push(json!({
+                "shard": shard,
+                "indexes": collection.list_indexes()?,
+            }));
+        }
+        return Ok(Some(json!({ "builds": builds, "shards": shards })));
     }
 
     let collection = cached_sharded(store.env().path(), coll)?;
@@ -1023,6 +1205,148 @@ mod tests {
     }
 
     #[test]
+    fn metadata_ops_publish_once_and_converge_every_shard() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let plan = ValidatedShardedCreate {
+            shards: 10,
+            shard_key: ShardKey::Hash,
+            map_size: 64 * 1024 * 1024,
+            profile: CollectionProfile::Columnar,
+        };
+        create_sharded(&store, "docs", &plan, Default::default()).unwrap();
+
+        let set_ttl: Request = serde_json::from_value(json!({
+            "op": "set_collection_ttl",
+            "coll": "docs",
+            "ttl_seconds": 1,
+            "purge_history": false
+        }))
+        .unwrap();
+        let before = store.sharded_catalog("docs").unwrap().unwrap().version;
+        let out = try_execute(&store, &set_ttl).unwrap().unwrap();
+        assert_eq!(out["ttl_seconds"], 1);
+        assert_eq!(out["catalog_version"], before + 1);
+        let catalog = store.sharded_catalog("docs").unwrap().unwrap();
+        assert_eq!(catalog.version, before + 1);
+        assert_eq!(catalog.ttl_seconds, Some(1));
+        let collection = cached_sharded(dir.path(), "docs").unwrap();
+        for shard in collection.shard_metadata_all().unwrap() {
+            assert_eq!(shard.ttl_seconds, Some(1), "shard {}", shard.id);
+            assert_eq!(shard.ttl_after, None, "shard {}", shard.id);
+        }
+        drop(collection);
+
+        for index in 0..100 {
+            let insert: Request = serde_json::from_value(json!({
+                "op": "insert",
+                "coll": "docs",
+                "doc": {"_id": format!("ttl-{index:03}"), "n": index}
+            }))
+            .unwrap();
+            try_execute(&store, &insert).unwrap().unwrap();
+        }
+        let count: Request = serde_json::from_value(json!({
+            "op": "count", "coll": "docs", "filter": {}
+        }))
+        .unwrap();
+        assert_eq!(try_execute(&store, &count).unwrap().unwrap()["count"], 100);
+        std::thread::sleep(std::time::Duration::from_millis(1400));
+        assert_eq!(try_execute(&store, &count).unwrap().unwrap()["count"], 0);
+        let collection = cached_sharded(dir.path(), "docs").unwrap();
+        assert_eq!(collection.count(&json!({})).unwrap(), 0);
+        drop(collection);
+
+        let set_after: Request = serde_json::from_value(json!({
+            "op": "set_collection_ttl_after",
+            "coll": "docs",
+            "field": "expires_at",
+            "ttl_seconds": 60,
+            "purge_history": true
+        }))
+        .unwrap();
+        let before = store.sharded_catalog("docs").unwrap().unwrap().version;
+        let out = try_execute(&store, &set_after).unwrap().unwrap();
+        assert_eq!(out["ttl_field"], "expires_at");
+        assert_eq!(out["catalog_version"], before + 1);
+        let get_ttl: Request = serde_json::from_value(json!({
+            "op": "get_collection_ttl", "coll": "docs"
+        }))
+        .unwrap();
+        let out = try_execute(&store, &get_ttl).unwrap().unwrap();
+        assert_eq!(out["ttl_seconds"], 60);
+        assert_eq!(out["ttl_field"], "expires_at");
+        assert_eq!(out["purge_history"], true);
+        let collection = cached_sharded(dir.path(), "docs").unwrap();
+        for shard in collection.shard_metadata_all().unwrap() {
+            assert_eq!(
+                shard.ttl_after,
+                Some(("expires_at".into(), 60)),
+                "shard {}",
+                shard.id
+            );
+            assert!(shard.ttl_purge_history, "shard {}", shard.id);
+        }
+        drop(collection);
+
+        let backfill: Request = serde_json::from_value(json!({
+            "op": "backfill_collection_ttl",
+            "coll": "docs",
+            "field": "expires_at",
+            "ttl_seconds": 60,
+            "limit": 50,
+            "dry_run": false
+        }))
+        .unwrap();
+        let out = try_execute(&store, &backfill).unwrap().unwrap();
+        assert!(out["result"].is_object());
+
+        let before = store.sharded_catalog("docs").unwrap().unwrap().version;
+        let settings = nonodb_core::columnar::Settings {
+            storage: nonodb_core::columnar::Storage::Legacy,
+            ..Default::default()
+        };
+        let set_columnar: Request = serde_json::from_value(json!({
+            "op": "set_collection_columnar",
+            "coll": "docs",
+            "settings": settings
+        }))
+        .unwrap();
+        let out = try_execute(&store, &set_columnar).unwrap().unwrap();
+        assert_eq!(out["write_profile"], "columnar");
+        assert_eq!(out["catalog_version"], before + 1);
+        let collection = cached_sharded(dir.path(), "docs").unwrap();
+        for shard in collection.shard_metadata_all().unwrap() {
+            assert_eq!(shard.columnar, Some(settings.clone()), "shard {}", shard.id);
+        }
+        drop(collection);
+
+        let set_history: Request = serde_json::from_value(json!({
+            "op": "set_collection_history", "coll": "docs", "max_versions": 7
+        }))
+        .unwrap();
+        try_execute(&store, &set_history).unwrap().unwrap();
+        let set_ts: Request = serde_json::from_value(json!({
+            "op": "set_collection_timeseries",
+            "coll": "docs",
+            "settings": {"timeField": "ts", "granularity": "seconds"}
+        }))
+        .unwrap();
+        let out = try_execute(&store, &set_ts).unwrap().unwrap();
+        assert_eq!(out["timeseries"]["time_field"], "ts");
+
+        invalidate_sharded(dir.path(), "docs");
+        let reopened = ShardedCollection::open(dir.path(), "docs").unwrap();
+        assert_eq!(reopened.catalog().history_max_versions, Some(7));
+        assert_eq!(reopened.catalog().ttl_field.as_deref(), Some("expires_at"));
+        assert_eq!(reopened.catalog().effective_write_profile(), "columnar");
+        assert_eq!(
+            reopened.catalog().timeseries.as_ref().unwrap().time_field,
+            "ts"
+        );
+    }
+
+    #[test]
     fn sharded_aggregate_and_indexes_are_user_facing() {
         std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
         let dir = tempfile::tempdir().unwrap();
@@ -1109,14 +1433,11 @@ mod tests {
             ("sql", "sql"),
             ("explain", "explain"),
             ("cursor_aggregate", "cursors"),
-            ("index_status", "index"),
             ("search", "search"),
-            ("set_collection_ttl", "ttl"),
             ("watch", "events"),
             ("create_stream", "streams"),
             ("traverse", "graph"),
             ("batch", "batch"),
-            ("create_collection", "admin"),
         ];
         for (op, group) in cases {
             let found = spec(op);
@@ -1150,6 +1471,22 @@ mod tests {
         assert!(unsupported_for_op("create_indexes").is_none());
         assert!(unsupported_for_op("drop_index").is_none());
         assert!(unsupported_for_op("list_indexes").is_none());
+        for op in [
+            "index_status",
+            "create_collection",
+            "set_collection_ttl",
+            "set_collection_ttl_after",
+            "get_collection_ttl",
+            "backfill_collection_ttl",
+            "retain_timeseries",
+            "get_collection_columnar",
+            "set_collection_columnar",
+            "get_collection_timeseries",
+            "set_collection_timeseries",
+            "get_collection_metrics",
+        ] {
+            assert!(unsupported_for_op(op).is_none(), "{op} must be wired");
+        }
     }
 
     #[test]

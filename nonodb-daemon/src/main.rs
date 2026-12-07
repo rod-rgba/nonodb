@@ -4548,6 +4548,15 @@ async fn exec_inner(
         }
 
         Request::GetCollectionMetrics { coll } => {
+            let is_sharded = state.store.is_sharded(&coll).unwrap_or(false);
+            if is_sharded {
+                let store = state.store.clone();
+                let database = database.clone();
+                let joined = tokio::task::spawn_blocking(move || {
+                    crate::sharding::collection_metrics(&store, &database, &coll)
+                });
+                return read_result(joined).await;
+            }
             respond(Ok(metrics::collection_snapshot(&database, &coll)))
         }
 

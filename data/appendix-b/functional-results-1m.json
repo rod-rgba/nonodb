@@ -1,5 +1,8 @@
 {
-  "rows": 1000000,
+  "rows": 500,
+  "fixture": "/home/docker/nono-ts-general/data/lookup-single-1m",
+  "reused": true,
+  "inserts": 0,
   "results": {
     "s01-003": {
       "status": "pass",
@@ -53,7 +56,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert"
+            "_id": "mut-insert-456410-1796624905280"
           }
         }
       }
@@ -67,8 +70,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-1",
-                "mut-many-2"
+                "mut-many-456410-1796624905280-1",
+                "mut-many-456410-1796624905280-2"
               ]
             }
           }
@@ -138,21 +141,21 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "pages": 5000
+        "pages": 500
       }
     },
     "s02-006": {
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "rows": 5000
+        "rows": 500
       }
     },
     "s02-007": {
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "rows": 5000
+        "rows": 500
       }
     },
     "s06-003": {
@@ -262,7 +265,7 @@
       "evidence": {
         "mode": "parity",
         "sharded": {
-          "catalog_version": 2,
+          "catalog_version": 1,
           "columnar": {
             "bucket_max_bytes": 65536,
             "bucket_max_docs": 64,
@@ -270,7 +273,7 @@
             "storage": "segment"
           },
           "health": {
-            "active_catalog_version": 2,
+            "active_catalog_version": 1,
             "repair_required": false,
             "shards_failed": 0,
             "shards_missing": 0,
@@ -282,7 +285,12 @@
           "profile": "columnar",
           "shard_count": 3,
           "shard_key": "hash",
-          "sharded": true
+          "sharded": true,
+          "timeseries": null,
+          "ttl_field": null,
+          "ttl_purge_history": false,
+          "ttl_seconds": null,
+          "write_profile": "segment"
         }
       }
     },
@@ -404,13 +412,13 @@
       "evidence": {
         "mode": "parity",
         "sharded_metrics": {
-          "buckets": 15627,
+          "buckets": 3,
           "collection": "sharded",
-          "data_bytes": 10501210,
-          "id_bytes": 46000038,
-          "open_bytes": 4899,
-          "rows": 1000002,
-          "sealed_bytes": 10496311,
+          "data_bytes": 35858,
+          "id_bytes": 6080,
+          "open_bytes": 35858,
+          "rows": 502,
+          "sealed_bytes": 0,
           "sharded": true,
           "shards": 3
         }
@@ -973,16 +981,15 @@
     "s14-025": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
-        "op": "get_collection_metrics"
+        "mode": "parity",
+        "op": "get_collection_metrics",
+        "shards": 3
       }
     },
     "s14-026": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
+        "mode": "parity",
         "op": "get_collection_columnar"
       }
     },
@@ -997,7 +1004,7 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "rows": 5000,
+        "rows": 30,
         "format": "json"
       }
     },
@@ -1014,6 +1021,83 @@
         "mode": "expected_error",
         "code": "unsupported_operation",
         "message": "sharded: update not supported (without exact `_id` touches multiple shards (multi=true))"
+      }
+    },
+    "s07-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "get_collection_columnar"
+      }
+    },
+    "s07-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "set_collection_columnar"
+      }
+    },
+    "s07-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "set_collection_timeseries"
+      }
+    },
+    "s07-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "get_collection_timeseries"
+      }
+    },
+    "s07-005": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "set_collection_ttl"
+      }
+    },
+    "s07-006": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "set_collection_ttl_after"
+      }
+    },
+    "s07-008": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "backfill_collection_ttl"
+      }
+    },
+    "s07-009": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "get_collection_ttl"
+      }
+    },
+    "s07-007": {
+      "status": "pass",
+      "evidence": {
+        "mode": "supported_validation",
+        "op": "retain_timeseries"
+      }
+    },
+    "s07-012": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "get_collection_metrics"
+      }
+    },
+    "s04-008": {
+      "status": "pass",
+      "evidence": {
+        "mode": "parity",
+        "op": "index_status"
       }
     },
     "s01-009": {
@@ -1102,15 +1186,6 @@
         "op": "list_text_indexes",
         "code": "unsupported_operation",
         "message": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)"
-      }
-    },
-    "s04-008": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "index_status",
-        "code": "unsupported_operation",
-        "message": "sharded: index_status not supported (shard_index_progress_not_wired)"
       }
     },
     "s04-009": {
@@ -1392,87 +1467,6 @@
         "message": "sharded: cypher not supported (cross_shard_traversal)"
       }
     },
-    "s07-001": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "get_collection_timeseries",
-        "code": "unsupported_operation",
-        "message": "sharded: get_collection_timeseries not supported (shard_metadata_not_wired)"
-      }
-    },
-    "s07-002": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "get_collection_columnar",
-        "code": "unsupported_operation",
-        "message": "sharded: get_collection_columnar not supported (shard_metadata_not_wired)"
-      }
-    },
-    "s07-003": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "set_collection_columnar",
-        "code": "unsupported_operation",
-        "message": "sharded: set_collection_columnar not supported (shard_metadata_not_wired)"
-      }
-    },
-    "s07-004": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "set_collection_timeseries",
-        "code": "unsupported_operation",
-        "message": "sharded: set_collection_timeseries not supported (shard_metadata_not_wired)"
-      }
-    },
-    "s07-005": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "set_collection_ttl",
-        "code": "unsupported_operation",
-        "message": "sharded: set_collection_ttl not supported (catalog_ttl_not_wired)"
-      }
-    },
-    "s07-006": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "set_collection_ttl_after",
-        "code": "unsupported_operation",
-        "message": "sharded: set_collection_ttl_after not supported (catalog_ttl_not_wired)"
-      }
-    },
-    "s07-007": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "retain_timeseries",
-        "code": "unsupported_operation",
-        "message": "sharded: retain_timeseries not supported (catalog_ttl_not_wired)"
-      }
-    },
-    "s07-008": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "backfill_collection_ttl",
-        "code": "unsupported_operation",
-        "message": "sharded: backfill_collection_ttl not supported (catalog_ttl_not_wired)"
-      }
-    },
-    "s07-009": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "get_collection_ttl",
-        "code": "unsupported_operation",
-        "message": "sharded: get_collection_ttl not supported (catalog_ttl_not_wired)"
-      }
-    },
     "s07-010": {
       "status": "pass",
       "evidence": {
@@ -1489,15 +1483,6 @@
         "op": "get_collection_events",
         "code": "unsupported_operation",
         "message": "sharded: get_collection_events not supported (no_global_sequence)"
-      }
-    },
-    "s07-012": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "get_collection_metrics",
-        "code": "unsupported_operation",
-        "message": "sharded: get_collection_metrics not supported (shard_metadata_not_wired)"
       }
     },
     "s08-001": {

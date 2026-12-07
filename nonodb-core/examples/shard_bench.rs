@@ -4,7 +4,9 @@
 //!
 //! Read path is the default. Set `SHARD_BENCH_WRITE=1` to append the write
 //! section (only against a disposable copy) or `SHARD_BENCH_WRITE_ONLY=1` to
-//! run only writes.
+//! run only writes. `SHARD_BENCH_METADATA=1` measures the catalog/metadata
+//! surface instead; run it only against a disposable copy because it changes
+//! collection metadata (and briefly creates a second collection).
 
 use std::time::{Duration, Instant};
 
@@ -50,6 +52,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|value| value.parse())
         .transpose()?
         .unwrap_or(2_000);
+    if env_flag("SHARD_BENCH_METADATA") {
+        run_metadata(root, name)?;
+        return Ok(());
+    }
     let read_only = env_flag("SHARD_BENCH_READ_ONLY")
         || (!env_flag("SHARD_BENCH_WRITE") && !env_flag("SHARD_BENCH_WRITE_ONLY"));
     let docs = if read_only {
@@ -266,6 +272,128 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if write {
         run_writes(&docs)?;
     }
+    Ok(())
+}
+
+fn run_metadata(root: &str, name: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let mut docs = ShardedCollection::open(root, name)?;
+    let original = docs.catalog().settings.clone();
+    macro_rules! timed {
+        ($op:literal, $body:expr) => {{
+            let started = Instant::now();
+            let result = $body;
+            let elapsed = started.elapsed();
+            match result {
+                Ok(value) => println!(
+                    "metadata op={} ms={:.3} ok=true value={}",
+                    $op,
+                    ms(elapsed),
+                    value
+                ),
+                Err(error) => println!(
+                    "metadata op={} ms={:.3} ok=false error={}",
+                    $op,
+                    ms(elapsed),
+                    error
+                ),
+            }
+        }};
+    }
+
+    timed!(
+        "get_collection_ttl",
+        Ok::<_, nonodb_core::Error>(json!(docs.ttl()))
+    );
+    timed!(
+        "set_collection_ttl",
+        docs.set_ttl(Some(3600), Some(false)).map(|v| json!(v))
+    );
+    timed!(
+        "get_collection_ttl_after_set",
+        Ok::<_, nonodb_core::Error>(json!(docs.ttl()))
+    );
+    timed!(
+        "set_collection_ttl_after",
+        docs.set_ttl_after("ts", 3600, Some(false))
+            .map(|v| json!(v))
+    );
+    timed!(
+        "backfill_collection_ttl",
+        docs.backfill_ttl("ts", 3600, None, 100, true)
+            .map(|(page, shards)| { json!({"scanned": page.scanned, "shards": shards.len()}) })
+    );
+    timed!(
+        "set_collection_history",
+        docs.set_history(5)
+            .map(|_| json!(docs.catalog().history_max_versions))
+    );
+    timed!(
+        "get_collection_history",
+        Ok::<_, nonodb_core::Error>(json!(docs.catalog().history_max_versions))
+    );
+    timed!(
+        "set_collection_columnar",
+        docs.set_columnar_settings(&original).map(|v| json!(v))
+    );
+    timed!(
+        "get_collection_columnar",
+        docs.stats().map(|stats| json!({
+            "shards": stats.shards,
+            "settings": docs.catalog().settings,
+            "write_profile": docs.catalog().effective_write_profile(),
+        }))
+    );
+    let ts = nonodb_core::timeseries::Settings {
+        time_field: "ts".into(),
+        ..Default::default()
+    };
+    timed!(
+        "set_collection_timeseries",
+        docs.set_timeseries_settings(&ts).map(|v| json!(v))
+    );
+    timed!(
+        "get_collection_timeseries",
+        Ok::<_, nonodb_core::Error>(json!(docs.timeseries_settings()))
+    );
+    timed!(
+        "get_collection_metrics",
+        docs.stats().map(|stats| json!(stats))
+    );
+    timed!(
+        "index_status",
+        docs.list_indexes().map(|rows| json!(rows.len()))
+    );
+    timed!(
+        "retain_timeseries",
+        docs.retain_timeseries(0).map(|report| json!(report))
+    );
+
+    let started = Instant::now();
+    let created_dir = std::path::Path::new(root).join("meta-bench");
+    let _ = std::fs::remove_dir_all(&created_dir);
+    let options = nonodb_core::shard::ShardOptions {
+        shards: docs.shard_count(),
+        map_size: docs.catalog().map_size,
+        settings: original,
+        key: docs.catalog().key,
+    };
+    let created = ShardedCollection::create(root, "meta-bench", options);
+    let elapsed = started.elapsed();
+    match created {
+        Ok(created) => {
+            println!(
+                "metadata op=create_collection ms={:.3} ok=true shards={}",
+                ms(elapsed),
+                created.shard_count()
+            );
+            drop(created);
+        }
+        Err(error) => println!(
+            "metadata op=create_collection ms={:.3} ok=false error={error}",
+            ms(elapsed)
+        ),
+    }
+    let _ = std::fs::remove_dir_all(&created_dir);
     Ok(())
 }
 

@@ -501,3 +501,28 @@ creates no new `/tmp` directory (126 before/after), and grew `data/` by only
 `5d0446e11dbee3f367bc26d3b431c65174541f2141a793c2eefff7bf32c7acf3`.
 
 Artifact: `data/t19c/measurement.json`; raw logs in `data/t19c/`.
+
+## T1 catalog/metadata 1M vs 100M
+
+Three runs per fixture, median. Writes ran on disposable `cp -a` copies of the existing fixtures; reads use the same fixture. Budgets follow the measurement contract: 1.50x point (none of these rows is a point lookup), 3.00x all others. Over-budget rows are explicit FAILs.
+
+| op | 1M sharded (ms) | 100M sharded (ms) | ratio 100M/1M | budget | verdict |
+|---|---:|---:|---:|---:|---|
+| get_collection_ttl | 0.006 | 0.071 | 11.833 | 3.00 | FAIL |
+| set_collection_ttl | 3.714 | 13.721 | 3.694 | 3.00 | FAIL |
+| set_collection_ttl_after | 3.398 | 11.642 | 3.426 | 3.00 | FAIL |
+| backfill_collection_ttl | 9.080 | 206.608 | 22.754 | 3.00 | FAIL |
+| set_collection_history | 3.463 | 1.365 | 0.394 | 3.00 | PASS |
+| get_collection_history | 0.000 | 0.000 | 1.000 | 3.00 | PASS |
+| set_collection_columnar | 0.968 | 1.214 | 1.254 | 3.00 | PASS |
+| get_collection_columnar | 137.953 | 31947.830 | 231.585 | 3.00 | FAIL |
+| set_collection_timeseries | 4.239 | 7.240 | 1.708 | 3.00 | PASS |
+| get_collection_timeseries | 0.003 | 0.014 | 4.667 | 3.00 | FAIL |
+| get_collection_metrics | 20.773 | 32111.150 | 1545.812 | 3.00 | FAIL |
+| index_status | 0.049 | 5.489 | 112.020 | 3.00 | FAIL |
+| retain_timeseries | 0.018 | 0.300 | 16.667 | 3.00 | FAIL (validation path) |
+| create_collection | 13.410 | 31.186 | 2.326 | 3.00 | PASS |
+
+`get_collection_columnar` and `get_collection_metrics` include per-shard columnar statistics; on the 100M fixture that path scans the 5.6 GB `_id` index and dominates the ratio. `retain_timeseries` is routed through the sharded surface but a columnar collection correctly rejects it with `invalid_query`; the row is marked FAIL on the validation path rather than claiming retention work.
+
+Artifact: `data/t1/measurement.json`; raw logs `data/t1/meta-1m-r*.log`, `data/t1/meta-100m-r*.log`.

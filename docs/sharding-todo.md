@@ -557,18 +557,18 @@ is a separate goal, without redefining the baseline or thresholds:
 
 ### 7. TTL, profile and collection settings
 
-- [~] `get_collection_timeseries` - F/P. - not supported: `shard_metadata_not_wired`
-- [~] `get_collection_columnar` - F/P; settings + stats per shard. - not supported: `shard_metadata_not_wired`
-- [~] `set_collection_columnar` - F/P; propagation and partial failure. - not supported: `shard_metadata_not_wired`
-- [~] `set_collection_timeseries` - F/P; only after timeseries sharding is implemented. - not supported: `shard_metadata_not_wired`
-- [~] `set_collection_ttl` - F/P. - not supported: `catalog_ttl_not_wired`
-- [~] `set_collection_ttl_after` - F/P. - not supported: `catalog_ttl_not_wired`
-- [~] `retain_timeseries` - F/P; fan-out and a shared cutoff. - not supported: `catalog_ttl_not_wired`
-- [~] `backfill_collection_ttl` - F/P. - not supported: `catalog_ttl_not_wired`
-- [~] `get_collection_ttl` - F/P. - not supported: `catalog_ttl_not_wired`
+- [x] `get_collection_timeseries` - F/P; catalog settings, T1.
+- [x] `get_collection_columnar` - F/P; catalog settings plus aggregate shard stats, T1.
+- [x] `set_collection_columnar` - F/P; one catalog publish, propagated to every shard, T1.
+- [x] `set_collection_timeseries` - F/P; catalog settings, T1 (time-series sharding remains T20).
+- [x] `set_collection_ttl` - F/P; catalog TTL plus shard convergence, T1.
+- [x] `set_collection_ttl_after` - F/P; catalog date-field TTL plus shard convergence, T1.
+- [x] `retain_timeseries` - F/P; routed to the sharded surface with shared cutoff; columnar profiles return `invalid_query`, T1.
+- [x] `backfill_collection_ttl` - F/P; bounded page on every shard, T1.
+- [x] `get_collection_ttl` - F/P; read from the catalog, T1.
 - [~] `set_collection_events` - F/P. - not supported: `no_global_sequence`
 - [~] `get_collection_events` - F/P. - not supported: `no_global_sequence`
-- [~] `get_collection_metrics` - F/P; summing per shard. - not supported: `shard_metadata_not_wired`
+- [x] `get_collection_metrics` - F/P; logical counters plus aggregate shard storage, T1.
 
 ### 8. Streams
 
@@ -750,6 +750,10 @@ For 10M and 100M, per shard and logical, cold/warm:
       it eats memory (`Phase 2A`).
 - [ ] Segment compaction is per file, but without parallelism across shards.
 - [ ] No rebalancing, splits, replication or per-shard failover.
+- [ ] **T1 catalog metadata:** several 1M-vs-100M ratios exceed the 3.00x
+      measurement budget (get/set TTL, backfill, get columnar/metrics, index_status,
+      timeseries metadata, create_collection); explicit FAIL, owner **T19d**.
+      Numeric evidence: `docs/sharding-perf-baseline.md` (T1 catalog/metadata).
 - [ ] **T19c measurement:** point p50/p95, find+limit, find+filter+sort and
       count exceed the 1.50x/3.00x contract on the 1M-vs-100M table; explicit
       FAIL, owner **T19d**. Evidence: `docs/sharding-perf-baseline.md`
@@ -759,7 +763,7 @@ For 10M and 100M, per shard and logical, cold/warm:
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,
       `index_query/descending_ts` 1.017x; nested `$unset` and backup reopen
       pass. Evidence: `docs/appendix-b-report.md`.
-- [ ] 137 Appendix B items are an explicit typed lack of support on sharded (`[~]`).
+- [ ] 124 Appendix B items are an explicit typed lack of support on sharded (`[~]`).
       In the option C report they are counted as `unsupported_operation`, not as PASS;
       in the parity program they remain backlog - see `docs/sharded-parity-program.md`.
 - [ ] **`vault-000` - vault out of acceptance scope until sync with
@@ -1205,11 +1209,11 @@ work the same, including validation and cutover.
 load. On sharded the decision must be **consistent for the whole collection**, not per
 shard at its own whim.
 
-- [ ] Profile selection (standard/columnar/segment) recorded in the catalog.
-- [ ] Decision per collection, propagated to all shards (no drift).
+- [x] Profile selection recorded in the catalog as `write_profile` (`columnar` for legacy columnar, `segment` for segment storage); `standard` sharding remains P0-rejected.
+- [x] Decision per collection, propagated to all shards (no drift); `set_collection_columnar` republishes once and converges every shard.
 - [ ] Path-selection metrics per shard and in aggregate.
 - [ ] Benchmark: adaptive mode on sharded is not worse than a manual choice.
-- [ ] Profile change on the fly: no data loss, no mixed formats.
+- [x] Profile change on the fly: no data loss, no mixed formats (T1 live legacy/segment switch test).
 
 ### C.32 Non-goals: identical rejection as single (8)
 

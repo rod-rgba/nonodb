@@ -265,8 +265,18 @@ pub struct ShardCatalog {
     /// Logical TTL retention; shards must converge to it (contract §2.2 TTL).
     #[serde(default)]
     pub ttl_seconds: Option<u64>,
+    /// Date-field TTL mode. `None` means insertion-based TTL (or no TTL).
+    #[serde(default)]
+    pub ttl_field: Option<String>,
     #[serde(default)]
     pub ttl_purge_history: bool,
+    /// Adaptive write profile selected for the whole collection
+    /// (`standard`, `columnar`, or `segment`). Empty on legacy catalogs.
+    #[serde(default)]
+    pub write_profile: String,
+    /// Time-series settings when the logical collection is time-series.
+    #[serde(default)]
+    pub timeseries: Option<crate::timeseries::Settings>,
     #[serde(default)]
     pub history_max_versions: Option<usize>,
     /// Set by startup reconciliation when the catalog and the on-disk shard
@@ -305,6 +315,11 @@ pub struct CatalogInfo {
     pub shard_count: usize,
     pub map_size: usize,
     pub settings: ColumnarSettings,
+    pub ttl_seconds: Option<u64>,
+    pub ttl_field: Option<String>,
+    pub ttl_purge_history: bool,
+    pub write_profile: String,
+    pub timeseries: Option<crate::timeseries::Settings>,
     /// `true` when every recorded shard path is relative to the database root.
     pub relative_paths: bool,
     pub repair_required: bool,
@@ -323,8 +338,21 @@ impl CatalogInfo {
             "shard_count": self.shard_count,
             "shard_key": self.shard_key.as_str(),
             "catalog_version": self.catalog_version,
+            "ttl_seconds": self.ttl_seconds,
+            "ttl_field": self.ttl_field,
+            "ttl_purge_history": self.ttl_purge_history,
+            "write_profile": self.write_profile,
+            "timeseries": self.timeseries,
             "health": self.health,
         })
+    }
+}
+
+fn write_profile_for_settings(settings: &ColumnarSettings) -> &'static str {
+    if settings.storage == crate::columnar::Storage::Legacy {
+        "columnar"
+    } else {
+        "segment"
     }
 }
 
@@ -359,7 +387,24 @@ impl ShardCatalog {
         info.insert("catalog_version".into(), json!(self.version));
         info.insert("state".into(), json!(self.state.as_str()));
         info.insert("health".into(), self.normalized_health().to_value());
+        info.insert("ttl_seconds".into(), json!(self.ttl_seconds));
+        info.insert("ttl_field".into(), json!(self.ttl_field));
+        info.insert("ttl_purge_history".into(), json!(self.ttl_purge_history));
+        info.insert(
+            "write_profile".into(),
+            json!(self.effective_write_profile()),
+        );
+        info.insert("timeseries".into(), json!(self.timeseries));
         info
+    }
+
+    /// The adaptive write profile stored in this catalog. Legacy catalogs
+    /// derive it from the columnar storage mode.
+    pub fn effective_write_profile(&self) -> &str {
+        if !self.write_profile.is_empty() {
+            return &self.write_profile;
+        }
+        write_profile_for_settings(&self.settings)
     }
 
     pub fn is_active(&self) -> bool {
@@ -507,6 +552,11 @@ impl ShardCatalog {
             shard_count: self.shard_count(),
             map_size: self.map_size,
             settings: self.settings.clone(),
+            ttl_seconds: self.ttl_seconds,
+            ttl_field: self.ttl_field.clone(),
+            ttl_purge_history: self.ttl_purge_history,
+            write_profile: self.effective_write_profile().to_string(),
+            timeseries: self.timeseries.clone(),
             relative_paths: self.relative_paths(),
             repair_required: self.repair_required,
             shards: self.shards.clone(),
@@ -594,6 +644,18 @@ pub struct RecoveryReport {
     pub health: ShardHealth,
 }
 
+/// Shard-local metadata, used to prove that every shard converged to the
+/// catalog after a metadata change.
+#[derive(Debug, Clone, Serialize)]
+pub struct ShardMetadata {
+    pub id: usize,
+    pub ttl_seconds: Option<u64>,
+    pub ttl_after: Option<(String, u64)>,
+    pub ttl_purge_history: bool,
+    pub history_max_versions: usize,
+    pub columnar: Option<ColumnarSettings>,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct ShardedStats {
     pub shards: usize,
@@ -653,6 +715,7 @@ impl ShardedCollection {
             });
             stores.push(store);
         }
+        let write_profile = write_profile_for_settings(&options.settings).to_string();
         let catalog = ShardCatalog {
             schema: CATALOG_SCHEMA,
             version: 1,
@@ -665,7 +728,10 @@ impl ShardedCollection {
             routing_epoch: 1,
             state: CatalogState::Active,
             ttl_seconds: None,
+            ttl_field: None,
             ttl_purge_history: false,
+            write_profile: write_profile.clone(),
+            timeseries: None,
             history_max_versions: None,
             repair_required: false,
             shards,
@@ -724,6 +790,7 @@ impl ShardedCollection {
             });
             stores.push(store);
         }
+        let write_profile = write_profile_for_settings(&options.settings).to_string();
         let catalog = ShardCatalog {
             schema: CATALOG_SCHEMA,
             version: 1,
@@ -736,7 +803,10 @@ impl ShardedCollection {
             routing_epoch: 1,
             state: CatalogState::Active,
             ttl_seconds: None,
+            ttl_field: None,
             ttl_purge_history: false,
+            write_profile: write_profile.clone(),
+            timeseries: None,
             history_max_versions: None,
             repair_required: false,
             shards,
@@ -785,6 +855,7 @@ impl ShardedCollection {
             store.ensure_columnar_count(&catalog.collection)?;
             stores.push(store);
         }
+        Self::apply_metadata(&stores, &catalog)?;
         let collections = persistent_collections(&stores, &catalog.collection)?;
         Ok(Self {
             database_root,
@@ -1223,20 +1294,225 @@ impl ShardedCollection {
         Ok(found)
     }
 
-    /// Enables per-shard history and records the same limit in the catalog.
-    ///
-    /// This is the metadata hook T1 will later expose through the daemon. It is
-    /// deliberately `&mut self`: long-lived collection handles cache the history
-    /// setting, so they are reopened after the shard metadata changes.
-    pub fn set_history(&mut self, max_versions: usize) -> Result<()> {
-        for store in &self.stores {
-            store.set_collection_history(&self.catalog.collection, max_versions)?;
-        }
-        self.catalog.history_max_versions = (max_versions > 0).then_some(max_versions);
-        self.catalog.next_version();
-        write_catalog(&self.root, &self.catalog)?;
+    /// Publishes one catalog mutation and then converges every shard to it.
+    /// The catalog is written exactly once; if a shard fails, the next open
+    /// repairs it from the catalog instead of trusting stale shard metadata.
+    fn publish_metadata(&mut self) -> Result<u64> {
+        let version = publish_catalog(&self.root, &mut self.catalog)?;
+        Self::apply_metadata(&self.stores, &self.catalog)?;
         self.collections = persistent_collections(&self.stores, &self.catalog.collection)?;
+        Ok(version)
+    }
+
+    /// Converges shard-local metadata to the catalog's authoritative values.
+    /// This is idempotent and is also run on every normal open, so a crash
+    /// between the catalog publish and a shard update heals on restart.
+    fn apply_metadata(stores: &[Store], catalog: &ShardCatalog) -> Result<()> {
+        for store in stores {
+            let name = &catalog.collection;
+            let current_ttl = store.collection_ttl(name)?;
+            let current_after = store.collection_ttl_after(name)?;
+            let current_purge = store.collection_ttl_purge(name)?;
+            let current_field = current_after.as_ref().map(|(field, _)| field.as_str());
+            let ttl_matches = current_ttl == catalog.ttl_seconds
+                && current_field == catalog.ttl_field.as_deref()
+                && current_purge == catalog.ttl_purge_history;
+            if !ttl_matches {
+                match (&catalog.ttl_field, catalog.ttl_seconds) {
+                    (Some(field), Some(seconds)) => store.set_collection_ttl_after(
+                        name,
+                        field,
+                        seconds,
+                        Some(catalog.ttl_purge_history),
+                    )?,
+                    (None, seconds) => store.set_collection_ttl_with_purge(
+                        name,
+                        seconds,
+                        Some(catalog.ttl_purge_history),
+                    )?,
+                    (Some(_), None) => {
+                        return Err(Error::Query(
+                            "catalog TTL field is set without ttl_seconds".into(),
+                        ))
+                    }
+                }
+            }
+            let history = catalog.history_max_versions.unwrap_or(0);
+            if store.collection_history(name)? != history {
+                store.set_collection_history(name, history)?;
+            }
+            if store.columnar_settings(name)? != Some(catalog.settings.clone()) {
+                store.set_columnar_settings(name, &catalog.settings)?;
+            }
+        }
         Ok(())
+    }
+
+    /// Enables per-shard history and records the same limit in the catalog.
+    pub fn set_history(&mut self, max_versions: usize) -> Result<()> {
+        self.catalog.history_max_versions = (max_versions > 0).then_some(max_versions);
+        self.publish_metadata()?;
+        Ok(())
+    }
+
+    /// Sets or clears insertion-based collection TTL in the catalog and on
+    /// every shard. `purge_history: None` preserves the current flag.
+    pub fn set_ttl(
+        &mut self,
+        ttl_seconds: Option<u64>,
+        purge_history: Option<bool>,
+    ) -> Result<u64> {
+        if ttl_seconds == Some(0) {
+            return Err(Error::InvalidTtl(
+                "TTL must be a positive number of seconds".into(),
+            ));
+        }
+        self.catalog.ttl_seconds = ttl_seconds;
+        self.catalog.ttl_field = None;
+        if let Some(purge) = purge_history {
+            self.catalog.ttl_purge_history = purge;
+        }
+        self.publish_metadata()
+    }
+
+    /// Selects date-field TTL mode for the whole logical collection.
+    pub fn set_ttl_after(
+        &mut self,
+        field: &str,
+        ttl_seconds: u64,
+        purge_history: Option<bool>,
+    ) -> Result<u64> {
+        if field.trim().is_empty() {
+            return Err(Error::InvalidTtl("TTL field must not be empty".into()));
+        }
+        if ttl_seconds == 0 {
+            return Err(Error::InvalidTtl(
+                "TTL must be a positive number of seconds".into(),
+            ));
+        }
+        self.catalog.ttl_seconds = Some(ttl_seconds);
+        self.catalog.ttl_field = Some(field.to_string());
+        if let Some(purge) = purge_history {
+            self.catalog.ttl_purge_history = purge;
+        }
+        self.publish_metadata()
+    }
+
+    /// Returns `(ttl_seconds, ttl_field, purge_history)` from the catalog.
+    pub fn ttl(&self) -> (Option<u64>, Option<String>, bool) {
+        (
+            self.catalog.ttl_seconds,
+            self.catalog.ttl_field.clone(),
+            self.catalog.ttl_purge_history,
+        )
+    }
+
+    /// Reads the shard-local metadata of one physical shard.
+    pub fn shard_metadata(&self, id: usize) -> Result<ShardMetadata> {
+        let store = self
+            .stores
+            .get(id)
+            .ok_or_else(|| Error::Query(format!("shard {id} is out of range")))?;
+        let name = &self.catalog.collection;
+        Ok(ShardMetadata {
+            id,
+            ttl_seconds: store.collection_ttl(name)?,
+            ttl_after: store.collection_ttl_after(name)?,
+            ttl_purge_history: store.collection_ttl_purge(name)?,
+            history_max_versions: store.collection_history(name)?,
+            columnar: store.columnar_settings(name)?,
+        })
+    }
+
+    /// Reads every shard's metadata in shard-id order.
+    pub fn shard_metadata_all(&self) -> Result<Vec<ShardMetadata>> {
+        (0..self.stores.len())
+            .map(|id| self.shard_metadata(id))
+            .collect()
+    }
+
+    /// Replaces columnar settings in the catalog and on every shard.
+    pub fn set_columnar_settings(&mut self, settings: &ColumnarSettings) -> Result<u64> {
+        settings.validate()?;
+        self.catalog.settings = settings.clone();
+        self.catalog.write_profile = write_profile_for_settings(settings).to_string();
+        self.publish_metadata()
+    }
+
+    /// Replaces time-series metadata in the catalog. Sharded columnar shards
+    /// do not store time-series buckets, so there is no shard-local copy.
+    pub fn set_timeseries_settings(
+        &mut self,
+        settings: &crate::timeseries::Settings,
+    ) -> Result<u64> {
+        settings.validate()?;
+        self.catalog.timeseries = Some(settings.clone());
+        self.publish_metadata()
+    }
+
+    pub fn timeseries_settings(&self) -> Option<&crate::timeseries::Settings> {
+        self.catalog.timeseries.as_ref()
+    }
+
+    /// Backfills date-field TTL metadata on every shard. The return value is
+    /// the aggregate page plus the per-shard pages in shard-id order.
+    #[allow(clippy::too_many_arguments)]
+    pub fn backfill_ttl(
+        &self,
+        field: &str,
+        ttl_seconds: u64,
+        after: Option<&Value>,
+        limit: usize,
+        dry_run: bool,
+    ) -> Result<(crate::ttl::BackfillPage, Vec<crate::ttl::BackfillPage>)> {
+        let mut pages = Vec::with_capacity(self.stores.len());
+        for store in &self.stores {
+            let mut wtxn = store.write_txn()?;
+            let page = store.backfill_collection_ttl_in(
+                &mut wtxn,
+                &self.catalog.collection,
+                field,
+                ttl_seconds,
+                after,
+                limit,
+                dry_run,
+            )?;
+            wtxn.commit()?;
+            pages.push(page);
+        }
+        let mut total = crate::ttl::BackfillPage {
+            scanned: 0,
+            updated: 0,
+            cleared: 0,
+            next_after: None,
+            done: true,
+            entries: Vec::new(),
+        };
+        for page in &pages {
+            total.scanned = total.scanned.saturating_add(page.scanned);
+            total.updated = total.updated.saturating_add(page.updated);
+            total.cleared = total.cleared.saturating_add(page.cleared);
+            total.done &= page.done;
+            if total.next_after.is_none() {
+                total.next_after = page.next_after.clone();
+            }
+        }
+        Ok((total, pages))
+    }
+
+    /// Runs time-series retention on every shard with one shared cutoff.
+    pub fn retain_timeseries(&self, before_ms: i64) -> Result<crate::timeseries::RetainReport> {
+        let mut total = crate::timeseries::RetainReport::default();
+        for store in &self.stores {
+            let report = store.retain_timeseries(&self.catalog.collection, before_ms)?;
+            total.dropped_buckets = total.dropped_buckets.saturating_add(report.dropped_buckets);
+            total.tombstoned_buckets = total
+                .tombstoned_buckets
+                .saturating_add(report.tombstoned_buckets);
+            total.dropped_rows = total.dropped_rows.saturating_add(report.dropped_rows);
+            total.remaining_rows = report.remaining_rows;
+        }
+        Ok(total)
     }
 
     /// Seals open buckets on every shard.
@@ -2055,6 +2331,13 @@ pub fn write_catalog(root: &Path, catalog: &ShardCatalog) -> Result<()> {
         let mut file = std::fs::File::create(&temporary)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
+    }
+    // Test-only crash window: lets the kill -9 drill stop between the durable
+    // temp file and the atomic rename. Unset in normal operation.
+    if let Ok(ms) = std::env::var("NONODB_CATALOG_WRITE_PAUSE_MS") {
+        if let Ok(ms) = ms.parse::<u64>() {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
     }
     std::fs::rename(&temporary, path)?;
     sync_dir(root)?;

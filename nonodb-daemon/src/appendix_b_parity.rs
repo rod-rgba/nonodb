@@ -442,12 +442,6 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
         "fuzzy",
         "hybrid_search",
         "reindex",
-        "index_status",
-        "set_collection_ttl",
-        "set_collection_ttl_after",
-        "get_collection_ttl",
-        "backfill_collection_ttl",
-        "retain_timeseries",
         "set_collection_events",
         "get_collection_events",
         "create_subscription",
@@ -508,6 +502,14 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
     let _ = serde_json::from_value::<Request>(json!({"op": "find", "coll": "docs"}));
 }
 
+/// T1 catalog/metadata rows are exercised by `scripts/t1_metadata_test.py`
+/// and `scripts/appendix_b_harness.py` (`metadata_cases`), not by the
+/// single-vs-sharded data parity driver.
+const METADATA: &[&str] = &[
+    "s04-008", "s07-001", "s07-002", "s07-003", "s07-004", "s07-005", "s07-006", "s07-007",
+    "s07-008", "s07-009", "s07-012", "s14-025", "s14-026",
+];
+
 const ADMIN: &[&str] = &[
     "s10-001", "s10-002", "s10-003", "s10-004", "s10-005", "s10-006", "s10-007", "s10-008",
     "s10-009", "s10-010", "s10-011",
@@ -537,6 +539,7 @@ fn appendix_b_matrix_table_covers_every_record() {
         }
         let covered = if capability == "nie"
             || supported.contains(id)
+            || METADATA.contains(&id)
             || CURSOR.contains(&id)
             || MONGO.contains(&id)
         {
