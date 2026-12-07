@@ -63,6 +63,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         ShardedCollection::open(root, name)?
     };
+    if env_flag("SHARD_BENCH_COUNTS") {
+        let counts = docs.count_by_shard(&json!({}))?;
+        println!(
+            "shard_counts shards={} total={} counts={}",
+            counts.len(),
+            counts.iter().sum::<usize>(),
+            counts
+                .iter()
+                .map(usize::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        return Ok(());
+    }
     if env_flag("SHARD_BENCH_CREATE_INDEX") {
         let fields: Vec<String> = std::env::var("SHARD_BENCH_INDEX_FIELDS")
             .unwrap_or_else(|_| "status,ts".into())

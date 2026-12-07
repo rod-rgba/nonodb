@@ -760,6 +760,13 @@ For 10M and 100M, per shard and logical, cold/warm:
       count exceed the 1.50x/3.00x contract on the 1M-vs-100M table; explicit
       FAIL, owner **T19d**. Evidence: `docs/sharding-perf-baseline.md`
       (T19c fixture-reuse audit).
+- [ ] **T12a4 raw-source byte identity:** the frozen archive and every restore
+      are byte-identical to each other and to the archive manifest, but raw
+      `data/shard-perf-write/shard-NN/data.mdb` differs because backup compacts
+      LMDB free pages (e.g. shard 00 3,476,058,112 vs 3,475,894,272 B);
+      per-shard counts and totals match exactly. Changing this would require
+      rebuilding the archive or disabling compaction, both out of scope.
+      Evidence: `docs/sharding-perf-baseline.md` (T12a4).
 - [ ] Deferred locator build does not exist yet (`Phase 3`).
 - [x] **Section 15 - fixed (2026-12-06):** `parity_gate.py` exit 0,
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,

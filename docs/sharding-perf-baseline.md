@@ -540,3 +540,51 @@ gate threshold or baseline was changed.
 
 Artifact: `data/t1/measurement.json`; raw logs `data/t1/meta-1m-r*.log`,
 `data/t1/meta-100m-r*.log`, restore logs `data/t1/restore-100m-r*.log`.
+
+## T12a4 frozen 100M fixture archive
+
+The existing archive `data/fixtures/shard-perf-write.clean.zst` is reused, not
+rebuilt. It is one file of **22,746,197,153 B** (23 GB budget), built in
+**6,392.286 s = 106.54 min** (130 min budget), zstd level 3, ratio 2.820400.
+It records **100,000,045 documents**, 10 shards, 883 files, 64,153,383,253
+uncompressed bytes, sha256 **b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6**.
+Metadata: `data/fixtures/shard-perf-write.clean.json`; manifest:
+`data/fixtures/shard-perf-write.clean.manifest.json`.
+
+Three restores from that archive, each into an empty disposable root
+(`scripts/fixture_archive.py`), then a write-only run (`SHARD_BENCH_WRITE_ONLY=1`,
+1000 docs) on each restore:
+
+| run | restore s | per-shard counts | archive-manifest data.mdb sha256 | write log |
+|---|---:|---|---|---|
+| 1 | 653.6 | 10000001,10000006,10000004,10000004,10000006,10000006,10000005,10000005,10000004,10000004 | 10/10 match | `data/t12a4/write-r1.log` |
+| 2 | 633.8 | same | 10/10 match | `data/t12a4/write-r2.log` |
+| 3 | 651.7 | same | 10/10 match | `data/t12a4/write-r3.log` |
+
+All restores are below the 15 min budget; every per-shard count equals the
+source and the total is 100,000,045. All three restores have identical
+per-shard `data.mdb` sha256 and match the archive manifest's recorded sha256.
+
+**Explicit limitation:** raw `data/shard-perf-write/shard-NN/data.mdb` is not
+byte-identical to the restored file because `backup_tree::copy_env` uses
+LMDB `CompactionOption::Enabled` (for example shard 00 raw is 3,476,058,112 B
+versus the archived 3,475,894,272 B). The logical per-shard counts and total
+match exactly, and the restored bytes match the frozen archive byte-for-byte.
+Changing the archive or backup compaction would be a rebuild, which this task
+forbids.
+
+Write medians across the three restores (1000 docs each; the `insert_many`
+figure is 800 docs because 200 are inserted singly first):
+
+| metric | run 1 | run 2 | run 3 | median | spread |
+|---|---:|---:|---:|---:|---:|
+| insert_many_total_ms | 17.893 | 17.348 | 18.555 | 17.893 | 3.70 % |
+| insert_single_p50_ms | 1.105 | 1.123 | 1.117 | 1.117 | 1.07 % |
+| delete_single_p50_ms | 0.998 | 1.021 | 1.043 | 1.021 | 2.25 % |
+| update_single_p50_ms | 0.838 | 0.852 | 0.866 | 0.852 | 1.64 % |
+
+The primary reproducibility metric is `insert_many_total_ms`, spread **3.70 %**
+(limit 5 %). The three run logs each name the archive path and sha256
+(`archive_path=...`, `archive_sha256=...`) and created no 60 GB source copy;
+each restore tree was deleted after its run. Artifact:
+`data/t12a4/measurement.json`.
