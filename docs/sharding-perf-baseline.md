@@ -588,3 +588,47 @@ The primary reproducibility metric is `insert_many_total_ms`, spread **3.70 %**
 (`archive_path=...`, `archive_sha256=...`) and created no 60 GB source copy;
 each restore tree was deleted after its run. Artifact:
 `data/t12a4/measurement.json`.
+
+## T1c metadata reads are counter/catalog based
+
+The four scanned metadata reads from T1 now run without walking the id
+index or the document set. The before column is the actual
+`data/t1/measurement.json` T1 artifact; the task context quoted an earlier
+T1 rerun (`20.773/32111.150`, etc.), but the committed artifact is the
+authoritative before state.
+
+| op | before 1M / 100M / ratio | after 1M med (min–max) | after 100M med (min–max) | after ratio | absolute limit | verdict |
+|---|---|---:|---:|---:|---:|---|
+| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 3.388 ms (3.284–114.057) | 0.982 ms (0.577–23.224) | **0.290x** | 200 ms | **PASS** |
+| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 0.360 ms (0.304–0.486) | 0.610 ms (0.244–0.648) | **1.694x** | 500 ms | **PASS** |
+| `index_status` | 0.146 / 6.617 ms / 45.322x | 0.000 ms | 0.000 ms | **0.000x** (1 µs floor) | 20 ms | **PASS** |
+| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 5.965 ms (3.122–6.612) | 14.908 ms (13.170–16.387) | **2.499x** | 50 ms | **PASS** |
+
+Fixtures: 1M = `data/lookup-sharded-1m` (3 shards); 100M metrics/columnar/
+index = `data/shard-perf-write` read-only (10 shards, 100,000,045 docs);
+100M no-op backfill = `data/t1c/run-100m`, restored with
+`nonodb-cli restore` from `data/fixtures/shard-perf-write.clean.zst`
+(sha256 `b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6`).
+Three runs per size, warm state after the first call; medians above.
+The 1M metrics first run is cold at 114.057 ms; its median is 3.388 ms.
+`index_status` is below the 1 µs timer at both sizes, so its ratio uses the
+1 µs floor.
+
+Changes measured here:
+- `KEY_STATS` now carries the exact [`columnar::Stats`] counter (plus raw row
+  count) and every collection-DB `put`/`put_with_flags`/`delete` updates it in
+  the same transaction. A legacy 8-byte row-count cache is read through a
+  non-id-key scan and LMDB's entry statistic; its `id_bytes` is estimated from
+  the id-entry count until the next write upgrades the shard to exact counters.
+- `index_status` reads the per-shard index list recorded in `catalog.json`;
+  `create_index`/`drop_index` publish that one catalog field.
+- `backfill_collection_ttl` fans out across shards and decodes only `_id` plus
+  the TTL field for its bounded page, instead of decoding every column.
+
+Counter-drift test: 1,000 inserts, 100 updates, 50 deletes, then seal; the
+cached stats equal a fresh full scan for rows, buckets, both bucket classes,
+id entries, deletes, all three byte classes, and id bytes. The same test
+asserts `STATS_LEGACY_ENTRIES == 0`, so a regression that starts scanning the
+id index fails. Artifact: `data/t1c/measurement.json`; logs:
+`data/t1c/t1c-{1m,100m-readonly,100m}-r{1,2,3}.log`;
+`data/t1c/measurement-table.log`.

@@ -5255,6 +5255,7 @@ mod tests {
             timeseries: None,
             ttl_purge_history: false,
             history_max_versions: None,
+            indexes: None,
             repair_required: false,
             shards: (0..shards)
                 .map(|id| crate::shard::ShardEntry {

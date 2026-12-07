@@ -750,12 +750,13 @@ For 10M and 100M, per shard and logical, cold/warm:
       it eats memory (`Phase 2A`).
 - [ ] Segment compaction is per file, but without parallelism across shards.
 - [ ] No rebalancing, splits, replication or per-shard failover.
-- [ ] **T1 catalog metadata:** 12 of 15 rows exceed the 3.00x measurement
-      budget, worst `retain_timeseries` 87,169x and `get_collection_metrics`
-      371x at 100M; explicit FAIL, owner **T19d**. `get_collection_columnar`
-      and metrics scan the 5.6 GB `_id` index (58 s); retain's remaining-count
-      scan is 12.6 s. Numeric evidence: `docs/sharding-perf-baseline.md`
-      (T1 catalog/metadata).
+- [ ] **T1 catalog metadata:** T1 recorded 12 of 15 rows over the 3.00x
+      budget; T1c closes four of them (`get_collection_metrics` 371x→0.290x,
+      `get_collection_columnar` 126x→1.694x, `index_status` 45x→0.000x,
+      `backfill_collection_ttl` 7.796x→2.499x). The remaining TTL/retention
+      rows and `retain_timeseries`'s 12.6 s remaining-count scan stay explicit
+      FAILs owned by **T19d**. Numeric evidence:
+      `docs/sharding-perf-baseline.md` (T1, T1c).
 - [ ] **T19c measurement:** point p50/p95, find+limit, find+filter+sort and
       count exceed the 1.50x/3.00x contract on the 1M-vs-100M table; explicit
       FAIL, owner **T19d**. Evidence: `docs/sharding-perf-baseline.md`

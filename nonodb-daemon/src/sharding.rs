@@ -708,15 +708,21 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
         })));
     }
     if let Request::IndexStatus { .. } = req {
-        let collection = cached_sharded(store.env().path(), coll)?;
+        // The catalog records per-shard index metadata on every index change.
+        // Reading it must not open shard environments or walk document data.
+        let catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
+            ApiError::new("not_found", format!("collection `{coll}` does not exist"))
+        })?;
         let builds: Vec<_> = nonodb_core::progress::snapshot()
             .into_iter()
             .filter(|build| {
-                build.collection == coll.as_str()
-                    || build.collection == collection.catalog().collection
+                build.collection == coll.as_str() || build.collection == catalog.collection
             })
             .collect();
-        let per_shard = collection.list_indexes_by_shard()?;
+        let per_shard = catalog
+            .indexes
+            .clone()
+            .unwrap_or_else(|| vec![Vec::new(); catalog.shard_count()]);
         let mut shards = Vec::with_capacity(per_shard.len());
         for (shard, indexes) in per_shard.into_iter().enumerate() {
             let shard_builds: Vec<_> = builds

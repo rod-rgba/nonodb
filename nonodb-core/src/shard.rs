@@ -279,6 +279,11 @@ pub struct ShardCatalog {
     pub timeseries: Option<crate::timeseries::Settings>,
     #[serde(default)]
     pub history_max_versions: Option<usize>,
+    /// Per-shard `(index name, unique)` metadata. `None` means a catalog
+    /// written before index metadata was recorded; new collections and index
+    /// changes fill it. `index_status` reads this instead of opening shards.
+    #[serde(default)]
+    pub indexes: Option<Vec<Vec<(String, bool)>>>,
     /// Set by startup reconciliation when the catalog and the on-disk shard
     /// directories disagree and an operator must intervene.
     #[serde(default)]
@@ -736,6 +741,7 @@ impl ShardedCollection {
             write_profile: write_profile.clone(),
             timeseries: None,
             history_max_versions: None,
+            indexes: Some(vec![Vec::new(); options.shards]),
             repair_required: false,
             shards,
             health: ShardHealth::default(),
@@ -811,6 +817,7 @@ impl ShardedCollection {
             write_profile: write_profile.clone(),
             timeseries: None,
             history_max_versions: None,
+            indexes: Some(vec![Vec::new(); options.shards]),
             repair_required: false,
             shards,
             health: ShardHealth::default(),
@@ -1490,21 +1497,50 @@ impl ShardedCollection {
         limit: usize,
         dry_run: bool,
     ) -> Result<(crate::ttl::BackfillPage, Vec<crate::ttl::BackfillPage>)> {
-        let mut pages = Vec::with_capacity(self.stores.len());
-        for store in &self.stores {
-            let mut wtxn = store.write_txn()?;
-            let page = store.backfill_collection_ttl_in(
-                &mut wtxn,
-                &self.catalog.collection,
-                field,
-                ttl_seconds,
-                after,
-                limit,
-                dry_run,
-            )?;
-            wtxn.commit()?;
-            pages.push(page);
-        }
+        // Each shard owns one LMDB environment. Backfill the shards in
+        // parallel so the collection-level no-op page costs one shard's work
+        // rather than the sum of ten shards.
+        let pages = std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(self.stores.len());
+            for store in &self.stores {
+                let collection_name = &self.catalog.collection;
+                handles.push(scope.spawn(move || -> Result<crate::ttl::BackfillPage> {
+                    let mut wtxn = store.write_txn()?;
+                    let page = store.backfill_collection_ttl_in(
+                        &mut wtxn,
+                        collection_name,
+                        field,
+                        ttl_seconds,
+                        after,
+                        limit,
+                        dry_run,
+                    )?;
+                    wtxn.commit()?;
+                    Ok(page)
+                }));
+            }
+            let mut pages = Vec::with_capacity(handles.len());
+            let mut first_error = None;
+            for handle in handles {
+                match handle.join() {
+                    Ok(Ok(page)) => pages.push(page),
+                    Ok(Err(error)) => {
+                        if first_error.is_none() {
+                            first_error = Some(error);
+                        }
+                    }
+                    Err(_) => {
+                        if first_error.is_none() {
+                            first_error = Some(Error::Query("shard backfill panicked".into()));
+                        }
+                    }
+                }
+            }
+            match first_error {
+                Some(error) => Err(error),
+                None => Ok(pages),
+            }
+        })?;
         let mut total = crate::ttl::BackfillPage {
             scanned: 0,
             updated: 0,
@@ -1607,6 +1643,15 @@ impl ShardedCollection {
             .collect()
     }
 
+    /// Records the current per-shard index metadata in the catalog.
+    ///
+    /// This is one small catalog publish; it does not touch document data.
+    fn record_indexes(&self) -> Result<u64> {
+        let mut catalog = read_catalog(&self.root)?;
+        catalog.indexes = Some(self.list_indexes_by_shard()?);
+        publish_catalog(&self.root, &mut catalog)
+    }
+
     /// Creates the same secondary index on every shard.
     ///
     /// The shard definitions are the source of truth. A partially present
@@ -1653,6 +1698,7 @@ impl ShardedCollection {
                 }
             }
         }
+        self.record_indexes()?;
         Ok(())
     }
 
@@ -1661,6 +1707,9 @@ impl ShardedCollection {
         let mut dropped = false;
         for shard in 0..self.stores.len() {
             dropped |= self.collection(shard)?.drop_index(name)?;
+        }
+        if dropped {
+            self.record_indexes()?;
         }
         Ok(dropped)
     }
@@ -2718,5 +2767,19 @@ mod tests {
         let per_shard = docs.list_indexes_by_shard().unwrap();
         assert_eq!(per_shard.len(), 3);
         assert!(per_shard.iter().all(|indexes| !indexes.is_empty()));
+        let catalog = read_catalog(&root.path().join("docs")).unwrap();
+        assert_eq!(catalog.indexes.as_deref(), Some(per_shard.as_slice()));
+        drop(docs);
+        let reopened = ShardedCollection::open(root.path(), "docs").unwrap();
+        assert_eq!(
+            reopened.catalog().indexes.as_deref(),
+            Some(per_shard.as_slice())
+        );
+        assert!(reopened.drop_index("v").unwrap());
+        let catalog = read_catalog(&root.path().join("docs")).unwrap();
+        assert_eq!(
+            catalog.indexes.as_deref(),
+            Some(vec![Vec::new(); 3].as_slice())
+        );
     }
 }

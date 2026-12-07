@@ -52,6 +52,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|value| value.parse())
         .transpose()?
         .unwrap_or(2_000);
+    if env_flag("SHARD_BENCH_T1C") {
+        run_t1c(root, name)?;
+        return Ok(());
+    }
     if env_flag("SHARD_BENCH_METADATA") {
         run_metadata(root, name)?;
         return Ok(());
@@ -289,6 +293,65 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn run_t1c(root: &str, name: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let read_only = env_flag("SHARD_BENCH_T1C_READ_ONLY");
+    let docs = if read_only {
+        ShardedCollection::open_read_only(root, name)?
+    } else {
+        ShardedCollection::open(root, name)?
+    };
+    macro_rules! timed {
+        ($op:literal, $body:expr) => {{
+            let started = Instant::now();
+            let result = $body;
+            let elapsed = started.elapsed();
+            match result {
+                Ok(value) => println!(
+                    "t1c op={} ms={:.3} ok=true value={}",
+                    $op,
+                    ms(elapsed),
+                    value
+                ),
+                Err(error) => println!(
+                    "t1c op={} ms={:.3} ok=false error={}",
+                    $op,
+                    ms(elapsed),
+                    error
+                ),
+            }
+        }};
+    }
+    timed!(
+        "get_collection_metrics",
+        docs.stats().map(|stats| json!(stats))
+    );
+    timed!(
+        "get_collection_columnar",
+        docs.stats().map(|stats| json!({
+            "shards": stats.shards,
+            "settings": docs.catalog().settings,
+            "write_profile": docs.catalog().effective_write_profile(),
+        }))
+    );
+    timed!(
+        "index_status",
+        Ok::<_, nonodb_core::Error>(json!(docs
+            .catalog()
+            .indexes
+            .as_ref()
+            .map(|shards| shards.iter().map(Vec::len).sum::<usize>())
+            .unwrap_or(0)))
+    );
+    if !read_only {
+        timed!(
+            "backfill_collection_ttl",
+            docs.backfill_ttl("ts", 3600, None, 100, true)
+                .map(|(page, shards)| json!({"scanned": page.scanned, "shards": shards.len()}))
+        );
+    }
+    Ok(())
+}
+
 fn run_metadata(root: &str, name: &str) -> Result<(), Box<dyn std::error::Error>> {
     let mut docs = ShardedCollection::open(root, name)?;
     let original = docs.catalog().settings.clone();
@@ -375,7 +438,12 @@ fn run_metadata(root: &str, name: &str) -> Result<(), Box<dyn std::error::Error>
     );
     timed!(
         "index_status",
-        docs.list_indexes().map(|rows| json!(rows.len()))
+        Ok::<_, nonodb_core::Error>(json!(docs
+            .catalog()
+            .indexes
+            .as_ref()
+            .map(|shards| shards.iter().map(Vec::len).sum::<usize>())
+            .unwrap_or(0)))
     );
     timed!(
         "retain_timeseries",

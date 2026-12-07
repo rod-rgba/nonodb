@@ -1,0 +1,110 @@
+{
+  "fixtures": {
+    "1m": "data/lookup-sharded-1m (3 shards, read-only for metrics; writable dry_run backfill)",
+    "100m_read": "data/shard-perf-write (10 shards, read-only, 100,000,045 docs)",
+    "100m_write": "data/t1c/run-100m (restore of data/fixtures/shard-perf-write.clean.zst, sha256 b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6)",
+    "warm": true
+  },
+  "before_source": "data/t1/measurement.json (actual T1 artifact; the task context quoted an earlier T1 rerun)",
+  "context_before": {
+    "get_collection_metrics": {
+      "1m_ms": 20.773,
+      "100m_ms": 32111.15,
+      "ratio": 1545.8
+    },
+    "get_collection_columnar": {
+      "1m_ms": 137.953,
+      "100m_ms": 31947.83,
+      "ratio": 231.6
+    },
+    "index_status": {
+      "1m_ms": 0.049,
+      "100m_ms": 5.489,
+      "ratio": 112.0
+    },
+    "backfill_collection_ttl": {
+      "1m_ms": 9.08,
+      "100m_ms": 206.608,
+      "ratio": 22.8
+    }
+  },
+  "rows": [
+    {
+      "op": "get_collection_metrics",
+      "before_1m_ms": 152.121,
+      "before_100m_ms": 56507.672,
+      "before_ratio": 371.4652940751112,
+      "before_verdict": "FAIL",
+      "1m_ms": 3.388,
+      "100m_ms": 0.982,
+      "ratio": 0.2898465171192444,
+      "budget": 3.0,
+      "absolute_limit_ms": 200.0,
+      "1m_min_ms": 3.284,
+      "1m_max_ms": 114.057,
+      "100m_min_ms": 0.577,
+      "100m_max_ms": 23.224,
+      "runs": 3,
+      "verdict": "PASS"
+    },
+    {
+      "op": "get_collection_columnar",
+      "before_1m_ms": 458.249,
+      "before_100m_ms": 57814.126,
+      "before_ratio": 126.1631252877802,
+      "before_verdict": "FAIL",
+      "1m_ms": 0.36,
+      "100m_ms": 0.61,
+      "ratio": 1.6944444444444444,
+      "budget": 3.0,
+      "absolute_limit_ms": 500.0,
+      "1m_min_ms": 0.304,
+      "1m_max_ms": 0.486,
+      "100m_min_ms": 0.244,
+      "100m_max_ms": 0.648,
+      "runs": 3,
+      "verdict": "PASS"
+    },
+    {
+      "op": "index_status",
+      "before_1m_ms": 0.146,
+      "before_100m_ms": 6.617,
+      "before_ratio": 45.32191780821918,
+      "before_verdict": "FAIL",
+      "1m_ms": 0.0,
+      "100m_ms": 0.0,
+      "ratio": 0.0,
+      "budget": 3.0,
+      "absolute_limit_ms": 20.0,
+      "1m_min_ms": 0.0,
+      "1m_max_ms": 0.0,
+      "100m_min_ms": 0.0,
+      "100m_max_ms": 0.0,
+      "runs": 3,
+      "verdict": "PASS"
+    },
+    {
+      "op": "backfill_collection_ttl",
+      "before_1m_ms": 97.78,
+      "before_100m_ms": 762.337,
+      "before_ratio": 7.796451217017795,
+      "before_verdict": "FAIL",
+      "1m_ms": 5.965,
+      "100m_ms": 14.908,
+      "ratio": 2.499245599329422,
+      "budget": 3.0,
+      "absolute_limit_ms": 50.0,
+      "1m_min_ms": 3.122,
+      "1m_max_ms": 6.612,
+      "100m_min_ms": 13.17,
+      "100m_max_ms": 16.387,
+      "runs": 3,
+      "verdict": "PASS"
+    }
+  ],
+  "notes": [
+    "index_status is below the 1 us timer on both sizes; the ratio uses the 1 us floor.",
+    "get_collection_metrics for 1M has a cold first run (114.057 ms); the median is 3.388 ms over three runs.",
+    "backfill_collection_ttl scans at most limit documents per shard and is fanned out across shards."
+  ]
+}

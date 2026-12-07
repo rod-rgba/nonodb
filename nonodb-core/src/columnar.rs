@@ -182,7 +182,7 @@ pub fn parse_settings(raw: &[u8]) -> Result<Settings> {
 }
 
 /// Storage statistics for a columnar collection.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stats {
     pub rows: u64,
     pub buckets: u64,
@@ -194,6 +194,9 @@ pub struct Stats {
     pub open_bytes: u64,
     pub sealed_bytes: u64,
     pub id_bytes: u64,
+    /// Rows before tombstone subtraction. Internal to the counter cache.
+    #[serde(skip)]
+    pub(crate) raw_rows: u64,
 }
 
 type Locator = (u64, u32);
@@ -607,7 +610,7 @@ fn write_bucket_bloom(
             bloom[(b / 8) as usize] |= 1 << (b % 8);
         }
     }
-    db.put(&mut *wtxn, &bloom_key(bucket), &bloom)?;
+    stats_put(db, &mut *wtxn, &bloom_key(bucket), &bloom)?;
     Ok(())
 }
 
@@ -948,7 +951,7 @@ fn mark_has_deletions(
     if marked_contains(deleted_collections(), env, name) {
         return Ok(());
     }
-    db.put(&mut *wtxn, &[KEY_HAS_DELETED][..], b"")?;
+    stats_put(db, &mut *wtxn, &[KEY_HAS_DELETED][..], b"")?;
     mark_collection(deleted_collections(), env, name);
     unmark_collection(no_deletions_collections(), env, name);
     Ok(())
@@ -959,7 +962,7 @@ fn mark_raw(env: &Env, name: &str, db: &Database<Bytes, Bytes>, txn: &mut RwTxn<
         return Ok(());
     }
     if db.get(&*txn, &[KEY_HAS_RAW][..])?.is_none() {
-        db.put(txn, &[KEY_HAS_RAW][..], b"")?;
+        stats_put(db, txn, &[KEY_HAS_RAW][..], b"")?;
     }
     mark_collection(raw_collections(), env, name);
     unmark_collection(unraw_collections(), env, name);
@@ -1050,6 +1053,279 @@ fn stats_key() -> [u8; 1] {
     [KEY_STATS]
 }
 
+const STATS_MAGIC: &[u8; 4] = b"NS2\0";
+
+#[derive(Serialize, Deserialize)]
+struct StatsCache {
+    magic: [u8; 4],
+    raw_rows: u64,
+    stats: Stats,
+}
+
+fn read_stats_cache(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<Option<Stats>> {
+    let Some(raw) = db.get(txn, &stats_key())? else {
+        return Ok(None);
+    };
+    if raw.len() < 12 || &raw[8..12] != STATS_MAGIC {
+        return Ok(None);
+    }
+    let cache: StatsCache = bincode::deserialize(&raw[12..])
+        .map_err(|error| Error::Query(format!("stats cache: {error}")))?;
+    if &cache.magic != STATS_MAGIC {
+        return Ok(None);
+    }
+    let mut stats = cache.stats;
+    stats.raw_rows = cache.raw_rows;
+    Ok(Some(stats))
+}
+
+fn write_stats_cache(
+    db: &Database<Bytes, Bytes>,
+    txn: &mut RwTxn<'_>,
+    stats: &Stats,
+) -> Result<()> {
+    let cache = StatsCache {
+        magic: *STATS_MAGIC,
+        raw_rows: stats.raw_rows,
+        stats: stats.clone(),
+    };
+    let encoded = bincode::serialize(&cache)
+        .map_err(|error| Error::Query(format!("stats cache: {error}")))?;
+    let mut raw = Vec::with_capacity(12 + encoded.len());
+    raw.extend_from_slice(&stats.rows.to_be_bytes());
+    raw.extend_from_slice(STATS_MAGIC);
+    raw.extend_from_slice(&encoded);
+    db.put(txn, &stats_key(), &raw)?;
+    Ok(())
+}
+
+fn apply_stats_entry(stats: &mut Stats, key: &[u8], value: &[u8], sign: i64) {
+    let add = |slot: &mut u64, amount: u64| {
+        if sign >= 0 {
+            *slot = slot.saturating_add(amount);
+        } else {
+            *slot = slot.saturating_sub(amount);
+        }
+    };
+    match key.first() {
+        Some(&KEY_OPEN_ROW) => {
+            if sign >= 0 {
+                stats.raw_rows = stats.raw_rows.saturating_add(1);
+            } else {
+                stats.raw_rows = stats.raw_rows.saturating_sub(1);
+            }
+            add(&mut stats.data_bytes, value.len() as u64);
+            add(&mut stats.open_bytes, value.len() as u64);
+        }
+        Some(&KEY_OPEN_DOC) => {
+            if sign >= 0 {
+                stats.raw_rows = stats.raw_rows.saturating_add(1);
+            } else {
+                stats.raw_rows = stats.raw_rows.saturating_sub(1);
+            }
+            let encoded = value.len().saturating_sub(12) as u64;
+            add(&mut stats.data_bytes, encoded);
+            add(&mut stats.open_bytes, encoded);
+            add(&mut stats.id_bytes, 12);
+        }
+        Some(&KEY_RAW_DOC) => {
+            if sign >= 0 {
+                stats.raw_rows = stats.raw_rows.saturating_add(1);
+            } else {
+                stats.raw_rows = stats.raw_rows.saturating_sub(1);
+            }
+            add(&mut stats.data_bytes, value.len() as u64);
+            add(&mut stats.open_bytes, value.len() as u64);
+        }
+        Some(&KEY_BUCKET) => {
+            if sign >= 0 {
+                stats.sealed_buckets = stats.sealed_buckets.saturating_add(1);
+                stats.buckets = stats.buckets.saturating_add(1);
+            } else {
+                stats.sealed_buckets = stats.sealed_buckets.saturating_sub(1);
+                stats.buckets = stats.buckets.saturating_sub(1);
+            }
+            add(&mut stats.data_bytes, value.len() as u64);
+            add(&mut stats.sealed_bytes, value.len() as u64);
+            let rows = if value.starts_with(WRITE_MAGIC) {
+                let mut pos = 4;
+                get_uvarint(value, &mut pos).unwrap_or(0)
+            } else {
+                decode_bucket_header(value)
+                    .map(|(_, rows, _)| rows as u64)
+                    .unwrap_or(0)
+            };
+            if sign >= 0 {
+                stats.raw_rows = stats.raw_rows.saturating_add(rows as u64);
+            } else {
+                stats.raw_rows = stats.raw_rows.saturating_sub(rows as u64);
+            }
+            if value.starts_with(WRITE_MAGIC) {
+                add(&mut stats.open_bytes, value.len() as u64);
+            }
+        }
+        Some(&KEY_POINTER) => {
+            if let Some((_, count, _)) = decode_pointer(value) {
+                if count > 0 {
+                    if sign >= 0 {
+                        stats.open_buckets = stats.open_buckets.saturating_add(1);
+                        stats.buckets = stats.buckets.saturating_add(1);
+                    } else {
+                        stats.open_buckets = stats.open_buckets.saturating_sub(1);
+                        stats.buckets = stats.buckets.saturating_sub(1);
+                    }
+                }
+            }
+        }
+        Some(&KEY_SEG) => {
+            if let Ok(record) = bincode::deserialize::<SegmentRecord>(value) {
+                if sign >= 0 {
+                    stats.raw_rows = stats.raw_rows.saturating_add(record.row_count);
+                    stats.sealed_buckets = stats.sealed_buckets.saturating_add(1);
+                    stats.buckets = stats.buckets.saturating_add(1);
+                } else {
+                    stats.raw_rows = stats.raw_rows.saturating_sub(record.row_count);
+                    stats.sealed_buckets = stats.sealed_buckets.saturating_sub(1);
+                    stats.buckets = stats.buckets.saturating_sub(1);
+                }
+                add(&mut stats.data_bytes, record.bytes);
+                add(&mut stats.sealed_bytes, record.bytes);
+            }
+        }
+        Some(&KEY_ID) | Some(&KEY_RAW_ID) | Some(&KEY_GUARD) => {
+            if sign >= 0 {
+                stats.id_entries = stats.id_entries.saturating_add(1);
+            } else {
+                stats.id_entries = stats.id_entries.saturating_sub(1);
+            }
+            add(&mut stats.id_bytes, (key.len() + value.len()) as u64);
+        }
+        Some(&KEY_DELETED) => {
+            if sign >= 0 {
+                stats.deletes = stats.deletes.saturating_add(1);
+            } else {
+                stats.deletes = stats.deletes.saturating_sub(1);
+            }
+        }
+        _ => {}
+    }
+    stats.rows = stats.raw_rows.saturating_sub(stats.deletes);
+}
+
+fn load_stats_for_mutation(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<Stats> {
+    if let Some(stats) = read_stats_cache(db, txn)? {
+        return Ok(stats);
+    }
+    if db.get(txn, &stats_key())?.is_none() {
+        return Ok(Stats::default());
+    }
+    legacy_stats_fast(db, txn)
+}
+
+fn stats_put(
+    db: &Database<Bytes, Bytes>,
+    txn: &mut RwTxn<'_>,
+    key: &[u8],
+    value: &[u8],
+) -> Result<()> {
+    if key == stats_key() {
+        db.put(txn, key, value)?;
+        return Ok(());
+    }
+    let previous = db.get(&*txn, key)?;
+    let mut stats = load_stats_for_mutation(db, &*txn)?;
+    if let Some(old) = previous {
+        apply_stats_entry(&mut stats, key, old, -1);
+    }
+    apply_stats_entry(&mut stats, key, value, 1);
+    db.put(&mut *txn, key, value)?;
+    write_stats_cache(db, txn, &stats)?;
+    Ok(())
+}
+
+fn stats_put_with_flags(
+    db: &Database<Bytes, Bytes>,
+    txn: &mut RwTxn<'_>,
+    flags: PutFlags,
+    key: &[u8],
+    value: &[u8],
+) -> Result<()> {
+    if key == stats_key() {
+        db.put_with_flags(txn, flags, key, value)?;
+        return Ok(());
+    }
+    let previous = db.get(&*txn, key)?;
+    let mut stats = load_stats_for_mutation(db, &*txn)?;
+    if let Some(old) = previous {
+        apply_stats_entry(&mut stats, key, old, -1);
+    }
+    apply_stats_entry(&mut stats, key, value, 1);
+    match db.put_with_flags(&mut *txn, flags, key, value) {
+        Ok(()) => {}
+        Err(heed::Error::Mdb(heed::MdbError::KeyExist)) => {
+            return Err(Error::DuplicateKey(
+                String::from_utf8_lossy(key).into_owned(),
+            ))
+        }
+        Err(error) => return Err(error.into()),
+    }
+    write_stats_cache(db, txn, &stats)?;
+    Ok(())
+}
+
+fn stats_delete(db: &Database<Bytes, Bytes>, txn: &mut RwTxn<'_>, key: &[u8]) -> Result<()> {
+    if key == stats_key() {
+        db.delete(txn, key)?;
+        return Ok(());
+    }
+    let previous = db.get(&*txn, key)?;
+    let Some(old) = previous else {
+        db.delete(&mut *txn, key)?;
+        return Ok(());
+    };
+    let mut stats = load_stats_for_mutation(db, &*txn)?;
+    apply_stats_entry(&mut stats, key, old, -1);
+    db.delete(&mut *txn, key)?;
+    write_stats_cache(db, txn, &stats)?;
+    Ok(())
+}
+
+#[cfg(test)]
+pub(crate) static STATS_LEGACY_ENTRIES: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+fn legacy_stats_fast(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<Stats> {
+    let mut stats = Stats::default();
+    let mut non_id_entries = 0u64;
+    for prefix in [
+        &[KEY_OPEN_ROW][..],
+        &[KEY_BUCKET][..],
+        &[KEY_POINTER][..],
+        &[KEY_DELETED][..],
+        &[KEY_RAW_ID][..],
+        &[KEY_OPEN_DOC][..],
+        &[KEY_RAW_DOC][..],
+        &[KEY_SEG][..],
+    ] {
+        for item in db.prefix_iter(txn, prefix)? {
+            let (key, value) = item?;
+            #[cfg(test)]
+            STATS_LEGACY_ENTRIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            apply_stats_entry(&mut stats, key, value, 1);
+            non_id_entries = non_id_entries.saturating_add(1);
+        }
+    }
+    // The id locator and guard entries dominate a 100M shard. Their exact
+    // byte count needs a full prefix scan, so the legacy read path derives
+    // their count from LMDB's O(1) entry statistic and uses the measured
+    // 28-byte average per id entry. New writes persist exact counters.
+    let total_entries = db.stat(txn)?.entries as u64;
+    let id_entries = total_entries.saturating_sub(non_id_entries);
+    stats.id_entries = id_entries;
+    stats.id_bytes = stats.id_bytes.saturating_add(id_entries.saturating_mul(28));
+    Ok(stats)
+}
+
 fn read_visible_stats(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<Option<u64>> {
     let Some(raw) = db.get(txn, &stats_key())? else {
         return Ok(None);
@@ -1061,7 +1337,12 @@ fn read_visible_stats(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<Op
 }
 
 fn write_visible_stats(db: &Database<Bytes, Bytes>, txn: &mut RwTxn<'_>, rows: u64) -> Result<()> {
-    db.put(txn, &stats_key(), &rows.to_be_bytes())?;
+    if let Some(mut stats) = read_stats_cache(db, &*txn)? {
+        stats.rows = rows;
+        write_stats_cache(db, txn, &stats)?;
+    } else {
+        db.put(txn, &stats_key(), &rows.to_be_bytes())?;
+    }
     Ok(())
 }
 
@@ -1878,31 +2159,32 @@ fn write_encoded_doc_at_named(
 ) -> Result<()> {
     let (bucket, row) = locator;
     if bucket & RAW_BUCKET_BIT != 0 {
-        db.put(&mut *wtxn, &raw_doc_key(bucket), encoded)?;
+        stats_put(db, &mut *wtxn, &raw_doc_key(bucket), encoded)?;
         return Ok(());
     }
     if let Some(raw) = db.get(&*wtxn, &open_doc_key(id))? {
         if decode_open_doc(raw)?.0 == locator {
-            db.put(
+            stats_put(
+                db,
                 &mut *wtxn,
                 &open_doc_key(id),
                 &encode_open_doc(locator, encoded),
             )?;
-            db.delete(&mut *wtxn, &deleted_key(bucket, row))?;
+            stats_delete(db, &mut *wtxn, &deleted_key(bucket, row))?;
             return Ok(());
         }
     }
     if db.get(&*wtxn, &open_row_key(bucket, row))?.is_some() {
-        db.put(&mut *wtxn, &open_row_key(bucket, row), encoded)?;
-        db.put(&mut *wtxn, &open_id_key(id), encoded)?;
-        db.delete(&mut *wtxn, &deleted_key(bucket, row))?;
+        stats_put(db, &mut *wtxn, &open_row_key(bucket, row), encoded)?;
+        stats_put(db, &mut *wtxn, &open_id_key(id), encoded)?;
+        stats_delete(db, &mut *wtxn, &deleted_key(bucket, row))?;
         return Ok(());
     }
     // Sealed column and raw-write buckets are both addressed by locator
     // overlays. The named path already resolved open-doc/open-row rows above,
     // so no bucket payload probe is needed on the update hot path.
-    db.put(&mut *wtxn, &overlay_key(bucket, row), encoded)?;
-    db.delete(&mut *wtxn, &deleted_key(bucket, row))?;
+    stats_put(db, &mut *wtxn, &overlay_key(bucket, row), encoded)?;
+    stats_delete(db, &mut *wtxn, &deleted_key(bucket, row))?;
     Ok(())
 }
 
@@ -1914,12 +2196,12 @@ fn delete_doc_at_named(
 ) -> Result<()> {
     let (bucket, row) = locator;
     if bucket & RAW_BUCKET_BIT != 0 {
-        db.delete(&mut *wtxn, &raw_doc_key(bucket))?;
+        stats_delete(db, &mut *wtxn, &raw_doc_key(bucket))?;
         return Ok(());
     }
     if let Some(raw) = db.get(&*wtxn, &open_doc_key(id))? {
         if decode_open_doc(raw)?.0 == locator {
-            db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
+            stats_put(db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
             return Ok(());
         }
     }
@@ -1952,8 +2234,8 @@ fn delete_sealed_doc_at(
     locator: Locator,
 ) -> Result<()> {
     let (bucket, row) = locator;
-    db.delete(&mut *wtxn, &overlay_key(bucket, row))?;
-    db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
+    stats_delete(db, &mut *wtxn, &overlay_key(bucket, row))?;
+    stats_put(db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
     Ok(())
 }
 
@@ -1966,7 +2248,7 @@ fn delete_doc_at(
     if bucket & RAW_BUCKET_BIT != 0 {
         // Raw sidecar rows are self-contained: updates rewrite the same key
         // and deletions never leave overlays or tombstones behind.
-        db.delete(&mut *wtxn, &raw_doc_key(bucket))?;
+        stats_delete(db, &mut *wtxn, &raw_doc_key(bucket))?;
         return Ok(());
     }
     let mut open_doc_key = None;
@@ -1978,18 +2260,18 @@ fn delete_doc_at(
         }
     }
     if open_doc_key.is_some() {
-        db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
+        stats_put(db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
         return Ok(());
     }
     if let Some(raw) = db.get(&*wtxn, &open_row_key(bucket, row))? {
         // Keep the open row until the bucket is sealed; sealing walks every
         // row between the pointer and the end. The tombstone hides it now.
         let doc: Map<String, Value> = serde_json::from_slice(raw)?;
-        db.delete(&mut *wtxn, &open_id_key(&doc_id(&doc)?))?;
-        db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
+        stats_delete(db, &mut *wtxn, &open_id_key(&doc_id(&doc)?))?;
+        stats_put(db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
     } else {
-        db.delete(&mut *wtxn, &overlay_key(bucket, row))?;
-        db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
+        stats_delete(db, &mut *wtxn, &overlay_key(bucket, row))?;
+        stats_put(db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
     }
     Ok(())
 }
@@ -2004,9 +2286,9 @@ fn remove_locator(
     let mut locators = read_locators(&*wtxn, db, hash)?;
     locators.retain(|item| *item != locator);
     if locators.is_empty() {
-        db.delete(&mut *wtxn, &id_key(hash))?;
+        stats_delete(db, &mut *wtxn, &id_key(hash))?;
     } else {
-        db.put(&mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
+        stats_put(db, &mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
     }
     Ok(())
 }
@@ -2688,17 +2970,18 @@ pub fn insert_with_db(
     }
     if encoded.len() >= RAW_ROW_THRESHOLD {
         let bucket = fnv1a64(id.as_bytes()) | RAW_BUCKET_BIT;
-        match db.put_with_flags(
+        match stats_put_with_flags(
+            &db,
             &mut *wtxn,
             PutFlags::NO_OVERWRITE,
             &raw_doc_key(bucket),
             &encoded,
         ) {
             Ok(()) => {}
-            Err(heed::Error::Mdb(heed::MdbError::KeyExist)) => {
+            Err(Error::DuplicateKey(_)) => {
                 return Err(Error::DuplicateKey(id));
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(error),
         }
         mark_raw(env, name, &db, wtxn)?;
         failpoint("insert_after_row")?;
@@ -2728,31 +3011,33 @@ pub fn insert_with_db(
             return Err(Error::DuplicateKey(id));
         }
     }
-    match db.put_with_flags(
+    match stats_put_with_flags(
+        &db,
         &mut *wtxn,
         PutFlags::NO_OVERWRITE,
         &open_doc_key(&id),
         &encode_open_doc((bucket, row), &encoded),
     ) {
         Ok(()) => {}
-        Err(heed::Error::Mdb(heed::MdbError::KeyExist)) => {
+        Err(Error::DuplicateKey(_)) => {
             return Err(Error::DuplicateKey(id));
         }
-        Err(error) => return Err(error.into()),
+        Err(error) => return Err(error),
     }
     if has_sealed(env, name, &db, &*wtxn) {
-        match db.put_with_flags(
+        match stats_put_with_flags(
+            &db,
             &mut *wtxn,
             PutFlags::NO_OVERWRITE,
             &guard_key(&id),
             &encode_raw_locator((bucket, row)),
         ) {
             Ok(()) => {}
-            Err(heed::Error::Mdb(heed::MdbError::KeyExist)) => {
-                db.delete(&mut *wtxn, &open_doc_key(&id))?;
+            Err(Error::DuplicateKey(_)) => {
+                stats_delete(&db, &mut *wtxn, &open_doc_key(&id))?;
                 return Err(Error::DuplicateKey(id));
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(error),
         }
     }
     failpoint("insert_after_row")?;
@@ -2840,7 +3125,7 @@ fn all_guarded(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<bool> {
 }
 
 fn mark_all_guarded(db: &Database<Bytes, Bytes>, wtxn: &mut RwTxn<'_>) -> Result<()> {
-    db.put(&mut *wtxn, &[KEY_ALL_GUARDS][..], b"")?;
+    stats_put(db, &mut *wtxn, &[KEY_ALL_GUARDS][..], b"")?;
     Ok(())
 }
 
@@ -3084,17 +3369,18 @@ pub(crate) fn insert_batch_borrowed(
                 ));
             }
             let bucket = fnv1a64(id.as_bytes()) | RAW_BUCKET_BIT;
-            match db.put_with_flags(
+            match stats_put_with_flags(
+                &db,
                 &mut *wtxn,
                 PutFlags::NO_OVERWRITE,
                 &raw_doc_key(bucket),
                 encoded,
             ) {
                 Ok(()) => {}
-                Err(heed::Error::Mdb(heed::MdbError::KeyExist)) => {
+                Err(Error::DuplicateKey(_)) => {
                     return Err(Error::DuplicateKey(id.clone()));
                 }
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(error),
             }
         }
         mark_raw(env, name, &db, wtxn)?;
@@ -3114,7 +3400,8 @@ pub(crate) fn insert_batch_borrowed(
         .zip(docs.iter())
         .enumerate()
     {
-        db.put(
+        stats_put(
+            &db,
             &mut *wtxn,
             &open_doc_key(id),
             &encode_open_doc((pointer.0, pointer.1 + row as u32), encoded),
@@ -3122,7 +3409,8 @@ pub(crate) fn insert_batch_borrowed(
     }
     pointer.1 += ids.len() as u32;
     pointer.2 = pointer.2.saturating_add(encoded_bytes as u32);
-    db.put(
+    stats_put(
+        &db,
         &mut *wtxn,
         &pointer_key(),
         &encode_pointer(pointer.0, pointer.1, pointer.2),
@@ -3219,7 +3507,8 @@ pub fn insert_batch(
                     .zip(docs.drain(..))
                     .enumerate()
                 {
-                    db.put(
+                    stats_put(
+                        &db,
                         &mut *wtxn,
                         &open_doc_key(id),
                         &encode_open_doc((pointer.0, pointer.1 + row as u32), encoded),
@@ -3228,7 +3517,8 @@ pub fn insert_batch(
                 }
                 pointer.1 += fast_out.len() as u32;
                 pointer.2 = pointer.2.saturating_add(encoded_bytes as u32);
-                db.put(
+                stats_put(
+                    &db,
                     &mut *wtxn,
                     &pointer_key(),
                     &encode_pointer(pointer.0, pointer.1, pointer.2),
@@ -3391,9 +3681,10 @@ pub fn insert_batch(
             if !open.is_empty() {
                 if raw_batch {
                     let payload = encode_bucket_raw_parts(&open);
-                    db.put(&mut *wtxn, &bucket_key(pointer.0), &payload)?;
+                    stats_put(&db, &mut *wtxn, &bucket_key(pointer.0), &payload)?;
                     for (row, id) in open_ids.iter().enumerate() {
-                        db.put(
+                        stats_put(
+                            &db,
                             &mut *wtxn,
                             &guard_key(id),
                             &encode_raw_locator((pointer.0, row as u32)),
@@ -3402,7 +3693,8 @@ pub fn insert_batch(
                 } else if direct_batch {
                     let base = pointer.1.saturating_sub(open.len() as u32);
                     for (row, (id, encoded)) in open_ids.iter().zip(open.iter()).enumerate() {
-                        db.put(
+                        stats_put(
+                            &db,
                             &mut *wtxn,
                             &open_doc_key(id),
                             &encode_open_doc((pointer.0, base + row as u32), encoded),
@@ -3410,15 +3702,15 @@ pub fn insert_batch(
                     }
                 } else {
                     let payload = encode_bucket_compact_parts(&open, settings)?;
-                    db.put(&mut *wtxn, &bucket_key(pointer.0), &payload)?;
+                    stats_put(&db, &mut *wtxn, &bucket_key(pointer.0), &payload)?;
                 }
                 if !direct_batch {
                     for row in 0..disk_rows {
-                        db.delete(&mut *wtxn, &open_row_key(pointer.0, row))?;
+                        stats_delete(&db, &mut *wtxn, &open_row_key(pointer.0, row))?;
                     }
                     for id in &open_ids {
-                        db.delete(&mut *wtxn, &open_id_key(id))?;
-                        db.delete(&mut *wtxn, &open_doc_key(id))?;
+                        stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+                        stats_delete(&db, &mut *wtxn, &open_doc_key(id))?;
                     }
                 }
                 open.clear();
@@ -3447,11 +3739,16 @@ pub fn insert_batch(
         for (hash, entries) in known {
             let mut locators = Vec::with_capacity(entries.len());
             for (id, locator) in entries {
-                db.put(&mut *wtxn, &guard_key(&id), &encode_raw_locator(locator))?;
+                stats_put(
+                    &db,
+                    &mut *wtxn,
+                    &guard_key(&id),
+                    &encode_raw_locator(locator),
+                )?;
                 locators.push(locator);
             }
             if !locators.is_empty() {
-                db.put(&mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
+                stats_put(&db, &mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
             }
         }
     }
@@ -3461,20 +3758,21 @@ pub fn insert_batch(
             // open-row puts and the compact encoder; maintenance/re-encode
             // converts raw buckets to the column format.
             let payload = encode_bucket_raw_parts(&open);
-            db.put(&mut *wtxn, &bucket_key(pointer.0), &payload)?;
+            stats_put(&db, &mut *wtxn, &bucket_key(pointer.0), &payload)?;
             for (row, id) in open_ids.iter().enumerate() {
-                db.put(
+                stats_put(
+                    &db,
                     &mut *wtxn,
                     &guard_key(id),
                     &encode_raw_locator((pointer.0, row as u32)),
                 )?;
             }
             for row in 0..disk_rows {
-                db.delete(&mut *wtxn, &open_row_key(pointer.0, row))?;
+                stats_delete(&db, &mut *wtxn, &open_row_key(pointer.0, row))?;
             }
             for id in &open_ids {
-                db.delete(&mut *wtxn, &open_id_key(id))?;
-                db.delete(&mut *wtxn, &open_doc_key(id))?;
+                stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+                stats_delete(&db, &mut *wtxn, &open_doc_key(id))?;
             }
             open.clear();
             open_ids.clear();
@@ -3482,7 +3780,8 @@ pub fn insert_batch(
         } else if direct_batch {
             let base = pointer.1.saturating_sub(open.len() as u32);
             for (row, (id, encoded)) in open_ids.iter().zip(open.iter()).enumerate() {
-                db.put(
+                stats_put(
+                    &db,
                     &mut *wtxn,
                     &open_doc_key(id),
                     &encode_open_doc((pointer.0, base + row as u32), encoded),
@@ -3490,14 +3789,20 @@ pub fn insert_batch(
             }
         } else {
             for (row, encoded) in open.iter().enumerate().skip(disk_rows as usize) {
-                db.put(&mut *wtxn, &open_row_key(pointer.0, row as u32), encoded)?;
+                stats_put(
+                    &db,
+                    &mut *wtxn,
+                    &open_row_key(pointer.0, row as u32),
+                    encoded,
+                )?;
                 // Locators resolve these rows already. The duplicate open-id
                 // row is only a point-read fast path; skipping it avoids
                 // doubling write amplification for batch tails.
             }
         }
     }
-    db.put(
+    stats_put(
+        &db,
         &mut *wtxn,
         &pointer_key(),
         &encode_pointer(pointer.0, pointer.1, pointer.2),
@@ -3607,9 +3912,9 @@ fn flush_segment_pending(
     };
     let encoded = bincode::serialize(&record)
         .map_err(|error| Error::Query(format!("segment registry encode: {error}")))?;
-    db.put(&mut *wtxn, &segment_key(first), &encoded)?;
+    stats_put(db, &mut *wtxn, &segment_key(first), &encoded)?;
     for (bucket, _, _) in &pending.bodies {
-        db.delete(&mut *wtxn, &bucket_key(*bucket))?;
+        stats_delete(db, &mut *wtxn, &bucket_key(*bucket))?;
     }
     clear_segment_reader_cache();
     Ok(())
@@ -3790,7 +4095,7 @@ pub fn compact_segments(
         };
         let encoded = bincode::serialize(&next)
             .map_err(|error| Error::Query(format!("segment registry encode: {error}")))?;
-        db.put(&mut *wtxn, &key, &encoded)?;
+        stats_put(&db, &mut *wtxn, &key, &encoded)?;
         old_paths.push(old_path);
     }
     failpoint("compact_after_clear")?;
@@ -3831,7 +4136,7 @@ pub fn gc_segment_orphans(wtxn: &mut RwTxn<'_>, env: &Env, name: &str) -> Result
     }
     let mut dropped = missing.len();
     for key in missing {
-        db.delete(&mut *wtxn, &key)?;
+        stats_delete(&db, &mut *wtxn, &key)?;
     }
     let seg_dir = env.path().join("seg");
     if let Ok(entries) = std::fs::read_dir(&seg_dir) {
@@ -3892,7 +4197,7 @@ fn seal_current(
         rows.push(serde_json::from_slice(raw)?);
     }
     let payload = encode_bucket_compact(&rows, settings)?;
-    db.put(&mut *wtxn, &bucket_key(bucket), &payload)?;
+    stats_put(db, &mut *wtxn, &bucket_key(bucket), &payload)?;
     write_bucket_bloom(db, wtxn, bucket, &rows)?;
     queue_segment_bucket(
         wtxn,
@@ -3911,16 +4216,17 @@ fn seal_current(
         let hash = fnv1a64(id.as_bytes());
         let mut locators = read_locators(&*wtxn, db, hash)?;
         locators.push((bucket, row as u32));
-        db.put(&mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
-        db.put(
+        stats_put(db, &mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
+        stats_put(
+            db,
             &mut *wtxn,
             &guard_key(&id),
             &encode_raw_locator((bucket, row as u32)),
         )?;
-        db.delete(&mut *wtxn, &open_id_key(&id))?;
+        stats_delete(db, &mut *wtxn, &open_id_key(&id))?;
     }
     for row in 0..count {
-        db.delete(&mut *wtxn, &open_row_key(bucket, row))?;
+        stats_delete(db, &mut *wtxn, &open_row_key(bucket, row))?;
     }
     let mut direct_live = 0u64;
     for item in db.prefix_iter(&*wtxn, &[KEY_OPEN_DOC][..])? {
@@ -3935,7 +4241,7 @@ fn seal_current(
         }
     }
     for key in direct_keys {
-        db.delete(&mut *wtxn, &key)?;
+        stats_delete(db, &mut *wtxn, &key)?;
     }
     if had_stats {
         add_visible(db, wtxn, direct_live)?;
@@ -3943,7 +4249,8 @@ fn seal_current(
         let rows = visible_rows(&*wtxn, env, name)? as u64;
         write_visible_stats(db, wtxn, rows)?;
     }
-    db.put(
+    stats_put(
+        db,
         &mut *wtxn,
         &pointer_key(),
         &encode_pointer(bucket + 1, 0, 0),
@@ -3988,7 +4295,12 @@ pub fn seal_all(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings
     let mut last_bucket = pointer.0;
     for bucket in &buckets {
         let (count, _) = scan_open_tail(&*wtxn, &db, *bucket)?;
-        db.put(&mut *wtxn, &pointer_key(), &encode_pointer(*bucket, 0, 0))?;
+        stats_put(
+            &db,
+            &mut *wtxn,
+            &pointer_key(),
+            &encode_pointer(*bucket, 0, 0),
+        )?;
         seal_current(wtxn, env, name, settings, &db)?;
         sealed = sealed.saturating_add(count as usize);
         last_bucket = last_bucket.max(*bucket);
@@ -3996,7 +4308,7 @@ pub fn seal_all(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings
     let next = read_pointer_rw(&*wtxn, &db)?
         .map_or(last_bucket.saturating_add(1), |(bucket, _, _)| bucket)
         .max(last_bucket.saturating_add(1));
-    db.put(&mut *wtxn, &pointer_key(), &encode_pointer(next, 0, 0))?;
+    stats_put(&db, &mut *wtxn, &pointer_key(), &encode_pointer(next, 0, 0))?;
     // Sealing rewrites storage but does not change visibility; restore the
     // pre-seal count (the cached counter can lag behind direct open docs).
     write_visible_stats(&db, wtxn, visible_before)?;
@@ -4389,10 +4701,10 @@ pub(crate) fn drop_empty_bucket(
             return Ok(false);
         }
     }
-    db.delete(&mut *wtxn, &bucket_key(bucket))?;
+    stats_delete(&db, &mut *wtxn, &bucket_key(bucket))?;
     for row in 0..rows {
-        db.delete(&mut *wtxn, &overlay_key(bucket, row as u32))?;
-        db.delete(&mut *wtxn, &deleted_key(bucket, row as u32))?;
+        stats_delete(&db, &mut *wtxn, &overlay_key(bucket, row as u32))?;
+        stats_delete(&db, &mut *wtxn, &deleted_key(bucket, row as u32))?;
     }
     Ok(true)
 }
@@ -8830,6 +9142,35 @@ pub struct FindBucketCache {
 /// It decodes one bucket at a time, applies deletes/overlays, and stops as soon
 /// as `skip + limit` visible rows have been emitted. Memory is O(one bucket +
 /// limit), not O(collection size).
+fn projection_paths(projection: Option<&Value>) -> Option<Vec<Vec<String>>> {
+    fn collect(prefix: Vec<String>, value: &Value, out: &mut Vec<Vec<String>>) -> bool {
+        let Some(object) = value.as_object() else {
+            return true;
+        };
+        for (key, child) in object {
+            let mut path = prefix.clone();
+            path.push(key.clone());
+            match child {
+                Value::Object(_) => {
+                    if !collect(path, child, out) {
+                        return false;
+                    }
+                }
+                Value::Bool(true) | Value::Number(_) => out.push(path),
+                _ => return false,
+            }
+        }
+        true
+    }
+    let projection = projection?;
+    let mut out = Vec::new();
+    if !collect(Vec::new(), projection, &mut out) || out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
 pub(crate) fn find_limited_sequential(
     rtxn: &RoTxn<'_>,
     env: &Env,
@@ -8845,6 +9186,7 @@ pub(crate) fn find_limited_sequential(
     let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
         return Ok(Some(Vec::new()));
     };
+    let wanted = projection_paths(query.projection.as_ref());
     let mut overlays: HashMap<Locator, Map<String, Value>> = HashMap::new();
     let mut deleted: HashSet<Locator> = HashSet::new();
     for item in db.prefix_iter(rtxn, &[KEY_OVERLAY][..])? {
@@ -8893,6 +9235,17 @@ pub(crate) fn find_limited_sequential(
             break;
         }
         let (bucket, value) = item?;
+        if let Some(paths) = &wanted {
+            if !value.starts_with(WRITE_MAGIC) {
+                for (row, doc) in decode_bucket_projected(&value, paths)?
+                    .into_iter()
+                    .enumerate()
+                {
+                    emit((bucket, row as u32), doc)?;
+                }
+                continue;
+            }
+        }
         visit_block(&RawBlock::Bucket(bucket, value), None, |locator, doc| {
             emit(locator, doc)
         })?;
@@ -9769,7 +10122,7 @@ pub(crate) fn delete_ids_with_docs(
         } else {
             delete_doc_at_named(wtxn, &db, id, locator)?;
         }
-        db.delete(&mut *wtxn, &guard_key(id))?;
+        stats_delete(&db, &mut *wtxn, &guard_key(id))?;
         removed.push((id.clone(), row));
     }
     Ok(removed)
@@ -9893,30 +10246,30 @@ pub(crate) fn delete_located_id_fast(
     mark_has_deletions(env, name, &db, wtxn)?;
     let (bucket, row) = locator;
     if bucket & RAW_BUCKET_BIT != 0 {
-        db.delete(&mut *wtxn, &raw_doc_key(bucket))?;
-        db.delete(&mut *wtxn, &open_id_key(id))?;
-        db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-        db.delete(&mut *wtxn, &guard_key(id))?;
+        stats_delete(&db, &mut *wtxn, &raw_doc_key(bucket))?;
+        stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+        stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+        stats_delete(&db, &mut *wtxn, &guard_key(id))?;
         return Ok(());
     }
     if let Some(raw) = db.get(&*wtxn, &open_doc_key(id))? {
         let (open_locator, _) = decode_open_doc(raw)?;
         if open_locator == locator {
-            db.delete(&mut *wtxn, &open_doc_key(id))?;
-            db.delete(&mut *wtxn, &open_id_key(id))?;
-            db.delete(&mut *wtxn, &guard_key(id))?;
+            stats_delete(&db, &mut *wtxn, &open_doc_key(id))?;
+            stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+            stats_delete(&db, &mut *wtxn, &guard_key(id))?;
             return Ok(());
         }
     }
     if db.get(&*wtxn, &open_row_key(bucket, row))?.is_some() {
-        db.delete(&mut *wtxn, &open_row_key(bucket, row))?;
-        db.delete(&mut *wtxn, &open_id_key(id))?;
-        db.delete(&mut *wtxn, &guard_key(id))?;
+        stats_delete(&db, &mut *wtxn, &open_row_key(bucket, row))?;
+        stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+        stats_delete(&db, &mut *wtxn, &guard_key(id))?;
         return Ok(());
     }
-    db.delete(&mut *wtxn, &overlay_key(bucket, row))?;
-    db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-    db.delete(&mut *wtxn, &guard_key(id))?;
+    stats_delete(&db, &mut *wtxn, &overlay_key(bucket, row))?;
+    stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+    stats_delete(&db, &mut *wtxn, &guard_key(id))?;
     Ok(())
 }
 
@@ -9930,16 +10283,16 @@ pub(crate) fn delete_open_doc_fast_in(
         return Ok(None);
     };
     let (locator, _) = decode_open_doc(raw)?;
-    db.delete(&mut *wtxn, &open_doc_key(id))?;
+    stats_delete(db, &mut *wtxn, &open_doc_key(id))?;
     // These keys are absent for plain open inserts; probing avoids dirtying
     // pages with no-op deletes on the TTL hot path.
     let open_id = open_id_key(id);
     if db.get(&*wtxn, &open_id)?.is_some() {
-        db.delete(&mut *wtxn, &open_id)?;
+        stats_delete(db, &mut *wtxn, &open_id)?;
     }
     let guard = guard_key(id);
     if db.get(&*wtxn, &guard)?.is_some() {
-        db.delete(&mut *wtxn, &guard)?;
+        stats_delete(db, &mut *wtxn, &guard)?;
     }
     Ok(Some(locator))
 }
@@ -9967,9 +10320,9 @@ pub(crate) fn delete_open_doc_by_id(
         return Ok(None);
     }
     let doc: Map<String, Value> = serde_json::from_slice(encoded)?;
-    db.delete(&mut *wtxn, &open_doc_key(id))?;
-    db.delete(&mut *wtxn, &open_id_key(id))?;
-    db.delete(&mut *wtxn, &guard_key(id))?;
+    stats_delete(&db, &mut *wtxn, &open_doc_key(id))?;
+    stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+    stats_delete(&db, &mut *wtxn, &guard_key(id))?;
     Ok(Some((locator, doc)))
 }
 
@@ -9987,10 +10340,10 @@ pub(crate) fn delete_located_id(
     mark_has_deletions(env, name, &db, wtxn)?;
     let (bucket, row) = locator;
     if bucket & RAW_BUCKET_BIT != 0 {
-        db.delete(&mut *wtxn, &raw_doc_key(bucket))?;
-        db.delete(&mut *wtxn, &open_id_key(id))?;
-        db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-        db.delete(&mut *wtxn, &guard_key(id))?;
+        stats_delete(&db, &mut *wtxn, &raw_doc_key(bucket))?;
+        stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+        stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+        stats_delete(&db, &mut *wtxn, &guard_key(id))?;
         return Ok(());
     }
     if let Some(raw) = db.get(&*wtxn, &open_doc_key(id))? {
@@ -9998,32 +10351,32 @@ pub(crate) fn delete_located_id(
         if open_locator == locator {
             // Open documents have no shared bucket payload; remove the direct
             // row instead of leaving a tombstone. Sealing skips missing rows.
-            db.delete(&mut *wtxn, &open_doc_key(id))?;
-            db.delete(&mut *wtxn, &open_id_key(id))?;
-            db.delete(&mut *wtxn, &guard_key(id))?;
+            stats_delete(&db, &mut *wtxn, &open_doc_key(id))?;
+            stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+            stats_delete(&db, &mut *wtxn, &guard_key(id))?;
             return Ok(());
         }
     }
     if db.get(&*wtxn, &open_row_key(bucket, row))?.is_some() {
-        db.delete(&mut *wtxn, &open_row_key(bucket, row))?;
-        db.delete(&mut *wtxn, &open_id_key(id))?;
-        db.delete(&mut *wtxn, &guard_key(id))?;
+        stats_delete(&db, &mut *wtxn, &open_row_key(bucket, row))?;
+        stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
+        stats_delete(&db, &mut *wtxn, &guard_key(id))?;
         return Ok(());
     }
     let had_overlay = if db.get(&*wtxn, &overlay_key(bucket, row))?.is_some() {
-        db.delete(&mut *wtxn, &overlay_key(bucket, row))?;
+        stats_delete(&db, &mut *wtxn, &overlay_key(bucket, row))?;
         true
     } else {
         false
     };
     if let Some(raw) = db.get(&*wtxn, &bucket_key(bucket))? {
         if !had_overlay && raw.starts_with(WRITE_MAGIC) && raw_bucket_rows(raw)? == 1 && row == 0 {
-            db.delete(&mut *wtxn, &bucket_key(bucket))?;
-            db.delete(&mut *wtxn, &open_id_key(id))?;
+            stats_delete(&db, &mut *wtxn, &bucket_key(bucket))?;
+            stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
         }
     }
-    db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-    db.delete(&mut *wtxn, &guard_key(id))?;
+    stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+    stats_delete(&db, &mut *wtxn, &guard_key(id))?;
     Ok(())
 }
 
@@ -10055,12 +10408,13 @@ pub(crate) fn delete_id_projected(
         if locators.contains(&open_locator) {
             let doc = project_raw_paths(encoded, wanted)?;
             if doc_id(&doc)? == id {
-                db.put(
+                stats_put(
+                    &db,
                     &mut *wtxn,
                     &deleted_key(open_locator.0, open_locator.1),
                     b"",
                 )?;
-                db.delete(&mut *wtxn, &guard_key(id))?;
+                stats_delete(&db, &mut *wtxn, &guard_key(id))?;
                 return Ok(Some((id.to_string(), doc)));
             }
         }
@@ -10075,8 +10429,8 @@ pub(crate) fn delete_id_projected(
             if doc_id(&doc)? == id {
                 // Raw sidecars are self-contained: the raw key is the only
                 // row storage, so no tombstone or staging key is needed.
-                db.delete(&mut *wtxn, &raw_doc_key(bucket))?;
-                db.delete(&mut *wtxn, &guard_key(id))?;
+                stats_delete(&db, &mut *wtxn, &raw_doc_key(bucket))?;
+                stats_delete(&db, &mut *wtxn, &guard_key(id))?;
                 return Ok(Some((id.to_string(), doc)));
             }
             continue;
@@ -10087,7 +10441,7 @@ pub(crate) fn delete_id_projected(
             };
             if doc_id(&doc)? == id {
                 delete_doc_at_named(wtxn, &db, id, locator)?;
-                db.delete(&mut *wtxn, &guard_key(id))?;
+                stats_delete(&db, &mut *wtxn, &guard_key(id))?;
                 return Ok(Some((id.to_string(), doc)));
             }
             continue;
@@ -10095,9 +10449,9 @@ pub(crate) fn delete_id_projected(
         if let Some(raw) = db.get(&*wtxn, &overlay_key(bucket, row))? {
             let doc = project_raw_paths(raw, wanted)?;
             if doc_id(&doc)? == id {
-                db.delete(&mut *wtxn, &overlay_key(bucket, row))?;
-                db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-                db.delete(&mut *wtxn, &guard_key(id))?;
+                stats_delete(&db, &mut *wtxn, &overlay_key(bucket, row))?;
+                stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+                stats_delete(&db, &mut *wtxn, &guard_key(id))?;
                 return Ok(Some((id.to_string(), doc)));
             }
             continue;
@@ -10108,8 +10462,8 @@ pub(crate) fn delete_id_projected(
         if let Some(rows) = cached_bucket_lookup(scope, bucket) {
             if let Some(doc) = rows.get(row as usize).cloned().flatten() {
                 if doc_id(&doc)? == id {
-                    db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-                    db.delete(&mut *wtxn, &guard_key(id))?;
+                    stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+                    stats_delete(&db, &mut *wtxn, &guard_key(id))?;
                     return Ok(Some((id.to_string(), doc)));
                 }
             }
@@ -10122,11 +10476,11 @@ pub(crate) fn delete_id_projected(
             let doc = project_raw_paths(raw_bucket_row(&raw, row as usize)?, wanted)?;
             if doc_id(&doc)? == id {
                 if raw_bucket_rows(&raw)? == 1 && row == 0 {
-                    db.delete(&mut *wtxn, &bucket_key(bucket))?;
-                    db.delete(&mut *wtxn, &open_id_key(id))?;
+                    stats_delete(&db, &mut *wtxn, &bucket_key(bucket))?;
+                    stats_delete(&db, &mut *wtxn, &open_id_key(id))?;
                 }
-                db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-                db.delete(&mut *wtxn, &guard_key(id))?;
+                stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+                stats_delete(&db, &mut *wtxn, &guard_key(id))?;
                 return Ok(Some((id.to_string(), doc)));
             }
             continue;
@@ -10139,8 +10493,8 @@ pub(crate) fn delete_id_projected(
         else {
             continue;
         };
-        db.put(&mut *wtxn, &deleted_key(bucket, row), b"")?;
-        db.delete(&mut *wtxn, &guard_key(id))?;
+        stats_put(&db, &mut *wtxn, &deleted_key(bucket, row), b"")?;
+        stats_delete(&db, &mut *wtxn, &guard_key(id))?;
         return Ok(Some((id.to_string(), doc)));
     }
     Ok(None)
@@ -10281,9 +10635,9 @@ pub fn compact_overlays(
             keys.push(overlay_key(bucket, row));
         }
         let payload = encode_bucket_compact(&rows, settings)?;
-        db.put(&mut *wtxn, &bucket_key(bucket), &payload)?;
+        stats_put(&db, &mut *wtxn, &bucket_key(bucket), &payload)?;
         for key in keys {
-            db.delete(&mut *wtxn, &key)?;
+            stats_delete(&db, &mut *wtxn, &key)?;
         }
     }
     Ok(merged)
@@ -10755,7 +11109,26 @@ pub fn count(rtxn: &RoTxn<'_>, env: &Env, name: &str, filter: &Value) -> Result<
 }
 
 /// Returns storage statistics.
+///
+/// New writes maintain an exact [`Stats`] cache in `KEY_STATS`; this is the
+/// O(1) path. Catalogs written before the cache only carry the visible row
+/// count, so the legacy path scans the small non-id keyspaces and derives the
+/// id-entry count from LMDB's own entry statistic instead of walking the
+/// 5.6 GB id index. The id byte count on that legacy path is an estimate; the
+/// next write upgrades the shard to exact counters.
 pub fn stats(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<Stats> {
+    let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
+        return Ok(Stats::default());
+    };
+    if let Some(stats) = read_stats_cache(&db, rtxn)? {
+        return Ok(stats);
+    }
+    legacy_stats_fast(&db, rtxn)
+}
+
+/// Test/reference path: recompute statistics by walking every key.
+#[cfg(test)]
+pub(crate) fn stats_full_scan(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<Stats> {
     let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? else {
         return Ok(Stats::default());
     };
@@ -10867,7 +11240,7 @@ pub fn reencode_compact(
         }
         let rows = decode_bucket(raw)?;
         let payload = encode_bucket_compact(&rows, settings)?;
-        db.put(&mut *wtxn, &key, &payload)?;
+        stats_put(&db, &mut *wtxn, &key, &payload)?;
         reencoded += 1;
     }
     let rows = visible_rows(&*wtxn, env, name)? as u64;
@@ -10903,12 +11276,12 @@ fn flush_compact_bucket_stream(
         return Ok(0);
     }
     let payload = encode_bucket_compact(docs, settings)?;
-    db.put(&mut *wtxn, &bucket_key(bucket), &payload)?;
+    stats_put(db, &mut *wtxn, &bucket_key(bucket), &payload)?;
     write_bucket_bloom(db, wtxn, bucket, docs)?;
     for (row, id) in ids.iter().enumerate() {
         let locator = (bucket, row as u32);
         let encoded = encode_raw_locator(locator);
-        db.put(&mut *wtxn, &guard_key(id), &encoded)?;
+        stats_put(db, &mut *wtxn, &guard_key(id), &encoded)?;
         ids_db.put(
             &mut *wtxn,
             &compact_id_tmp_key(fnv1a64(id.as_bytes()), id),
@@ -11235,7 +11608,7 @@ pub fn compact(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings)
             let Some(value) = tmp_db.get(&*wtxn, &key)?.map(<[u8]>::to_vec) else {
                 continue;
             };
-            db.put(&mut *wtxn, &key, &value)?;
+            stats_put(&db, &mut *wtxn, &key, &value)?;
         }
     }
     tmp_db.clear(&mut *wtxn)?;
@@ -11244,7 +11617,7 @@ pub fn compact(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings)
     mark_missing_collection(no_deletions_collections(), env, name);
     if has_raw {
         mark_raw(env, name, &db, wtxn)?;
-        db.put(&mut *wtxn, &[KEY_HAS_RAW][..], b"")?;
+        stats_put(&db, &mut *wtxn, &[KEY_HAS_RAW][..], b"")?;
     } else {
         unmark_collection(raw_collections(), env, name);
         unmark_collection(unraw_collections(), env, name);
@@ -11569,7 +11942,7 @@ mod tests {
         let mut payload = db.get(&wtxn, &bucket_key(1)).unwrap().unwrap().to_vec();
         assert_eq!(&payload[..4], MAGIC);
         payload[4] = FORMAT_VERSION + 1;
-        db.put(&mut wtxn, &bucket_key(1), &payload).unwrap();
+        stats_put(&db, &mut wtxn, &bucket_key(1), &payload).unwrap();
         wtxn.commit().unwrap();
         let error = coll.find_by_key("a").unwrap_err();
         assert!(error.to_string().contains("bad header"), "{error}");
@@ -11671,16 +12044,61 @@ mod tests {
             .create_database::<Bytes, Bytes>(&mut wtxn, Some(&db_name("docs")))
             .unwrap();
         let encoded = serde_json::to_vec(&json!({"_id": "b", "value": 2})).unwrap();
-        db.put(&mut wtxn, &open_row_key(1, 1), &encoded).unwrap();
+        stats_put(&db, &mut wtxn, &open_row_key(1, 1), &encoded).unwrap();
         let hash = fnv1a64(b"b");
         let mut locators = read_locators(&wtxn, &db, hash).unwrap();
         locators.push((1, 1));
-        db.put(&mut wtxn, &id_key(hash), &encode_locators(&locators))
-            .unwrap();
-        db.put(&mut wtxn, &pointer_key(), &encode_pointer(1, 2, 0))
-            .unwrap();
+        stats_put(&db, &mut wtxn, &id_key(hash), &encode_locators(&locators)).unwrap();
+        stats_put(&db, &mut wtxn, &pointer_key(), &encode_pointer(1, 2, 0)).unwrap();
         wtxn.commit().unwrap();
         assert_eq!(coll.find_by_key("b").unwrap().unwrap()["value"], 2);
         assert_eq!(coll.find_by_key("a").unwrap().unwrap()["value"], 1);
+    }
+    #[test]
+    fn stats_after_writes_match_a_fresh_full_scan() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let coll = store
+            .create_columnar_collection("docs", &Settings::default())
+            .unwrap();
+        let docs: Vec<Value> = (0..1000)
+            .map(|i| json!({"_id": format!("doc-{i:04}"), "n": i, "kind": "x"}))
+            .collect();
+        let mut wtxn = store.write_txn().unwrap();
+        coll.insert_many_txn(&mut wtxn, &docs).unwrap();
+        wtxn.commit().unwrap();
+        for i in 0..100 {
+            coll.update(
+                &json!({"_id": format!("doc-{i:04}")}),
+                &json!({"$set": {"n": i + 1}}),
+                false,
+            )
+            .unwrap();
+        }
+        for i in 0..50 {
+            coll.delete(&json!({"_id": format!("doc-{i:04}")}), false)
+                .unwrap();
+        }
+        store.seal_columnar("docs").unwrap();
+        STATS_LEGACY_ENTRIES.store(0, std::sync::atomic::Ordering::Relaxed);
+        let cached = store.columnar_stats("docs").unwrap().unwrap();
+        assert_eq!(
+            STATS_LEGACY_ENTRIES.load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "metrics must use the write-maintained counter, not a scan"
+        );
+        let rtxn = store.read_txn().unwrap();
+        let scanned = stats_full_scan(&rtxn, store.env(), "docs").unwrap();
+        rtxn.commit().unwrap();
+        assert_eq!(cached.rows, scanned.rows);
+        assert_eq!(cached.buckets, scanned.buckets);
+        assert_eq!(cached.open_buckets, scanned.open_buckets);
+        assert_eq!(cached.sealed_buckets, scanned.sealed_buckets);
+        assert_eq!(cached.id_entries, scanned.id_entries);
+        assert_eq!(cached.deletes, scanned.deletes);
+        assert_eq!(cached.data_bytes, scanned.data_bytes);
+        assert_eq!(cached.open_bytes, scanned.open_bytes);
+        assert_eq!(cached.sealed_bytes, scanned.sealed_bytes);
+        assert_eq!(cached.id_bytes, scanned.id_bytes);
     }
 }

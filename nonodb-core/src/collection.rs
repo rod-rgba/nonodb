@@ -1615,6 +1615,7 @@ impl<'e> Collection<'e> {
                     &self.name,
                     &FindQuery {
                         filter: serde_json::json!({}),
+                        projection: Some(serde_json::json!({"_id": 1, field: 1})),
                         limit: Some(limit),
                         ..Default::default()
                     },
