@@ -1,6 +1,6 @@
 {
-  "rows": 500,
-  "fixture": "/home/docker/nono-ts-general/data/lookup-single-1m",
+  "rows": 1000000,
+  "fixture": "data/t1/appendix-1m",
   "reused": true,
   "inserts": 0,
   "results": {
@@ -56,7 +56,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-456410-1796624905280"
+            "_id": "mut-insert-1182579-1796629588650"
           }
         }
       }
@@ -70,8 +70,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-456410-1796624905280-1",
-                "mut-many-456410-1796624905280-2"
+                "mut-many-1182579-1796629588650-1",
+                "mut-many-1182579-1796629588650-2"
               ]
             }
           }
@@ -141,21 +141,21 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "pages": 500
+        "pages": 5000
       }
     },
     "s02-006": {
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "rows": 500
+        "rows": 5000
       }
     },
     "s02-007": {
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "rows": 500
+        "rows": 5000
       }
     },
     "s06-003": {
@@ -412,13 +412,13 @@
       "evidence": {
         "mode": "parity",
         "sharded_metrics": {
-          "buckets": 3,
+          "buckets": 15627,
           "collection": "sharded",
-          "data_bytes": 35858,
-          "id_bytes": 6080,
-          "open_bytes": 35858,
-          "rows": 502,
-          "sealed_bytes": 0,
+          "data_bytes": 10501276,
+          "id_bytes": 46000060,
+          "open_bytes": 4965,
+          "rows": 1000002,
+          "sealed_bytes": 10496311,
           "sharded": true,
           "shards": 3
         }
@@ -433,6 +433,8 @@
           "async_index_jobs": false,
           "backup_includes_shards": false,
           "bulk_by_ids": false,
+          "catalog_metadata": true,
+          "collection_settings": true,
           "create_collection": true,
           "cross_shard_writes": false,
           "cursor_pagination": false,
@@ -453,7 +455,8 @@
             "hash"
           ],
           "sql": false,
-          "streams": false
+          "streams": false,
+          "ttl": true
         }
       }
     },
@@ -1004,7 +1007,7 @@
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "rows": 30,
+        "rows": 5000,
         "format": "json"
       }
     },
@@ -1082,22 +1085,31 @@
     "s07-007": {
       "status": "pass",
       "evidence": {
-        "mode": "supported_validation",
-        "op": "retain_timeseries"
+        "mode": "measured",
+        "op": "retain_timeseries",
+        "dropped_rows": 2,
+        "before": 1000
       }
     },
     "s07-012": {
       "status": "pass",
       "evidence": {
         "mode": "parity",
-        "op": "get_collection_metrics"
+        "op": "get_collection_metrics",
+        "shards": 3
       }
     },
     "s04-008": {
       "status": "pass",
       "evidence": {
-        "mode": "parity",
-        "op": "index_status"
+        "mode": "measured",
+        "op": "index_status",
+        "shards": 3,
+        "per_shard": [
+          1,
+          1,
+          1
+        ]
       }
     },
     "s01-009": {

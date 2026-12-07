@@ -504,25 +504,39 @@ Artifact: `data/t19c/measurement.json`; raw logs in `data/t19c/`.
 
 ## T1 catalog/metadata 1M vs 100M
 
-Three runs per fixture, median. Writes ran on disposable `cp -a` copies of the existing fixtures; reads use the same fixture. Budgets follow the measurement contract: 1.50x point (none of these rows is a point lookup), 3.00x all others. Over-budget rows are explicit FAILs.
+Three runs per fixture, median, same build. The 1M fixture is `data/lookup-sharded-1m`
+(3 shards, 1,000,000 docs), copied to a disposable run root. The 100M fixture is
+`data/shard-perf-write` (10 shards, 100,000,045 docs), restored from the frozen image
+`data/fixtures/shard-perf-write.clean.zst` with `nonodb-cli restore` for every run; the
+measured archive reports 100,000,045 documents and 64,153,383,253 uncompressed bytes.
+Budgets follow the measurement contract: 1.50x point (none of these rows is a point
+lookup), 3.00x all others. Over-budget rows are explicit FAILs.
 
 | op | 1M sharded (ms) | 100M sharded (ms) | ratio 100M/1M | budget | verdict |
 |---|---:|---:|---:|---:|---|
-| get_collection_ttl | 0.006 | 0.071 | 11.833 | 3.00 | FAIL |
-| set_collection_ttl | 3.714 | 13.721 | 3.694 | 3.00 | FAIL |
-| set_collection_ttl_after | 3.398 | 11.642 | 3.426 | 3.00 | FAIL |
-| backfill_collection_ttl | 9.080 | 206.608 | 22.754 | 3.00 | FAIL |
-| set_collection_history | 3.463 | 1.365 | 0.394 | 3.00 | PASS |
-| get_collection_history | 0.000 | 0.000 | 1.000 | 3.00 | PASS |
-| set_collection_columnar | 0.968 | 1.214 | 1.254 | 3.00 | PASS |
-| get_collection_columnar | 137.953 | 31947.830 | 231.585 | 3.00 | FAIL |
-| set_collection_timeseries | 4.239 | 7.240 | 1.708 | 3.00 | PASS |
-| get_collection_timeseries | 0.003 | 0.014 | 4.667 | 3.00 | FAIL |
-| get_collection_metrics | 20.773 | 32111.150 | 1545.812 | 3.00 | FAIL |
-| index_status | 0.049 | 5.489 | 112.020 | 3.00 | FAIL |
-| retain_timeseries | 0.018 | 0.300 | 16.667 | 3.00 | FAIL (validation path) |
-| create_collection | 13.410 | 31.186 | 2.326 | 3.00 | PASS |
+| get_collection_ttl | 0.011 | 0.109 | 9.909 | 3.00 | FAIL |
+| set_collection_ttl | 5.128 | 16.557 | 3.229 | 3.00 | FAIL |
+| get_collection_ttl_after_set | 0.004 | 0.023 | 5.750 | 3.00 | FAIL |
+| set_collection_ttl_after | 4.705 | 18.081 | 3.843 | 3.00 | FAIL |
+| backfill_collection_ttl | 97.780 | 762.337 | 7.796 | 3.00 | FAIL |
+| set_collection_history | 19.868 | 38.193 | 1.922 | 3.00 | PASS |
+| get_collection_history | 0.000 (below 1 us clock) | 0.018 | 18.000 | 3.00 | FAIL |
+| set_collection_columnar | 3.322 | 1.612 | 0.485 | 3.00 | PASS |
+| get_collection_columnar | 458.249 | 57814.126 | 126.163 | 3.00 | FAIL |
+| set_collection_timeseries | 1.650 | 9.480 | 5.745 | 3.00 | FAIL |
+| get_collection_timeseries | 0.015 | 0.075 | 5.000 | 3.00 | FAIL |
+| get_collection_metrics | 152.121 | 56507.672 | 371.465 | 3.00 | FAIL |
+| index_status | 0.146 | 6.617 | 45.322 | 3.00 | FAIL |
+| retain_timeseries | 0.145 | 12639.558 | 87169.366 | 3.00 | FAIL |
+| create_collection | 12.674 | 37.749 | 2.978 | 3.00 | PASS |
 
-`get_collection_columnar` and `get_collection_metrics` include per-shard columnar statistics; on the 100M fixture that path scans the 5.6 GB `_id` index and dominates the ratio. `retain_timeseries` is routed through the sharded surface but a columnar collection correctly rejects it with `invalid_query`; the row is marked FAIL on the validation path rather than claiming retention work.
+`get_collection_columnar` and `get_collection_metrics` include per-shard columnar
+statistics; on the 100M fixture the segment registry plus the 5.6 GB `_id` index makes
+that path ~58 s and dominates the ratio. `retain_timeseries` is now a real cross-shard
+delete; its 100M run reports 100,000,045 remaining rows, and the remaining-count scan is
+the measured bottleneck. `get_collection_history` at 1M is below the 1 us clock and is
+reported at that floor, not as infinity. All FAILs are explicit and owned by T19d; no
+gate threshold or baseline was changed.
 
-Artifact: `data/t1/measurement.json`; raw logs `data/t1/meta-1m-r*.log`, `data/t1/meta-100m-r*.log`.
+Artifact: `data/t1/measurement.json`; raw logs `data/t1/meta-1m-r*.log`,
+`data/t1/meta-100m-r*.log`, restore logs `data/t1/restore-100m-r*.log`.

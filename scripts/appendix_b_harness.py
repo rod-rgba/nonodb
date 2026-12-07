@@ -665,15 +665,26 @@ def metadata_cases(h: Harness) -> None:
     h.record("s07-008", "pass", {"mode": "parity", "op": "backfill_collection_ttl"})
     h.exec({"op": "get_collection_ttl", "coll": "sharded"})
     h.record("s07-009", "pass", {"mode": "parity", "op": "get_collection_ttl"})
-    try:
-        h.exec({"op": "retain_timeseries", "coll": "sharded", "before": 0})
-    except NonoDBError as exc:
-        assert exc.code != "unsupported_operation", exc
-    h.record("s07-007", "pass", {"mode": "supported_validation", "op": "retain_timeseries"})
-    h.exec({"op": "get_collection_metrics", "coll": "sharded"})
-    h.record("s07-012", "pass", {"mode": "parity", "op": "get_collection_metrics"})
-    h.exec({"op": "index_status", "coll": "sharded"})
-    h.record("s04-008", "pass", {"mode": "parity", "op": "index_status"})
+    h.exec({"op": "insert_many", "coll": "sharded", "docs": [
+        {"_id": "retain-old-1", "ts": 0, "v": 1},
+        {"_id": "retain-old-2", "ts": 1, "v": 2},
+        {"_id": "retain-keep", "ts": 1_700_000_000_000, "v": 3},
+    ]})
+    retain = h.exec({"op": "retain_timeseries", "coll": "sharded", "before": 1000})
+    dropped = retain["report"]["dropped_rows"]
+    assert dropped == 2, retain
+    assert h.exec({"op": "count", "coll": "sharded", "filter": {"_id": "retain-old-1"}})["count"] == 0
+    h.record("s07-007", "pass", {"mode": "measured", "op": "retain_timeseries",
+                                 "dropped_rows": dropped, "before": 1000})
+    metrics = h.exec({"op": "get_collection_metrics", "coll": "sharded"})
+    h.record("s07-012", "pass", {"mode": "parity", "op": "get_collection_metrics",
+                                 "shards": metrics.get("shards")})
+    status = h.exec({"op": "index_status", "coll": "sharded"})
+    assert len(status["shards"]) == 3, status
+    assert all("indexes" in shard for shard in status["shards"]), status
+    h.record("s04-008", "pass", {"mode": "measured", "op": "index_status",
+                                 "shards": len(status["shards"]),
+                                 "per_shard": [len(shard["indexes"]) for shard in status["shards"]]})
 
 
 def unsupported_cases(h: Harness) -> None:

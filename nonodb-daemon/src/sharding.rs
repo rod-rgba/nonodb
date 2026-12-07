@@ -716,11 +716,17 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                     || build.collection == collection.catalog().collection
             })
             .collect();
-        let mut shards = Vec::with_capacity(collection.shard_count());
-        for shard in 0..collection.shard_count() {
+        let per_shard = collection.list_indexes_by_shard()?;
+        let mut shards = Vec::with_capacity(per_shard.len());
+        for (shard, indexes) in per_shard.into_iter().enumerate() {
+            let shard_builds: Vec<_> = builds
+                .iter()
+                .filter(|build| build.shard == Some(shard) || build.shard.is_none())
+                .collect();
             shards.push(json!({
                 "shard": shard,
-                "indexes": collection.list_indexes()?,
+                "indexes": indexes,
+                "builds": shard_builds,
             }));
         }
         return Ok(Some(json!({ "builds": builds, "shards": shards })));

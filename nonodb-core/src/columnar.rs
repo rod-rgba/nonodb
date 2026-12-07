@@ -10801,6 +10801,14 @@ pub fn stats(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<Stats> {
                     }
                 }
             }
+            Some(&KEY_SEG) => {
+                let record: SegmentRecord = bincode::deserialize(value)
+                    .map_err(|error| Error::Query(format!("segment registry: {error}")))?;
+                stats.rows = stats.rows.saturating_add(record.row_count);
+                stats.sealed_buckets = stats.sealed_buckets.saturating_add(1);
+                stats.sealed_bytes = stats.sealed_bytes.saturating_add(record.bytes);
+                stats.data_bytes = stats.data_bytes.saturating_add(record.bytes);
+            }
             Some(&KEY_ID) | Some(&KEY_RAW_ID) | Some(&KEY_GUARD) => {
                 stats.id_entries += 1;
                 stats.id_bytes += (key.len() + value.len()) as u64;

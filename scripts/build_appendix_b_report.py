@@ -70,7 +70,7 @@ def classify(ident: str, functional: dict, acceptance: dict) -> tuple[str, str]:
     if row and row.get("status") == "pass":
         evidence = row.get("evidence") or {}
         mode = evidence.get("mode")
-        if mode == "parity":
+        if mode in {"parity", "measured"}:
             measured = {k: v for k, v in evidence.items() if k != "mode"}
             if not measured:
                 return "FAIL", "functional: parity claim without a measured value"

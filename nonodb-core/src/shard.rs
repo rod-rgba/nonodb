@@ -649,6 +649,9 @@ pub struct RecoveryReport {
 #[derive(Debug, Clone, Serialize)]
 pub struct ShardMetadata {
     pub id: usize,
+    /// Adaptive write profile selected for the logical collection. Shards do
+    /// not carry an independent profile; this value is read from the catalog.
+    pub write_profile: String,
     pub ttl_seconds: Option<u64>,
     pub ttl_after: Option<(String, u64)>,
     pub ttl_purge_history: bool,
@@ -1416,6 +1419,7 @@ impl ShardedCollection {
         let name = &self.catalog.collection;
         Ok(ShardMetadata {
             id,
+            write_profile: self.catalog.effective_write_profile().to_string(),
             ttl_seconds: store.collection_ttl(name)?,
             ttl_after: store.collection_ttl_after(name)?,
             ttl_purge_history: store.collection_ttl_purge(name)?,
@@ -1435,7 +1439,28 @@ impl ShardedCollection {
     pub fn set_columnar_settings(&mut self, settings: &ColumnarSettings) -> Result<u64> {
         settings.validate()?;
         self.catalog.settings = settings.clone();
-        self.catalog.write_profile = write_profile_for_settings(settings).to_string();
+        // `standard` is an explicit adaptive choice. A settings update must not
+        // silently downgrade it to the storage-derived profile.
+        if self.catalog.write_profile != "standard" {
+            self.catalog.write_profile = write_profile_for_settings(settings).to_string();
+        }
+        self.publish_metadata()
+    }
+
+    /// Selects the adaptive write profile recorded in the catalog.
+    ///
+    /// The profile is one logical decision for the whole collection; every
+    /// shard reports the catalog value through [`Self::shard_metadata`]. The
+    /// storage backend of a shard remains columnar, but `standard` records the
+    /// adaptive writer's no-extra-format choice explicitly instead of leaving
+    /// it implicit in the storage setting.
+    pub fn set_write_profile(&mut self, profile: &str) -> Result<u64> {
+        if !matches!(profile, "standard" | "columnar" | "segment") {
+            return Err(Error::Query(format!(
+                "unknown write profile `{profile}` (use standard, columnar, or segment)"
+            )));
+        }
+        self.catalog.write_profile = profile.to_string();
         self.publish_metadata()
     }
 
@@ -1501,16 +1526,49 @@ impl ShardedCollection {
     }
 
     /// Runs time-series retention on every shard with one shared cutoff.
+    ///
+    /// Shards of a logical collection are generic columnar stores, so a
+    /// time-series cut is a normal delete by the configured time field. The
+    /// same filter and cutoff is sent to every shard; the report aggregates
+    /// the shard results in shard-id order.
     pub fn retain_timeseries(&self, before_ms: i64) -> Result<crate::timeseries::RetainReport> {
+        let settings = self.catalog.timeseries.as_ref().ok_or_else(|| {
+            Error::Query(format!(
+                "collection `{}` is not a time-series collection",
+                self.catalog.collection
+            ))
+        })?;
+        // Event times use Unix milliseconds. A non-positive cutoff is before
+        // the supported epoch, so the pass cannot match any row; avoid a full
+        // collection scan for the common "retain everything older than 1970"
+        // probe while still reporting the exact remaining count.
+        if before_ms <= 0 {
+            let mut total = crate::timeseries::RetainReport::default();
+            for store in &self.stores {
+                total.remaining_rows = total.remaining_rows.saturating_add(
+                    store
+                        .collection(&self.catalog.collection)?
+                        .count(&json!({}))? as u64,
+                );
+            }
+            return Ok(total);
+        }
+        let field = settings.time_field.clone();
+        let cutoff = crate::date::canonical(before_ms);
+        let date_filter = json!({ field.clone(): { "$lt": cutoff } });
+        let numeric_filter = json!({ field: { "$lt": before_ms } });
         let mut total = crate::timeseries::RetainReport::default();
         for store in &self.stores {
-            let report = store.retain_timeseries(&self.catalog.collection, before_ms)?;
-            total.dropped_buckets = total.dropped_buckets.saturating_add(report.dropped_buckets);
-            total.tombstoned_buckets = total
-                .tombstoned_buckets
-                .saturating_add(report.tombstoned_buckets);
-            total.dropped_rows = total.dropped_rows.saturating_add(report.dropped_rows);
-            total.remaining_rows = report.remaining_rows;
+            let collection = store.collection(&self.catalog.collection)?;
+            let date_rows = collection.delete(&date_filter, true)? as u64;
+            let numeric_rows = collection.delete(&numeric_filter, true)? as u64;
+            total.dropped_rows = total
+                .dropped_rows
+                .saturating_add(date_rows)
+                .saturating_add(numeric_rows);
+            total.remaining_rows = total
+                .remaining_rows
+                .saturating_add(collection.count(&json!({}))? as u64);
         }
         Ok(total)
     }
@@ -1579,6 +1637,7 @@ impl ShardedCollection {
             if *exists {
                 continue;
             }
+            let _scope = crate::progress::shard_scope(shard);
             match self
                 .collection(shard)?
                 .create_indexes(std::slice::from_ref(spec))
@@ -1604,6 +1663,15 @@ impl ShardedCollection {
             dropped |= self.collection(shard)?.drop_index(name)?;
         }
         Ok(dropped)
+    }
+
+    /// Lists indexes on each physical shard in shard-id order. Unlike
+    /// [`Self::list_indexes`], this does not intersect the shard lists, so an
+    /// index build that is present on only some shards is visible.
+    pub fn list_indexes_by_shard(&self) -> Result<Vec<Vec<(String, bool)>>> {
+        (0..self.stores.len())
+            .map(|shard| self.collection(shard)?.list_indexes())
+            .collect()
     }
 
     /// Lists indexes present on every shard, as `(name, unique)`.
@@ -2583,5 +2651,72 @@ mod tests {
         assert_eq!(decoded.version, docs.catalog_version());
         assert_eq!(decoded.schema, CATALOG_SCHEMA);
         assert_eq!(decoded.shards.len(), 1);
+    }
+
+    #[test]
+    fn write_profile_is_catalog_authoritative_for_all_ten_shards() {
+        let root = tempfile::tempdir().unwrap();
+        let mut docs = ShardedCollection::create(root.path(), "docs", options(10)).unwrap();
+        for id in 0..50 {
+            docs.insert_one(json!({"_id": format!("p{id}"), "v": id}))
+                .unwrap();
+        }
+        for profile in ["standard", "columnar", "segment"] {
+            let version = docs.set_write_profile(profile).unwrap();
+            assert_eq!(docs.catalog().effective_write_profile(), profile);
+            assert_eq!(docs.catalog_version(), version);
+            let per_shard = docs.shard_metadata_all().unwrap();
+            assert_eq!(per_shard.len(), 10);
+            assert!(per_shard.iter().all(|shard| shard.write_profile == profile));
+            assert_eq!(docs.count(&json!({})).unwrap(), 50);
+        }
+        let version = docs.catalog_version();
+        drop(docs);
+        let reopened = ShardedCollection::open(root.path(), "docs").unwrap();
+        assert_eq!(reopened.catalog_version(), version);
+        assert_eq!(reopened.catalog().effective_write_profile(), "segment");
+        assert_eq!(reopened.count(&json!({})).unwrap(), 50);
+    }
+
+    #[test]
+    fn retain_timeseries_deletes_the_same_cutoff_on_every_shard() {
+        let root = tempfile::tempdir().unwrap();
+        let mut docs = ShardedCollection::create(root.path(), "docs", options(10)).unwrap();
+        docs.set_timeseries_settings(&crate::timeseries::Settings::new("ts"))
+            .unwrap();
+        for id in 0..100 {
+            // 10 old rows and 90 rows at/after the cutoff.
+            let ts = 1_700_000_000_000i64 + i64::from(id) * 1_000;
+            docs.insert_one(json!({"_id": format!("r{id}"), "ts": ts}))
+                .unwrap();
+        }
+        let report = docs.retain_timeseries(1_700_000_004_500).unwrap();
+        assert_eq!(report.dropped_rows, 5);
+        assert_eq!(report.remaining_rows, 95);
+        assert_eq!(docs.count(&json!({})).unwrap(), 95);
+        let old = docs.find_by_key("r0").unwrap();
+        assert!(old.is_none());
+        let kept = docs.find_by_key("r50").unwrap();
+        assert!(kept.is_some());
+    }
+
+    #[test]
+    fn index_status_lists_each_shard_instead_of_intersecting_them() {
+        let root = tempfile::tempdir().unwrap();
+        let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+        docs.create_index(&IndexSpec {
+            fields: vec!["v".to_string()],
+            name: String::new(),
+            directions: Vec::new(),
+            unique: false,
+            sparse: false,
+            partial_filter_expression: None,
+            include: Vec::new(),
+            geo: false,
+        })
+        .unwrap();
+        let per_shard = docs.list_indexes_by_shard().unwrap();
+        assert_eq!(per_shard.len(), 3);
+        assert!(per_shard.iter().all(|indexes| !indexes.is_empty()));
     }
 }

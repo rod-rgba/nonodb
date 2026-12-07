@@ -15,9 +15,9 @@ The Appendix B matrix (`docs/appendix-b-report.md`) has 219 rows:
 
 | outcome | rows | meaning |
 |---|---|---|
-**parity** | 72 | behaves exactly like single-collection |
+**parity** | 73 | behaves exactly like single-collection |
 **explicitly unsupported** (`unsupported_operation`) | 124 | **does not work**; returns an error with a reason, never a silent fallback |
-FAIL | 23 | explicit gate/backlog failures, including gate-001..004 |
+FAIL | 22 | explicit gate/backlog failures, including gate-001..004 |
 
 **124 is not success** — it is backlog. The report has three mechanical
 categories, not a binary status, and gate-001..004 remain explicit FAIL against
@@ -53,7 +53,7 @@ when a sharded catalog exists. Every other instance behaves like 0.38.
 
 1. `scripts/parity_gate.py --docs 20000 --runs 3` → exit 0.
 2. Section 15: 8/8 PASS.
-3. This document current (72/124/23 table matches the report).
+3. This document current (73/124/22 table matches the report).
 4. One week of dogfooding: dev123 + masdriv dev.
 5. Rollback rehearsed on a copy, not only written down.
 

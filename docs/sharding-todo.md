@@ -563,7 +563,7 @@ is a separate goal, without redefining the baseline or thresholds:
 - [x] `set_collection_timeseries` - F/P; catalog settings, T1 (time-series sharding remains T20).
 - [x] `set_collection_ttl` - F/P; catalog TTL plus shard convergence, T1.
 - [x] `set_collection_ttl_after` - F/P; catalog date-field TTL plus shard convergence, T1.
-- [x] `retain_timeseries` - F/P; routed to the sharded surface with shared cutoff; columnar profiles return `invalid_query`, T1.
+- [x] `retain_timeseries` - F/P; routed to the sharded surface with one cutoff and deletes matching rows on every shard, T1.
 - [x] `backfill_collection_ttl` - F/P; bounded page on every shard, T1.
 - [x] `get_collection_ttl` - F/P; read from the catalog, T1.
 - [~] `set_collection_events` - F/P. - not supported: `no_global_sequence`
@@ -750,10 +750,12 @@ For 10M and 100M, per shard and logical, cold/warm:
       it eats memory (`Phase 2A`).
 - [ ] Segment compaction is per file, but without parallelism across shards.
 - [ ] No rebalancing, splits, replication or per-shard failover.
-- [ ] **T1 catalog metadata:** several 1M-vs-100M ratios exceed the 3.00x
-      measurement budget (get/set TTL, backfill, get columnar/metrics, index_status,
-      timeseries metadata, create_collection); explicit FAIL, owner **T19d**.
-      Numeric evidence: `docs/sharding-perf-baseline.md` (T1 catalog/metadata).
+- [ ] **T1 catalog metadata:** 12 of 15 rows exceed the 3.00x measurement
+      budget, worst `retain_timeseries` 87,169x and `get_collection_metrics`
+      371x at 100M; explicit FAIL, owner **T19d**. `get_collection_columnar`
+      and metrics scan the 5.6 GB `_id` index (58 s); retain's remaining-count
+      scan is 12.6 s. Numeric evidence: `docs/sharding-perf-baseline.md`
+      (T1 catalog/metadata).
 - [ ] **T19c measurement:** point p50/p95, find+limit, find+filter+sort and
       count exceed the 1.50x/3.00x contract on the 1M-vs-100M table; explicit
       FAIL, owner **T19d**. Evidence: `docs/sharding-perf-baseline.md`
@@ -1209,8 +1211,8 @@ work the same, including validation and cutover.
 load. On sharded the decision must be **consistent for the whole collection**, not per
 shard at its own whim.
 
-- [x] Profile selection recorded in the catalog as `write_profile` (`columnar` for legacy columnar, `segment` for segment storage); `standard` sharding remains P0-rejected.
-- [x] Decision per collection, propagated to all shards (no drift); `set_collection_columnar` republishes once and converges every shard.
+- [x] Profile selection recorded in the catalog as `write_profile` (`standard`, `columnar`, or `segment`); the adaptive choice is explicit and survives settings changes.
+- [x] Decision per collection, propagated to all shards (no drift); `set_write_profile`/`set_collection_columnar` republish once and every shard reports the catalog value.
 - [ ] Path-selection metrics per shard and in aggregate.
 - [ ] Benchmark: adaptive mode on sharded is not worse than a manual choice.
 - [x] Profile change on the fly: no data loss, no mixed formats (T1 live legacy/segment switch test).

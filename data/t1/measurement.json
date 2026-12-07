@@ -1,272 +1,286 @@
 {
-  "runs": {
-    "1m": {
-      "get_collection_ttl": [
-        0.006,
-        0.006,
-        0.001
-      ],
-      "set_collection_ttl": [
-        4.295,
-        3.714,
-        3.671
-      ],
-      "set_collection_ttl_after": [
-        3.45,
-        3.398,
-        3.392
-      ],
-      "backfill_collection_ttl": [
-        19.53,
-        9.08,
-        8.975
-      ],
-      "set_collection_history": [
-        3.692,
-        3.463,
-        3.451
-      ],
-      "get_collection_history": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "set_collection_columnar": [
-        1.003,
-        0.968,
-        0.941
-      ],
-      "get_collection_columnar": [
-        498.036,
-        137.953,
-        136.016
-      ],
-      "set_collection_timeseries": [
-        1.152,
-        5.583,
-        4.239
-      ],
-      "get_collection_timeseries": [
-        0.002,
-        0.003,
-        0.003
-      ],
-      "get_collection_metrics": [
-        20.171,
-        20.773,
-        21.053
-      ],
-      "index_status": [
-        0.048,
-        0.049,
-        0.05
-      ],
-      "retain_timeseries": [
-        0.02,
-        0.013,
-        0.018
-      ],
-      "create_collection": [
-        15.665,
-        13.295,
-        13.41
-      ]
-    },
-    "100m": {
-      "get_collection_ttl": [
-        0.207,
-        0.069,
-        0.071
-      ],
-      "set_collection_ttl": [
-        13.721,
-        16.167,
-        12.627
-      ],
-      "set_collection_ttl_after": [
-        11.642,
-        10.344,
-        11.959
-      ],
-      "backfill_collection_ttl": [
-        205.933,
-        206.772,
-        206.608
-      ],
-      "set_collection_history": [
-        10.286,
-        1.365,
-        1.361
-      ],
-      "get_collection_history": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "set_collection_columnar": [
-        1.284,
-        1.214,
-        1.13
-      ],
-      "get_collection_columnar": [
-        31947.83,
-        31836.305,
-        32071.114
-      ],
-      "set_collection_timeseries": [
-        7.24,
-        8.966,
-        5.402
-      ],
-      "get_collection_timeseries": [
-        0.022,
-        0.012,
-        0.014
-      ],
-      "get_collection_metrics": [
-        31650.694,
-        33491.668,
-        32111.15
-      ],
-      "index_status": [
-        5.489,
-        4.598,
-        5.621
-      ],
-      "retain_timeseries": [
-        0.3,
-        0.292,
-        0.321
-      ],
-      "create_collection": [
-        31.454,
-        31.186,
-        30.234
-      ]
-    }
+  "fixtures": {
+    "1m": "data/fixtures/t1-appendix-1m.clean.zst",
+    "100m": "data/fixtures/shard-perf-write.clean.zst",
+    "restored_with": "nonodb-cli restore (frozen NOARCH01 archive)"
   },
-  "table": [
+  "runs": 3,
+  "rows": [
     {
       "op": "get_collection_ttl",
-      "1m_ms": 0.006,
-      "100m_ms": 0.071,
-      "ratio": 11.833333,
+      "1m_ms": 0.011,
+      "100m_ms": 0.109,
+      "ratio": 9.90909090909091,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "set_collection_ttl",
-      "1m_ms": 3.714,
-      "100m_ms": 13.721,
-      "ratio": 3.6944,
+      "1m_ms": 5.128,
+      "100m_ms": 16.557,
+      "ratio": 3.22874414976599,
+      "budget": 3.0,
+      "verdict": "FAIL"
+    },
+    {
+      "op": "get_collection_ttl_after_set",
+      "1m_ms": 0.004,
+      "100m_ms": 0.023,
+      "ratio": 5.75,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "set_collection_ttl_after",
-      "1m_ms": 3.398,
-      "100m_ms": 11.642,
-      "ratio": 3.426133,
+      "1m_ms": 4.705,
+      "100m_ms": 18.081,
+      "ratio": 3.842933049946865,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "backfill_collection_ttl",
-      "1m_ms": 9.08,
-      "100m_ms": 206.608,
-      "ratio": 22.754185,
+      "1m_ms": 97.78,
+      "100m_ms": 762.337,
+      "ratio": 7.796451217017795,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "set_collection_history",
-      "1m_ms": 3.463,
-      "100m_ms": 1.365,
-      "ratio": 0.394167,
+      "1m_ms": 19.868,
+      "100m_ms": 38.193,
+      "ratio": 1.9223374270183209,
       "budget": 3.0,
       "verdict": "PASS"
     },
     {
       "op": "get_collection_history",
       "1m_ms": 0.0,
-      "100m_ms": 0.0,
-      "ratio": 1.0,
+      "100m_ms": 0.018,
+      "ratio": 18.0,
       "budget": 3.0,
-      "verdict": "PASS"
+      "verdict": "FAIL"
     },
     {
       "op": "set_collection_columnar",
-      "1m_ms": 0.968,
-      "100m_ms": 1.214,
-      "ratio": 1.254132,
+      "1m_ms": 3.322,
+      "100m_ms": 1.612,
+      "ratio": 0.4852498494882601,
       "budget": 3.0,
       "verdict": "PASS"
     },
     {
       "op": "get_collection_columnar",
-      "1m_ms": 137.953,
-      "100m_ms": 31947.83,
-      "ratio": 231.584888,
+      "1m_ms": 458.249,
+      "100m_ms": 57814.126,
+      "ratio": 126.1631252877802,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "set_collection_timeseries",
-      "1m_ms": 4.239,
-      "100m_ms": 7.24,
-      "ratio": 1.70795,
+      "1m_ms": 1.65,
+      "100m_ms": 9.48,
+      "ratio": 5.745454545454546,
       "budget": 3.0,
-      "verdict": "PASS"
+      "verdict": "FAIL"
     },
     {
       "op": "get_collection_timeseries",
-      "1m_ms": 0.003,
-      "100m_ms": 0.014,
-      "ratio": 4.666667,
+      "1m_ms": 0.015,
+      "100m_ms": 0.075,
+      "ratio": 5.0,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "get_collection_metrics",
-      "1m_ms": 20.773,
-      "100m_ms": 32111.15,
-      "ratio": 1545.811871,
+      "1m_ms": 152.121,
+      "100m_ms": 56507.672,
+      "ratio": 371.4652940751112,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "index_status",
-      "1m_ms": 0.049,
-      "100m_ms": 5.489,
-      "ratio": 112.020408,
+      "1m_ms": 0.146,
+      "100m_ms": 6.617,
+      "ratio": 45.32191780821918,
       "budget": 3.0,
       "verdict": "FAIL"
     },
     {
       "op": "retain_timeseries",
-      "1m_ms": 0.018,
-      "100m_ms": 0.3,
-      "ratio": 16.666667,
+      "1m_ms": 0.145,
+      "100m_ms": 12639.558,
+      "ratio": 87169.36551724139,
       "budget": 3.0,
-      "verdict": "FAIL (validation path)"
+      "verdict": "FAIL"
     },
     {
       "op": "create_collection",
-      "1m_ms": 13.41,
-      "100m_ms": 31.186,
-      "ratio": 2.325578,
+      "1m_ms": 12.674,
+      "100m_ms": 37.749,
+      "ratio": 2.9784598390405557,
       "budget": 3.0,
       "verdict": "PASS"
     }
   ],
-  "fixtures": {
-    "1m": "data/lookup-sharded-1m",
-    "100m": "data/shard-perf-write (disposable copy for writes)"
-  },
-  "notes": [
-    "Metadata writes mutate the catalog, so 100M was measured on disposable cp -a copies of data/shard-perf-write; 1M likewise on copies of data/lookup-sharded-1m.",
-    "Three runs per fixture; median reported.",
-    "retain_timeseries is routed/supported but profile validation rejects it on a columnar sharded collection, so its ratio is a validation-path FAIL, not retention work.",
-    "get_collection_columnar and get_collection_metrics include per-shard columnar stats; on the 100M fixture that path scans the 5.6 GB id index and is the measured bottleneck."
-  ]
+  "raw": {
+    "1m": {
+      "get_collection_ttl": [
+        0.011,
+        0.005,
+        0.011
+      ],
+      "set_collection_ttl": [
+        5.128,
+        4.385,
+        5.395
+      ],
+      "get_collection_ttl_after_set": [
+        0.005,
+        0.004,
+        0.004
+      ],
+      "set_collection_ttl_after": [
+        5.661,
+        4.705,
+        4.617
+      ],
+      "backfill_collection_ttl": [
+        102.921,
+        52.932,
+        97.78
+      ],
+      "set_collection_history": [
+        22.937,
+        5.194,
+        19.868
+      ],
+      "get_collection_history": [
+        0.0,
+        0.0,
+        0.001
+      ],
+      "set_collection_columnar": [
+        4.402,
+        1.418,
+        3.322
+      ],
+      "get_collection_columnar": [
+        458.249,
+        379.393,
+        495.709
+      ],
+      "set_collection_timeseries": [
+        1.65,
+        1.761,
+        1.503
+      ],
+      "get_collection_timeseries": [
+        0.014,
+        0.017,
+        0.015
+      ],
+      "get_collection_metrics": [
+        152.121,
+        217.676,
+        145.033
+      ],
+      "index_status": [
+        0.151,
+        0.144,
+        0.146
+      ],
+      "retain_timeseries": [
+        0.139,
+        0.15,
+        0.145
+      ],
+      "create_collection": [
+        13.592,
+        10.991,
+        12.674
+      ]
+    },
+    "100m": {
+      "get_collection_ttl": [
+        0.08,
+        0.109,
+        0.111
+      ],
+      "set_collection_ttl": [
+        15.588,
+        16.557,
+        17.671
+      ],
+      "get_collection_ttl_after_set": [
+        0.013,
+        0.041,
+        0.023
+      ],
+      "set_collection_ttl_after": [
+        19.553,
+        18.081,
+        11.487
+      ],
+      "backfill_collection_ttl": [
+        762.337,
+        1186.552,
+        761.598
+      ],
+      "set_collection_history": [
+        20.878,
+        49.771,
+        38.193
+      ],
+      "get_collection_history": [
+        0.045,
+        0.018,
+        0.018
+      ],
+      "set_collection_columnar": [
+        1.612,
+        1.733,
+        1.584
+      ],
+      "get_collection_columnar": [
+        57814.126,
+        59670.282,
+        55506.328
+      ],
+      "set_collection_timeseries": [
+        8.056,
+        11.243,
+        9.48
+      ],
+      "get_collection_timeseries": [
+        0.076,
+        0.074,
+        0.075
+      ],
+      "get_collection_metrics": [
+        57784.811,
+        56507.672,
+        56030.359
+      ],
+      "index_status": [
+        6.537,
+        7.322,
+        6.617
+      ],
+      "retain_timeseries": [
+        12805.248,
+        12639.558,
+        12594.151
+      ],
+      "create_collection": [
+        36.747,
+        37.749,
+        38.324
+      ]
+    }
+  }
 }

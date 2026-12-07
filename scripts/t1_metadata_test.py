@@ -166,6 +166,7 @@ def main() -> int:
     data["ttl_seconds"] = 777
     data["ttl_field"] = None
     data["ttl_purge_history"] = True
+    data["write_profile"] = "standard"
     path.write_text(json.dumps(data, indent=2) + "\n")
 
     proc = start()
@@ -174,7 +175,7 @@ def main() -> int:
         ttl = call(db, {"op": "get_collection_ttl", "coll": "docs"})
         assert ttl["ttl_seconds"] == 777 and ttl["ttl_field"] is None, ttl
         cols = call(db, {"op": "get_collection_columnar", "coll": "docs"})
-        assert cols["write_profile"] == "segment", cols
+        assert cols["write_profile"] == "standard", cols
         assert call(db, {"op": "count", "coll": "docs", "filter": {}})["count"] == 50
         db.close()
     finally:
@@ -265,6 +266,7 @@ def main() -> int:
         "ttl_10_shards": 200,
         "catalog_one_write_version": [before["version"], after["version"]],
         "restart_source": "catalog.json",
+        "restart_profile": "standard",
         "kill9_survived_ttl": 3600,
         "kill9_create_atomic": True,
     }, indent=2))
