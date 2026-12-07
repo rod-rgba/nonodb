@@ -76,7 +76,12 @@ def main():
     ap.add_argument("--batch", type=int, default=1000)
     ap.add_argument("--missing", type=float, default=0.20)
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--fixture", type=Path, default=None)
+    default_fixture = Path(ROOT) / "data" / "lookup-single-1m"
+    ap.add_argument(
+        "--fixture",
+        type=Path,
+        default=default_fixture if default_fixture.exists() else None,
+    )
     ap.add_argument("--collection", default="lookup_bench")
     ap.add_argument("--id-prefix", default="u")
     ap.add_argument("--id-width", type=int, default=7)

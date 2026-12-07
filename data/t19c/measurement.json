@@ -72,9 +72,9 @@
   ],
   "reuse": {
     "second_appendix_run": "fixture: reused ... inserts=0",
-    "second_lookup_run": "fixture: reused ... inserts=0",
+    "second_lookup_run": "fixture: reused ... collection=lookup_bench docs=1000000 inserts=0",
     "appendix_log": "data/t19c/appendix-reuse-final.log",
-    "lookup_log": "data/t19c/lookup-reuse.log",
+    "lookup_log": "data/t19c/lookup-default.log",
     "rebuild_cycle": {
       "missing_first_run": "data/t19c/rebuild-1.log (built, 1000 inserts)",
       "second_run": "data/t19c/rebuild-2.log (reused, 0 inserts)",

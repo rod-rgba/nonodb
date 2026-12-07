@@ -630,7 +630,7 @@ def build_config(
     if args.batch <= 0:
         raise GateError("--batch must be positive")
 
-    ingest_mode = args.ingest
+    ingest_mode = "import" if args.rebuild else args.ingest
     if ingest_mode == "auto":
         if attach_shards:
             ingest_mode = "attach"
@@ -1619,6 +1619,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="print the plan without executing anything or creating files",
     )
     parser.add_argument("--work", default=str(DEFAULT_WORK), help="work/data root")
+    parser.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="force ingest even when the collection catalog exists (alias for --ingest import)",
+    )
     parser.add_argument("--collection", default="docs", help="logical collection name")
     parser.add_argument(
         "--ingest",
