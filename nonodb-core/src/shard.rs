@@ -612,12 +612,14 @@ impl Drop for CatalogLock {
     }
 }
 
-/// A logical collection backed by independent columnar shards.
-/// Test-only count of calls to the pre-T1c per-shard index listing.
-#[cfg(test)]
-pub(crate) static INDEX_STATUS_FALLBACK_CALLS: std::sync::atomic::AtomicUsize =
+/// Count of calls to the pre-T1c per-shard index listing.
+///
+/// This is deliberately available in normal builds so tests in the daemon can
+/// prove its user-facing `index_status` handler never takes that path.
+pub static INDEX_STATUS_FALLBACK_CALLS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
+/// A logical collection backed by independent columnar shards.
 pub struct ShardedCollection {
     /// Directory that owns the logical collection (the database root). Shard
     /// paths in the catalog are relative to it.
@@ -1733,7 +1735,6 @@ impl ShardedCollection {
     /// [`Self::list_indexes`], this does not intersect the shard lists, so an
     /// index build that is present on only some shards is visible.
     pub fn list_indexes_by_shard(&self) -> Result<Vec<Vec<(String, bool)>>> {
-        #[cfg(test)]
         INDEX_STATUS_FALLBACK_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         (0..self.stores.len())
             .map(|shard| self.collection(shard)?.list_indexes())
@@ -2846,12 +2847,10 @@ mod tests {
             0,
             "metrics/columnar stats must not scan shard keyspaces"
         );
-        #[cfg(test)]
         INDEX_STATUS_FALLBACK_CALLS.store(0, std::sync::atomic::Ordering::Relaxed);
         let indexes = docs.index_status();
         assert_eq!(indexes.len(), 3);
         assert!(indexes.iter().all(|shard| shard.len() == 1));
-        #[cfg(test)]
         assert_eq!(
             INDEX_STATUS_FALLBACK_CALLS.load(std::sync::atomic::Ordering::Relaxed),
             0,

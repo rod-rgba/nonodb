@@ -601,10 +601,10 @@ T1 rerun (`20.773/32111.150`, etc.), which is retained as
 
 | op | before 1M / 100M / ratio | after 1M med (min–max) | after 100M med (min–max) | after ratio | absolute limit | verdict |
 |---|---|---:|---:|---:|---:|---|
-| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 1.717 ms (1.550–1,347.022) | 2.701 ms (2.587–669.209) | **1.573x** | 200 ms | **PASS** |
-| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 1.553 ms (1.449–28.811) | 1.651 ms (1.574–55.518) | **1.063x** | 500 ms | **PASS** |
-| `index_status` | 0.146 / 6.617 ms / 45.322x | 1.077 ms (0.993–1.197) | 1.262 ms (1.204–2.973) | **1.172x** | 20 ms | **PASS** |
-| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 7.539 ms (7.034–8.321) | 8.656 ms (4.510–365.456) | **1.148x** | 50 ms | **PASS** |
+| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 2.002 ms (1.961–982.147) | 2.549 ms (2.367–522.594) | **1.273x** | 200 ms | **PASS** |
+| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 1.995 ms (1.824–40.342) | 1.745 ms (1.489–31.215) | **0.875x** | 500 ms | **PASS** |
+| `index_status` | 0.146 / 6.617 ms / 45.322x | 1.340 ms (1.321–1.384) | 1.297 ms (0.955–1.560) | **0.968x** | 20 ms | **PASS** |
+| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 8.277 ms (8.027–9.946) | 8.678 ms (7.514–247.375) | **1.048x** | 50 ms | **PASS** |
 
 Fixtures: 1M = `nonodb-cli restore` of frozen
 `data/fixtures/t1c-lookup-1m.clean.zst` (sha256
@@ -659,22 +659,24 @@ daemon evidence: `data/t1c/daemon-{1m,100m}.json` and `.log`;
 
 The stats counter touches the write path, so the mandatory contract table was
 re-measured on the same release build. 1M = separate `nonodb-cli restore` of
-`data/fixtures/t1c-lookup-1m.clean.zst` for every run; 100M = `nonodb-cli
-restore` of `data/fixtures/shard-perf-write.clean.zst` (sha256
-`b5d14b42…025e6`). 3 runs, medians. Read rows are warm; the write row is
+`data/fixtures/t1c-lookup-1m.clean.zst` for every run; 100M = three separate
+`nonodb-cli restore` runs of `data/fixtures/shard-perf-write.clean.zst`
+(sha256 `b5d14b42…025e6`, 645/652/621 s). 3 runs, medians. Read rows are warm; the write row is
 1,000 docs (200 single + 800 batch).
 
 | op | 1M ms | 100M ms | ratio | budget | verdict |
 |---|---:|---:|---:|---:|---|
-| point p50 | 0.006 | 0.016 | 2.667 | 1.50 | **FAIL** |
-| point p95 | 0.010 | 0.019 | 1.900 | 1.50 | **FAIL** |
-| find+limit | 3.722 | 84.784 | 22.779 | 3.00 | **FAIL** |
-| find+filter+sort | 6.843 | 75.043 | 10.966 | 3.00 | **FAIL** |
-| count | 0.068 | 0.117 | 1.721 | 3.00 | **PASS** |
-| write 1k docs | 189.025 | 221.822 | 1.174 | 3.00 | **PASS** |
+| point p50 | 0.005 | 0.016 | 3.200 | 1.50 | **FAIL** |
+| point p95 | 0.006 | 0.020 | 3.333 | 1.50 | **FAIL** |
+| find+limit | 3.099 | 83.757 | 27.027 | 3.00 | **FAIL** |
+| find+filter+sort | 5.251 | 76.403 | 14.550 | 3.00 | **FAIL** |
+| count | 0.063 | 0.102 | 1.619 | 3.00 | **PASS** |
+| write 1k docs | 189.150 | 256.610 | 1.357 | 3.00 | **PASS** |
 
 The four FAILs are the pre-existing point/find gaps already owned by
 **T19d**, not a T1c regression: count is now counter-backed and the write
-ratio is 1.174x. Artifact: `data/t1c/contract.json`,
-`data/t1c/contract-table.log`; logs `data/t1c/contract-{read,write}-{1m,100m}-r{1,2,3}.log`
-and 1M restore logs `data/t1c/restore-write-1m-r{1,2,3}.log`.
+ratio is 1.357x. Artifact: `data/t1c/contract.json`,
+`data/t1c/contract-table.log`; logs `data/t1c/contract-{read,write}-{1m,100m}-r{1,2,3}.log`;
+1M restore logs `data/t1c/restore-write-1m-r{1,2,3}.log`, and 100M write
+restores `data/t1c/restore-write-100m-r{2,3}.log` plus the r1 restore
+`data/t1c/daemon-restore-100m.log`.

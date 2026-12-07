@@ -1646,6 +1646,8 @@ mod tests {
             "op": "index_status", "coll": "docs"
         }))
         .unwrap();
+        nonodb_core::shard::INDEX_STATUS_FALLBACK_CALLS
+            .store(0, std::sync::atomic::Ordering::Relaxed);
         let out = try_execute(&store, &status).unwrap().unwrap();
         assert_eq!(out["shards"].as_array().unwrap().len(), 3);
         assert!(out["shards"]
@@ -1655,6 +1657,12 @@ mod tests {
             .all(|shard| shard["indexes"]
                 .as_array()
                 .is_some_and(|rows| rows.len() == 1)));
+        assert_eq!(
+            nonodb_core::shard::INDEX_STATUS_FALLBACK_CALLS
+                .load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "daemon index_status must not fall back to list_indexes_by_shard"
+        );
 
         // A legacy catalog has no `indexes` field. The handler must migrate it
         // once instead of reporting an empty index list.
@@ -1663,6 +1671,8 @@ mod tests {
         let mut catalog: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         catalog.as_object_mut().unwrap().remove("indexes");
         std::fs::write(&path, serde_json::to_vec_pretty(&catalog).unwrap()).unwrap();
+        nonodb_core::shard::INDEX_STATUS_FALLBACK_CALLS
+            .store(0, std::sync::atomic::Ordering::Relaxed);
         let out = try_execute(&store, &status).unwrap().unwrap();
         assert!(out["shards"]
             .as_array()
@@ -1671,5 +1681,27 @@ mod tests {
             .all(|shard| shard["indexes"]
                 .as_array()
                 .is_some_and(|rows| rows.len() == 1)));
+        assert!(
+            nonodb_core::shard::INDEX_STATUS_FALLBACK_CALLS
+                .load(std::sync::atomic::Ordering::Relaxed)
+                > 0,
+            "legacy migration should read the shard index lists once"
+        );
+        nonodb_core::shard::INDEX_STATUS_FALLBACK_CALLS
+            .store(0, std::sync::atomic::Ordering::Relaxed);
+        let out = try_execute(&store, &status).unwrap().unwrap();
+        assert!(out["shards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|shard| shard["indexes"]
+                .as_array()
+                .is_some_and(|rows| rows.len() == 1)));
+        assert_eq!(
+            nonodb_core::shard::INDEX_STATUS_FALLBACK_CALLS
+                .load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "after migration daemon index_status must stay catalog-only"
+        );
     }
 }

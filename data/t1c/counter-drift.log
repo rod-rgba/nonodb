@@ -7,5 +7,5 @@ running 2 tests
 test columnar::tests::stats_cache_survives_full_compaction_with_raw_rows ... ok
 test columnar::tests::stats_after_writes_match_a_fresh_full_scan ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 358 filtered out; finished in 0.41s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 358 filtered out; finished in 0.44s
 

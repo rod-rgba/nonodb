@@ -6,24 +6,24 @@
   "runs": 3,
   "samples_ms": {
     "get_collection_metrics": [
-      669.2086840048432,
-      2.700729062780738,
-      2.5868071243166924
+      522.5943049881607,
+      2.549154916778207,
+      2.367344917729497
     ],
     "get_collection_columnar": [
-      55.51792308688164,
-      1.5737561043351889,
-      1.6510779969394207
+      31.215148977935314,
+      1.4889889862388372,
+      1.7450309824198484
     ],
     "index_status": [
-      2.972946036607027,
-      1.2622859794646502,
-      1.2038161512464285
+      1.5599250327795744,
+      1.2974089477211237,
+      0.9553751442581415
     ],
     "backfill_collection_ttl": [
-      365.4560970608145,
-      4.509903956204653,
-      8.656363934278488
+      247.37525009550154,
+      8.677597856149077,
+      7.513835094869137
     ],
     "backfill_scanned": [
       1000.0,
@@ -32,11 +32,11 @@
     ]
   },
   "medians_ms": {
-    "get_collection_metrics": 2.700729062780738,
-    "get_collection_columnar": 1.6510779969394207,
-    "index_status": 1.2622859794646502,
-    "backfill_collection_ttl": 8.656363934278488,
+    "get_collection_metrics": 2.549154916778207,
+    "get_collection_columnar": 1.7450309824198484,
+    "index_status": 1.2974089477211237,
+    "backfill_collection_ttl": 8.677597856149077,
     "backfill_scanned": 1000.0
   },
-  "daemon_log": "/tmp/nonodb-t1c-daemon-1bndswet/daemon.log"
+  "daemon_log": "/tmp/nonodb-t1c-daemon-av5ta5h5/daemon.log"
 }

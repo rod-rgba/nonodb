@@ -751,9 +751,9 @@ For 10M and 100M, per shard and logical, cold/warm:
 - [ ] Segment compaction is per file, but without parallelism across shards.
 - [ ] No rebalancing, splits, replication or per-shard failover.
 - [ ] **T1 catalog metadata:** T1 recorded 12 of 15 rows over the 3.00x
-      budget; T1c closes four of them (`get_collection_metrics` 371x→1.573x,
-      `get_collection_columnar` 126x→1.063x, `index_status` 45x→1.172x,
-      `backfill_collection_ttl` 7.796x→1.148x). The remaining TTL/retention
+      budget; T1c closes four of them (`get_collection_metrics` 371x→1.273x,
+      `get_collection_columnar` 126x→0.875x, `index_status` 45x→0.968x,
+      `backfill_collection_ttl` 7.796x→1.048x). The remaining TTL/retention
       rows and `retain_timeseries`'s 12.6 s remaining-count scan stay explicit
       FAILs owned by **T19d**. Numeric evidence:
       `docs/sharding-perf-baseline.md` (T1, T1c).

@@ -10,8 +10,8 @@ run 3 get_collection_metrics
 run 3 get_collection_columnar
 run 3 index_status
 run 3 backfill_collection_ttl
-get_collection_metrics       median=    1.717 ms runs=[1347.0217189751565, 1.5504639595746994, 1.716845901682973]
-get_collection_columnar      median=    1.553 ms runs=[28.81086408160627, 1.449395902454853, 1.5528099611401558]
-index_status                 median=    1.077 ms runs=[1.1965238954871893, 1.0772310197353363, 0.9927819482982159]
-backfill_collection_ttl      median=    7.539 ms runs=[8.32085101865232, 7.538757054135203, 7.034418871626258]
+get_collection_metrics       median=    2.002 ms runs=[982.1471150498837, 1.960531808435917, 2.002221066504717]
+get_collection_columnar      median=    1.995 ms runs=[40.342073887586594, 1.823978964239359, 1.995036145672202]
+index_status                 median=    1.340 ms runs=[1.3399359304457903, 1.3205439317971468, 1.3835469726473093]
+backfill_collection_ttl      median=    8.277 ms runs=[8.277386892586946, 8.026707917451859, 9.946230100467801]
 backfill_scanned             median=  300.000 ms runs=[300.0, 300.0, 300.0]
