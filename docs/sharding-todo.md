@@ -750,6 +750,10 @@ For 10M and 100M, per shard and logical, cold/warm:
       it eats memory (`Phase 2A`).
 - [ ] Segment compaction is per file, but without parallelism across shards.
 - [ ] No rebalancing, splits, replication or per-shard failover.
+- [ ] **T19c measurement:** point p50/p95, find+limit, find+filter+sort and
+      count exceed the 1.50x/3.00x contract on the 1M-vs-100M table; explicit
+      FAIL, owner **T19d**. Evidence: `docs/sharding-perf-baseline.md`
+      (T19c fixture-reuse audit).
 - [ ] Deferred locator build does not exist yet (`Phase 3`).
 - [x] **Section 15 - fixed (2026-12-06):** `parity_gate.py` exit 0,
       `delete_multi_1000` 1.148x, `update_multi_1000` 0.986x,

@@ -187,19 +187,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
 
-        let started = Instant::now();
-        let rows = docs.find(&FindQuery {
-            filter: json!({}),
-            sort: vec![("ts".into(), -1)],
-            skip: 10,
-            limit: Some(100),
-            ..Default::default()
-        })?;
-        println!(
-            "find_sort_skip rows={} ms={:.3}",
-            rows.len(),
-            ms(started.elapsed())
-        );
+        if !env_flag("SHARD_BENCH_SKIP_SORT_SKIP") {
+            let started = Instant::now();
+            let rows = docs.find(&FindQuery {
+                filter: json!({}),
+                sort: vec![("ts".into(), -1)],
+                skip: 10,
+                limit: Some(100),
+                ..Default::default()
+            })?;
+            println!(
+                "find_sort_skip rows={} ms={:.3}",
+                rows.len(),
+                ms(started.elapsed())
+            );
+        }
 
         if env_flag("SHARD_BENCH_SKIP_FILTER") {
             return Ok(());
