@@ -627,8 +627,10 @@ Changes measured here:
 
 Counter-drift test: 1,000 inserts, 100 updates, 50 deletes, then seal; the
 cached stats equal a fresh full scan for rows, buckets, both bucket classes,
-id entries, deletes, all three byte classes, and id bytes. The same test
-asserts `STATS_LEGACY_ENTRIES == 0`, so a regression that starts scanning the
+id entries, deletes, all three byte classes, and id bytes. The same test then
+compacts the collection (which rebuilds the collection DB) and repeats the
+comparison, so the cache survives clear-and-copy compaction. Both stages
+assert `STATS_LEGACY_ENTRIES == 0`, so a regression that starts scanning the
 id index fails. Artifact: `data/t1c/measurement.json`; logs:
 `data/t1c/t1c-{1m,100m-readonly,100m}-r{1,2,3}.log`;
 `data/t1c/measurement-table.log`.

@@ -11373,7 +11373,7 @@ impl CompactSink<'_> {
             let raw_bucket = fnv1a64(id.as_bytes()) | RAW_BUCKET_BIT;
             self.tmp_db
                 .put(&mut *wtxn, &raw_doc_key(raw_bucket), &encoded)?;
-            self.tmp_db.put(&mut *wtxn, &[KEY_HAS_RAW][..], b"")?;
+            stats_put(self.tmp_db, &mut *wtxn, &[KEY_HAS_RAW][..], b"")?;
             let locator = (raw_bucket, 0);
             let encoded_locator = encode_raw_locator(locator);
             self.tmp_db
@@ -11560,7 +11560,12 @@ pub fn compact(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings)
     let has_raw = sink.has_raw;
     drop(sink);
 
-    tmp_db.put(&mut *wtxn, &pointer_key(), &encode_pointer(bucket, 0, 0))?;
+    stats_put(
+        &tmp_db,
+        &mut *wtxn,
+        &pointer_key(),
+        &encode_pointer(bucket, 0, 0),
+    )?;
     write_visible_stats(&tmp_db, wtxn, rows as u64)?;
 
     // Turn the spooled `(hash, id) -> locator` entries into the normal id
@@ -11584,7 +11589,12 @@ pub fn compact(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings)
                 Some((current, locators)) if *current == hash => locators.push(locator),
                 _ => {
                     if let Some((previous, locators)) = group.take() {
-                        tmp_db.put(&mut *wtxn, &id_key(previous), &encode_locators(&locators))?;
+                        stats_put(
+                            &tmp_db,
+                            &mut *wtxn,
+                            &id_key(previous),
+                            &encode_locators(&locators),
+                        )?;
                     }
                     group = Some((hash, vec![locator]));
                 }
@@ -11592,7 +11602,12 @@ pub fn compact(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings)
         }
     }
     if let Some((hash, locators)) = group {
-        tmp_db.put(&mut *wtxn, &id_key(hash), &encode_locators(&locators))?;
+        stats_put(
+            &tmp_db,
+            &mut *wtxn,
+            &id_key(hash),
+            &encode_locators(&locators),
+        )?;
     }
     mark_all_guarded(&tmp_db, wtxn)?;
     failpoint("compact_before_clear")?;
@@ -12100,5 +12115,27 @@ mod tests {
         assert_eq!(cached.open_bytes, scanned.open_bytes);
         assert_eq!(cached.sealed_bytes, scanned.sealed_bytes);
         assert_eq!(cached.id_bytes, scanned.id_bytes);
+
+        store.compact_columnar("docs").unwrap();
+        STATS_LEGACY_ENTRIES.store(0, std::sync::atomic::Ordering::Relaxed);
+        let compacted = store.columnar_stats("docs").unwrap().unwrap();
+        assert_eq!(
+            STATS_LEGACY_ENTRIES.load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "compacted stats must stay counter-based"
+        );
+        let rtxn = store.read_txn().unwrap();
+        let scanned = stats_full_scan(&rtxn, store.env(), "docs").unwrap();
+        rtxn.commit().unwrap();
+        assert_eq!(compacted.rows, scanned.rows);
+        assert_eq!(compacted.buckets, scanned.buckets);
+        assert_eq!(compacted.open_buckets, scanned.open_buckets);
+        assert_eq!(compacted.sealed_buckets, scanned.sealed_buckets);
+        assert_eq!(compacted.id_entries, scanned.id_entries);
+        assert_eq!(compacted.deletes, scanned.deletes);
+        assert_eq!(compacted.data_bytes, scanned.data_bytes);
+        assert_eq!(compacted.open_bytes, scanned.open_bytes);
+        assert_eq!(compacted.sealed_bytes, scanned.sealed_bytes);
+        assert_eq!(compacted.id_bytes, scanned.id_bytes);
     }
 }
