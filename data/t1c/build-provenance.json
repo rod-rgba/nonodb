@@ -1,5 +1,5 @@
 {
-  "commit": "93f1170f84da761b06de197b2fd5e8e49291a0ad",
+  "commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",
   "release_build_reproduced_from_commit": true,
   "binaries": {
     "nonodb-daemon": {
