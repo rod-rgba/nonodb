@@ -1758,7 +1758,9 @@ dependencies = [
  "nonodb-core",
  "rust-embed",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
+ "zstd",
 ]
 
 [[package]]
