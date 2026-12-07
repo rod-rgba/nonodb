@@ -1,6 +1,6 @@
 stats shards=10 rows=100000045 buckets=870 data_bytes=29571458604 id_bytes=5600013440 open_bytes=84260 sealed_bytes=29571374344
-count=100000045 ms=0.599
-find_limit_2000 rows=2000 ms=80.766 p50=80.766 min=79.274 max=120.836 runs=5
-point p50=0.016ms p95=0.019ms p99=0.030ms n=2000
-lookup p50=0.015487ms p95=0.016908ms p99=0.020291ms n=1000
-find_filter_sort rows=100 ms=170.822
+count=100000045 ms=0.595
+find_limit_2000 rows=2000 ms=79.331 p50=79.331 min=77.691 max=152.374 runs=5
+point p50=0.016ms p95=0.019ms p99=0.034ms n=2000
+lookup p50=0.015442ms p95=0.016844ms p99=0.021210ms n=1000
+find_filter_sort rows=100 ms=131.995

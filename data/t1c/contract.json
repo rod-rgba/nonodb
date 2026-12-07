@@ -1,116 +1,116 @@
 {
   "fixtures": {
-    "1m": "data/t1c/contract-1m (copy of data/lookup-sharded-1m)",
-    "100m": "data/t1c/daemon-root/default (restore of shard-perf-write.clean.zst, sha256 b5d14b42...025e6)"
+    "1m": "restore of data/fixtures/t1c-lookup-1m.clean.zst (3 shards, 1,000,000 docs, sha256 de307cd01180dffde0879a70b3b4fe37822d2950c06d9d942ffba9b84751eaad); fresh restore for each read/write run",
+    "100m": "restore of data/fixtures/shard-perf-write.clean.zst (10 shards, 100,000,045 docs, sha256 b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6)"
   },
   "runs": 3,
   "rows": [
     {
       "op": "point_p50",
-      "1m_ms": 0.007,
-      "100m_ms": 0.017,
-      "ratio": 2.428571428571429,
+      "1m_ms": 0.006,
+      "100m_ms": 0.016,
+      "ratio": 2.6666666666666665,
       "budget": 1.5,
       "verdict": "FAIL",
       "1m_samples": [
-        0.005,
         0.007,
-        0.008
+        0.005,
+        0.006
       ],
       "100m_samples": [
         0.016,
-        0.023,
-        0.017
+        0.016,
+        0.023
       ]
     },
     {
       "op": "point_p95",
-      "1m_ms": 0.008,
-      "100m_ms": 0.028,
-      "ratio": 3.5,
+      "1m_ms": 0.01,
+      "100m_ms": 0.019,
+      "ratio": 1.9,
       "budget": 1.5,
       "verdict": "FAIL",
       "1m_samples": [
-        0.006,
         0.008,
-        0.011
+        0.01,
+        0.01
       ],
       "100m_samples": [
         0.019,
-        0.034,
-        0.028
+        0.018,
+        0.033
       ]
     },
     {
       "op": "find_limit",
-      "1m_ms": 4.327,
-      "100m_ms": 82.07,
-      "ratio": 18.966951698636468,
+      "1m_ms": 3.722,
+      "100m_ms": 84.784,
+      "ratio": 22.7791509940892,
       "budget": 3.0,
       "verdict": "FAIL",
       "1m_samples": [
-        3.157,
-        4.435,
-        4.327
+        4.979,
+        3.453,
+        3.722
       ],
       "100m_samples": [
-        80.766,
-        82.07,
-        98.077
+        79.331,
+        84.784,
+        119.645
       ]
     },
     {
       "op": "find_filter_sort",
-      "1m_ms": 7.615,
-      "100m_ms": 82.791,
-      "ratio": 10.872094550229809,
+      "1m_ms": 6.843,
+      "100m_ms": 75.043,
+      "ratio": 10.966389010667836,
       "budget": 3.0,
       "verdict": "FAIL",
       "1m_samples": [
-        5.098,
-        7.615,
-        7.734
+        6.693,
+        7.347,
+        6.843
       ],
       "100m_samples": [
-        170.822,
-        82.791,
-        72.806
+        131.995,
+        75.043,
+        67.883
       ]
     },
     {
       "op": "count",
-      "1m_ms": 0.091,
-      "100m_ms": 0.101,
-      "ratio": 1.10989010989011,
+      "1m_ms": 0.068,
+      "100m_ms": 0.117,
+      "ratio": 1.7205882352941175,
       "budget": 3.0,
       "verdict": "PASS",
       "1m_samples": [
-        0.101,
-        0.063,
-        0.091
+        0.076,
+        0.068,
+        0.063
       ],
       "100m_samples": [
-        0.599,
-        0.101,
-        0.08
+        0.595,
+        0.084,
+        0.117
       ]
     },
     {
       "op": "write_1k",
-      "1m_ms": 195.311,
-      "100m_ms": 216.18200000000002,
-      "ratio": 1.1068603406874165,
+      "1m_ms": 189.025,
+      "100m_ms": 221.822,
+      "ratio": 1.1735061499801613,
       "budget": 3.0,
       "verdict": "PASS",
       "1m_samples": [
-        190.154,
-        201.703,
-        195.311
+        189.025,
+        190.776,
+        187.872
       ],
       "100m_samples": [
-        218.29999999999998,
-        216.18200000000002,
-        209.949
+        245.349,
+        215.74899999999997,
+        221.822
       ]
     }
   ]

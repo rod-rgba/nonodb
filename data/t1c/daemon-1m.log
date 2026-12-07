@@ -1,5 +1,17 @@
-get_collection_metrics       median=    1.310 ms runs=[11.978646973147988, 1.2660101056098938, 1.3102958910167217]
-get_collection_columnar      median=    1.302 ms runs=[284.221240086481, 1.2323420960456133, 1.3017260935157537]
-index_status                 median=    0.876 ms runs=[1.0792789980769157, 0.8757237810641527, 0.8105100132524967]
-backfill_collection_ttl      median=    6.335 ms runs=[5.4427641443908215, 6.33546500466764, 6.91066007129848]
+run 1 get_collection_metrics
+run 1 get_collection_columnar
+run 1 index_status
+run 1 backfill_collection_ttl
+run 2 get_collection_metrics
+run 2 get_collection_columnar
+run 2 index_status
+run 2 backfill_collection_ttl
+run 3 get_collection_metrics
+run 3 get_collection_columnar
+run 3 index_status
+run 3 backfill_collection_ttl
+get_collection_metrics       median=    1.717 ms runs=[1347.0217189751565, 1.5504639595746994, 1.716845901682973]
+get_collection_columnar      median=    1.553 ms runs=[28.81086408160627, 1.449395902454853, 1.5528099611401558]
+index_status                 median=    1.077 ms runs=[1.1965238954871893, 1.0772310197353363, 0.9927819482982159]
+backfill_collection_ttl      median=    7.539 ms runs=[8.32085101865232, 7.538757054135203, 7.034418871626258]
 backfill_scanned             median=  300.000 ms runs=[300.0, 300.0, 300.0]

@@ -71,7 +71,7 @@ def main() -> int:
     payload = {
         "after_source": "daemon /v1/exec, target/release/nonodb-daemon",
         "fixtures": {
-            "1m": "data/t1c/daemon-root/default (copy of data/lookup-sharded-1m, 3 shards)",
+            "1m": "nonodb-cli restore of data/fixtures/t1c-lookup-1m.clean.zst (sha256 de307cd01180dffde0879a70b3b4fe37822d2950c06d9d942ffba9b84751eaad, 3 shards, 1,000,000 docs)",
             "100m": "data/t1c/daemon-root/default (nonodb-cli restore of data/fixtures/shard-perf-write.clean.zst, sha256 b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6, 10 shards, 100,000,045 docs)",
             "warm": True,
         },
@@ -84,7 +84,7 @@ def main() -> int:
         },
         "notes": [
             "Each operation is measured through the daemon handler, not by calling ShardedCollection directly.",
-            "First daemon call on each size is cold (34.835 ms metrics at 100M, 284.221 ms columnar at 1M); medians use all three runs.",
+            "First daemon call on each size is cold (1,347.022 ms metrics at 1M; 669.209 ms metrics and 365.456 ms backfill at 100M); medians use all three runs.",
             "index_status is below the 1 ms range at both sizes; the ratio uses the 1 us floor.",
             "backfill_collection_ttl is dry_run=true, limit=100 per shard; 100M scanned 1,000 rows, 1M scanned 300.",
             "Proxy shard_bench logs remain in data/t1c/t1c-*.log as supplemental evidence.",

@@ -1,6 +1,6 @@
-point_p50                 0.007        0.017      2.429   1.50 FAIL
-point_p95                 0.008        0.028      3.500   1.50 FAIL
-find_limit                4.327       82.070     18.967   3.00 FAIL
-find_filter_sort          7.615       82.791     10.872   3.00 FAIL
-count                     0.091        0.101      1.110   3.00 PASS
-write_1k                195.311      216.182      1.107   3.00 PASS
+point_p50              0.006 /      0.016 ms    2.667x FAIL
+point_p95              0.010 /      0.019 ms    1.900x FAIL
+find_limit             3.722 /     84.784 ms   22.779x FAIL
+find_filter_sort       6.843 /     75.043 ms   10.966x FAIL
+count                  0.068 /      0.117 ms    1.721x PASS
+write_1k             189.025 /    221.822 ms    1.174x PASS

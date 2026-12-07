@@ -601,12 +601,15 @@ T1 rerun (`20.773/32111.150`, etc.), which is retained as
 
 | op | before 1M / 100M / ratio | after 1M med (min–max) | after 100M med (min–max) | after ratio | absolute limit | verdict |
 |---|---|---:|---:|---:|---:|---|
-| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 1.310 ms (1.266–11.979) | 2.141 ms (1.940–34.835) | **1.634x** | 200 ms | **PASS** |
-| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 1.302 ms (1.232–284.221) | 1.257 ms (1.256–9.340) | **0.966x** | 500 ms | **PASS** |
-| `index_status` | 0.146 / 6.617 ms / 45.322x | 0.876 ms (0.811–1.079) | 1.064 ms (0.886–1.091) | **1.215x** | 20 ms | **PASS** |
-| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 6.335 ms (5.443–6.911) | 5.471 ms (4.715–90.742) | **0.864x** | 50 ms | **PASS** |
+| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 1.717 ms (1.550–1,347.022) | 2.701 ms (2.587–669.209) | **1.573x** | 200 ms | **PASS** |
+| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 1.553 ms (1.449–28.811) | 1.651 ms (1.574–55.518) | **1.063x** | 500 ms | **PASS** |
+| `index_status` | 0.146 / 6.617 ms / 45.322x | 1.077 ms (0.993–1.197) | 1.262 ms (1.204–2.973) | **1.172x** | 20 ms | **PASS** |
+| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 7.539 ms (7.034–8.321) | 8.656 ms (4.510–365.456) | **1.148x** | 50 ms | **PASS** |
 
-Fixtures: 1M = a copy of `data/lookup-sharded-1m` (3 shards); 100M =
+Fixtures: 1M = `nonodb-cli restore` of frozen
+`data/fixtures/t1c-lookup-1m.clean.zst` (sha256
+`de307cd01180dffde0879a70b3b4fe37822d2950c06d9d942ffba9b84751eaad`,
+3 shards, 1,000,000 docs, built from `data/lookup-sharded-1m`); 100M =
 `data/shard-perf-write` restored with `nonodb-cli restore` from
 `data/fixtures/shard-perf-write.clean.zst` (sha256
 `b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6`,
@@ -640,9 +643,10 @@ most one 512-row bucket plus the limit per shard (not the 5,000-document
 collection). It then deletes every id/guard key from all shards without
 updating `KEY_STATS` and asserts a fresh full scan sees zero id bytes while
 `stats()` still reports the cached id bytes — so restoring the old
-`db.iter`-based stats implementation fails this test. A separate daemon unit
-test exercises the real `index_status` handler, including the legacy
-`indexes: null` one-time migration.
+`db.iter`-based stats implementation fails this test. `index_status` additionally
+asserts that the pre-T1c `list_indexes_by_shard` fallback was called zero
+times. A separate daemon unit test exercises the real `index_status` handler,
+including the legacy `indexes: null` one-time migration.
 
 Artifact: `data/t1c/measurement.json`; daemon evidence:
 `data/t1c/daemon-{1m,100m}.json` and `.log`;
@@ -652,22 +656,23 @@ Artifact: `data/t1c/measurement.json`; daemon evidence:
 ### T1c write-path measurement contract
 
 The stats counter touches the write path, so the mandatory contract table was
-re-measured on the same release build. 1M = disposable copy of
-`data/lookup-sharded-1m`; 100M = restore of
-`data/fixtures/shard-perf-write.clean.zst` (sha256 `b5d14b42…025e6`), 3 runs,
-medians. Read rows are warm; the write row is 1,000 docs (200 single + 800
-batch).
+re-measured on the same release build. 1M = separate `nonodb-cli restore` of
+`data/fixtures/t1c-lookup-1m.clean.zst` for every run; 100M = `nonodb-cli
+restore` of `data/fixtures/shard-perf-write.clean.zst` (sha256
+`b5d14b42…025e6`). 3 runs, medians. Read rows are warm; the write row is
+1,000 docs (200 single + 800 batch).
 
 | op | 1M ms | 100M ms | ratio | budget | verdict |
 |---|---:|---:|---:|---:|---|
-| point p50 | 0.007 | 0.017 | 2.429 | 1.50 | **FAIL** |
-| point p95 | 0.008 | 0.028 | 3.500 | 1.50 | **FAIL** |
-| find+limit | 4.327 | 82.070 | 18.967 | 3.00 | **FAIL** |
-| find+filter+sort | 7.615 | 82.791 | 10.872 | 3.00 | **FAIL** |
-| count | 0.091 | 0.101 | 1.110 | 3.00 | **PASS** |
-| write 1k docs | 195.311 | 216.182 | 1.107 | 3.00 | **PASS** |
+| point p50 | 0.006 | 0.016 | 2.667 | 1.50 | **FAIL** |
+| point p95 | 0.010 | 0.019 | 1.900 | 1.50 | **FAIL** |
+| find+limit | 3.722 | 84.784 | 22.779 | 3.00 | **FAIL** |
+| find+filter+sort | 6.843 | 75.043 | 10.966 | 3.00 | **FAIL** |
+| count | 0.068 | 0.117 | 1.721 | 3.00 | **PASS** |
+| write 1k docs | 189.025 | 221.822 | 1.174 | 3.00 | **PASS** |
 
 The four FAILs are the pre-existing point/find gaps already owned by
 **T19d**, not a T1c regression: count is now counter-backed and the write
-ratio is 1.107x. Artifact: `data/t1c/contract.json`,
-`data/t1c/contract-table.log`; logs `data/t1c/contract-{read,write}-{1m,100m}-r{1,2,3}.log`.
+ratio is 1.174x. Artifact: `data/t1c/contract.json`,
+`data/t1c/contract-table.log`; logs `data/t1c/contract-{read,write}-{1m,100m}-r{1,2,3}.log`
+and 1M restore logs `data/t1c/restore-write-1m-r{1,2,3}.log`.
