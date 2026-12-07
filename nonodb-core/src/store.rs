@@ -456,6 +456,40 @@ impl Store {
         Ok(())
     }
 
+    /// Opens an existing database read-only without taking LMDB's lock file.
+    ///
+    /// Intended for offline fixtures that must stay byte/mtime-identical. The
+    /// caller must guarantee no other process is writing the environment.
+    pub fn open_read_only_no_lock(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let env = unsafe {
+            EnvOpenOptions::new()
+                .flags(EnvFlags::READ_ONLY | EnvFlags::NO_LOCK)
+                .max_dbs(MAX_DBS)
+                .open(path)?
+        };
+        let rtxn = env.read_txn()?;
+        let meta = env
+            .open_database::<Bytes, Bytes>(&rtxn, Some(META_DB))?
+            .ok_or_else(|| Error::Query("meta database missing".into()))?;
+        let history = env
+            .open_database::<Bytes, Bytes>(&rtxn, Some(HISTORY_DB))?
+            .unwrap_or(meta);
+        let ttl = env
+            .open_database::<Bytes, Bytes>(&rtxn, Some(TTL_DB))?
+            .unwrap_or(meta);
+        rtxn.commit()?;
+        Ok(Self {
+            env,
+            history,
+            ttl,
+            txn_gate: TxnGate::default(),
+            write_generation: AtomicU64::new(1),
+            schema_generation: AtomicU64::new(1),
+            storage_stats_cache: Mutex::new(None),
+        })
+    }
+
     /// Opens an existing database read-only for verification and inspection.
     ///
     /// Missing history/TTL databases from older releases fall back to the meta

@@ -472,3 +472,31 @@ Raw logs: `pre-migration-100m.log`, `post-migration-raw-borrow2-warm-100m.log`,
 `post-purge-segment-after-mutation-100m.log`,
 `migration-rss-10m.log`, `compact-lmdb-after-segments-100m.log`,
 `purge-legacy-100m.log`.
+
+## T19c fixture-reuse audit (1M vs 100M)
+
+The table below uses the existing read-only fixtures, not rebuilt datasets:
+`data/lookup-sharded-1m` (3 shards, 1,000,000 docs) and
+`data/shard-perf-write` (10 shards, 100,000,045 docs). Budgets are the task
+contract: **1.50x** for point lookups and **3.00x** for every other row.
+A ratio over budget is an explicit FAIL, not a baseline change.
+
+| op | 1M sharded (ms) | 100M sharded (ms) | ratio 100M/1M | budget | verdict |
+|---|---:|---:|---:|---:|---|
+| point p50 | 0.005 | 0.014 | 2.800 | 1.50 | FAIL |
+| point p95 | 0.012 | 0.024 | 2.000 | 1.50 | FAIL |
+| find+limit | 0.467 | 16.070 | 34.411 | 3.00 | FAIL |
+| find+filter+sort | 7.779 | 60.659 | 7.798 | 3.00 | FAIL |
+| count | 0.059 | 75,862.256 | 1,285,800.949 | 3.00 | FAIL |
+| write 1k docs | 184.218 | 213.967 | 1.162 | 3.00 | PASS |
+
+The write row was measured on disposable copies; the persistent 100M fixture
+was opened read-only with `SHARD_BENCH_READ_ONLY=1`. All 966 file mtimes under
+`data/shard-perf-write` were unchanged (before/after TSV identical). The
+appendix harness reports `fixture: reused ... inserts=0` on its second run,
+creates no new `/tmp` directory (126 before/after), and grew `data/` by only
+185 B (0.0000003%, limit 5%). The 10M reference fixture is pinned at
+`data/single-10m.sha256`:
+`5d0446e11dbee3f367bc26d3b431c65174541f2141a793c2eefff7bf32c7acf3`.
+
+Artifact: `data/t19c/measurement.json`; raw logs in `data/t19c/`.

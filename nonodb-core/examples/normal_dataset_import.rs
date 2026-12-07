@@ -61,17 +61,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             include: Vec::new(),
             geo: false,
         });
+    let mut columnar_settings = ColumnarSettings::default();
+    if let Ok(value) = std::env::var("IMPORT_BUCKET_DOCS") {
+        columnar_settings.bucket_max_docs = value.parse()?;
+    }
+    if let Ok(value) = std::env::var("IMPORT_BUCKET_BYTES") {
+        columnar_settings.bucket_max_bytes = value.parse()?;
+    }
+    let history = std::env::var("IMPORT_HISTORY")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0usize);
     if profile == "sharded" {
-        let sharded = ShardedCollection::create(
+        let shards = std::env::var("SHARD_COUNT")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(10);
+        let mut sharded = ShardedCollection::create(
             dir,
             name,
             ShardOptions {
-                shards: 10,
+                shards,
                 map_size,
-                settings: ColumnarSettings::default(),
+                settings: columnar_settings.clone(),
                 ..Default::default()
             },
         )?;
+        if history > 0 {
+            sharded.set_history(history)?;
+        }
         let started = Instant::now();
         let mut written = 0usize;
         while written < docs {
@@ -93,6 +111,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(spec) = &benchmark_index {
             sharded.create_index(spec)?;
         }
+        let registered = Store::open(dir)?;
+        registered.register_sharded(name, sharded.catalog())?;
         let stats = sharded.stats()?;
         println!(
             "done: {written} docs in {:.1}s, shards={} rows={} data_bytes={}",
@@ -111,10 +131,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let coll = if profile == "standard" {
         store.create_collection(name, CollectionProfile::Standard)?
     } else if profile == "columnar" {
-        store.create_columnar_collection(name, &ColumnarSettings::default())?
+        store.create_columnar_collection(name, &columnar_settings)?
     } else {
         return Err(format!("unknown TARGET_PROFILE={profile}").into());
     };
+    if history > 0 {
+        store.set_collection_history(name, history)?;
+    }
 
     let started = Instant::now();
     let mut written = 0usize;

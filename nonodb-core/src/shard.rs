@@ -569,7 +569,7 @@ pub struct ShardedCollection {
     /// moving the `ShardedCollection` does not invalidate them.
     collections: Vec<crate::Collection<'static>>,
     stores: Vec<Store>,
-    _lock: CatalogLock,
+    _lock: Option<CatalogLock>,
 }
 
 impl std::fmt::Debug for ShardedCollection {
@@ -679,7 +679,7 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
-            _lock: lock,
+            _lock: Some(lock),
         })
     }
 
@@ -750,7 +750,7 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
-            _lock: lock,
+            _lock: Some(lock),
         })
     }
 
@@ -792,7 +792,37 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
-            _lock: lock,
+            _lock: Some(lock),
+        })
+    }
+
+    /// Opens an existing logical collection without taking the catalog lock or
+    /// performing any write-side repair/count reconciliation. Read queries only.
+    pub fn open_read_only(root: impl AsRef<Path>, name: &str) -> Result<Self> {
+        let database_root = root.as_ref().to_path_buf();
+        let root = database_root.join(name);
+        let catalog = read_catalog(&root)?;
+        catalog.validate(&database_root)?;
+        let mut stores = Vec::with_capacity(catalog.shards.len());
+        for shard in &catalog.shards {
+            let path = catalog.shard_path(&database_root, shard);
+            let store = Store::open_read_only_no_lock(&path)?;
+            if store.columnar_settings(&catalog.collection)?.is_none() {
+                return Err(Error::Query(format!(
+                    "shard {} is not a columnar collection",
+                    shard.id
+                )));
+            }
+            stores.push(store);
+        }
+        let collections = persistent_collections(&stores, &catalog.collection)?;
+        Ok(Self {
+            database_root,
+            root,
+            catalog,
+            collections,
+            stores,
+            _lock: None,
         })
     }
 

@@ -50,7 +50,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|value| value.parse())
         .transpose()?
         .unwrap_or(2_000);
-    let docs = ShardedCollection::open(root, name)?;
+    let read_only = env_flag("SHARD_BENCH_READ_ONLY")
+        || (!env_flag("SHARD_BENCH_WRITE") && !env_flag("SHARD_BENCH_WRITE_ONLY"));
+    let docs = if read_only {
+        ShardedCollection::open_read_only(root, name)?
+    } else {
+        ShardedCollection::open(root, name)?
+    };
     if env_flag("SHARD_BENCH_CREATE_INDEX") {
         let fields: Vec<String> = std::env::var("SHARD_BENCH_INDEX_FIELDS")
             .unwrap_or_else(|_| "status,ts".into())

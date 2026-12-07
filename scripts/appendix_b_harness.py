@@ -27,6 +27,8 @@ from nonodb import NonoDB, NonoDBError  # noqa: E402
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/debug/nonodb-daemon"))
 MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
 OUT = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
+FIXTURE = ROOT / "data" / "lookup-single-1m"
+RUNTIME = ROOT / "data" / "t19c" / "appendix-b"
 
 
 def wait_for_socket(path: Path, proc: subprocess.Popen[bytes], timeout: float = 20.0) -> None:
@@ -85,40 +87,73 @@ def dataset(rows: int) -> list[dict[str, Any]]:
 
 
 class Harness:
-    def __init__(self, rows: int = 500) -> None:
+    def __init__(self, rows: int = 500, fixture: Path = FIXTURE, rebuild: bool = False) -> None:
         self.rows = rows
-        self.tmp = Path(tempfile.mkdtemp(prefix="nonodb-appendix-b-"))
-        self.sock = self.tmp / "nonodb.sock"
+        self.fixture = fixture.resolve()
+        self.rebuild = rebuild
+        self.fixture.mkdir(parents=True, exist_ok=True)
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        self.work = RUNTIME / "work"
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.mongo_port = probe.getsockname()[1]
         self.mongo_uri = f"mongodb://127.0.0.1:{self.mongo_port}/?directConnection=true"
-        self.log = self.tmp / "daemon.log"
+        self.sock = RUNTIME / "nonodb.sock"
+        self.log = RUNTIME / "daemon.log"
         self.proc: subprocess.Popen[bytes] | None = None
         self.db: NonoDB | None = None
         self.results: dict[str, dict[str, Any]] = {}
+        self.inserted = 0
+        self.reused = False
 
-    def __enter__(self) -> "Harness":
+    def _spawn(self, data_root: Path, sock: Path, log: Path) -> None:
+        try:
+            sock.unlink()
+        except FileNotFoundError:
+            pass
+        self.sock = sock
+        self.log = log
         env = os.environ.copy()
         env.update(
             {
-                "NONODB_DATA": str(self.tmp / "data"),
-                "NONODB_SOCK": str(self.sock),
+                "NONODB_DATA": str(data_root),
+                "NONODB_SOCK": str(sock),
                 "NONODB_LOG": "warn",
                 "NONODB_MONGO_ADDR": f"127.0.0.1:{self.mongo_port}",
                 "NONODB_CACHE_TTL": "0",
-                # Functional parity uses unsealed buckets; the sidecar guard is
-                # exercised separately by the group-sidecar suite.
                 "NONODB_AGGREGATE_ALLOW_SCAN": "1",
                 "NONODB_MEMORY_LIMIT_BYTES": os.environ.get(
                     "NONODB_MEMORY_LIMIT_BYTES", "6442450944"
                 ),
             }
         )
-        fh = self.log.open("wb")
+        fh = log.open("wb")
         self.proc = subprocess.Popen([str(DAEMON)], env=env, stdout=fh, stderr=subprocess.STDOUT)
-        wait_for_socket(self.sock, self.proc)
-        self.db = NonoDB(str(self.sock), cache_ttl=0.0, timeout=300.0)
+        wait_for_socket(sock, self.proc)
+        self.db = NonoDB(str(sock), cache_ttl=0.0, timeout=300.0)
+
+    def _stop(self) -> None:
+        if self.db is not None:
+            self.db.close()
+            self.db = None
+        if self.proc is not None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=10)
+            self.proc = None
+
+    def _build(self) -> None:
+        minimum = int(os.environ.get("NONODB_MIN_FREE_BYTES", str(5 * 1024**3)))
+        free = shutil.disk_usage(self.fixture.parent).free
+        if free < minimum:
+            raise RuntimeError(f"free disk {free} below threshold {minimum}; refusing to build fixture")
+        shutil.rmtree(self.fixture, ignore_errors=True)
+        self.fixture.mkdir(parents=True, exist_ok=True)
+        self._spawn(self.fixture, RUNTIME / "build.sock", RUNTIME / "build-daemon.log")
+        assert self.db is not None
         self.db.exec(
             {
                 "op": "create_collection",
@@ -141,22 +176,61 @@ class Harness:
             batch = docs[start : start + 5_000]
             self.db.collection("single").insert_many(batch)
             self.db.collection("sharded").insert_many(batch)
-        payload = {"coll": "single", "fields": ["g", "v"]}
-        self.db.exec({"op": "create_index", **payload})
+            self.inserted += len(batch) * 2
+        self.db.exec({"op": "create_index", "coll": "single", "fields": ["g", "v"]})
         self.db.exec({"op": "create_index", "coll": "sharded", "fields": ["g", "v"]})
+        self._stop()
+        marker = self.fixture / "fixture.json"
+        marker.write_text(
+            json.dumps(
+                {
+                    "rows": self.rows,
+                    "single": self.rows,
+                    "sharded": self.rows,
+                    "shards": 3,
+                    "built_at": int(time.time()),
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+
+    def __enter__(self) -> "Harness":
+        marker = self.fixture / "fixture.json"
+        self.reused = (
+            not self.rebuild
+            and marker.is_file()
+            and json.loads(marker.read_text()).get("rows") == self.rows
+            and (self.fixture / "default" / "data.mdb").is_file()
+        )
+        if not self.reused:
+            self._build()
+        shutil.rmtree(self.work, ignore_errors=True)
+        shutil.copytree(self.fixture, self.work, symlinks=True)
+        self._spawn(self.work, RUNTIME / "nonodb.sock", RUNTIME / "daemon.log")
+        assert self.db is not None
+        single = self.db.collection("single").count({})
+        sharded = self.db.collection("sharded").count({})
+        if single < self.rows or sharded < self.rows:
+            raise RuntimeError(
+                f"fixture {self.fixture} has single={single} sharded={sharded}, expected >= {self.rows}; use --rebuild"
+            )
+        if self.reused:
+            print(
+                f"fixture: reused {self.fixture} rows={self.rows} single={single} sharded={sharded} inserts=0",
+                flush=True,
+            )
+        else:
+            print(
+                f"fixture: built {self.fixture} rows={self.rows} single={single} sharded={sharded} inserts={self.inserted}",
+                flush=True,
+            )
         return self
 
     def __exit__(self, *exc: object) -> None:
-        if self.db is not None:
-            self.db.close()
-        if self.proc is not None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait(timeout=10)
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        self._stop()
+        shutil.rmtree(self.work, ignore_errors=True)
+
 
     def exec(self, payload: dict[str, Any]) -> Any:
         assert self.db is not None
@@ -192,13 +266,14 @@ def supported_cases(h: Harness) -> None:
     h.parity("s01-004", {"op": "find_one", "filter": {"_id": "d0000100"}})
     h.parity("s01-008", {"op": "count", "filter": {"status": "paid"}})
     # insert/insert_many are mutations; compare the resulting document.
-    doc = {"_id": "mut-insert", "g": "gz", "v": 9_000, "status": "paid"}
+    run_tag = f"{os.getpid()}-{int(time.time() * 1000)}"
+    doc = {"_id": f"mut-insert-{run_tag}", "g": "gz", "v": 9_000, "status": "paid"}
     h.exec({"op": "insert", "coll": "single", "doc": doc})
     h.exec({"op": "insert", "coll": "sharded", "doc": doc})
-    h.parity("s01-001", {"op": "find", "filter": {"_id": "mut-insert"}})
+    h.parity("s01-001", {"op": "find", "filter": {"_id": doc["_id"]}})
     docs = [
-        {"_id": "mut-many-1", "g": "gz", "v": 9_001},
-        {"_id": "mut-many-2", "g": "gz", "v": 9_002},
+        {"_id": f"mut-many-{run_tag}-1", "g": "gz", "v": 9_001},
+        {"_id": f"mut-many-{run_tag}-2", "g": "gz", "v": 9_002},
     ]
     h.exec({"op": "insert_many", "coll": "single", "docs": docs})
     h.exec({"op": "insert_many", "coll": "sharded", "docs": docs})
@@ -229,7 +304,7 @@ def supported_cases(h: Harness) -> None:
     drain_limit = min(h.rows, 5_000)
     single_ids = [doc["_id"] for doc in h.db.collection("single").find_cursor({}, batch_size=37, limit=drain_limit)]
     shard_ids = [doc["_id"] for doc in h.db.collection("sharded").find_cursor({}, batch_size=37, limit=drain_limit)]
-    assert single_ids == shard_ids, "cursor_find/get_more/close differ"
+    assert single_ids == shard_ids, f"cursor_find/get_more/close differ: single={single_ids[:12]} sharded={shard_ids[:12]}"
     h.record("s02-004", "pass", {"mode": "parity", "pages": len(single_ids)})
     h.record("s02-006", "pass", {"mode": "parity", "rows": len(single_ids)})
     h.record("s02-007", "pass", {"mode": "parity", "rows": len(single_ids)})
@@ -634,13 +709,15 @@ def main() -> int:
     global OUT
     parser = argparse.ArgumentParser()
     parser.add_argument("--rows", type=int, default=int(os.environ.get("APPENDIX_B_ROWS", "500")))
+    parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    parser.add_argument("--rebuild", action="store_true")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     if args.out is not None:
         OUT = args.out
     matrix = json.loads(MATRIX.read_text())
     ids = [item["id"] for item in matrix["items"] if item["kind"] == "item"]
-    with Harness(args.rows) as h:
+    with Harness(args.rows, args.fixture, args.rebuild) as h:
         supported_cases(h)
         admin_cases(h)
         special_error_cases(h)
@@ -653,8 +730,21 @@ def main() -> int:
                 item, {"status": "pending", "evidence": {"reason": "case not implemented"}}
             )
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"rows": args.rows, "results": h.results}, indent=2) + "\n")
+    OUT.write_text(
+        json.dumps(
+            {
+                "rows": args.rows,
+                "fixture": str(args.fixture),
+                "reused": h.reused,
+                "inserts": 0 if h.reused else h.inserted,
+                "results": h.results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     failed = [key for key, value in h.results.items() if value["status"] != "pass"]
+    print(f"fixture: {'reused' if h.reused else 'built'} inserts={0 if h.reused else h.inserted}")
     print(f"functional: {len(h.results) - len(failed)}/{len(h.results)} pass; pending/fail={len(failed)}")
     print(f"evidence: {OUT}")
     return 0 if not failed else 1
