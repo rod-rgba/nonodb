@@ -71,6 +71,7 @@ snapshots.
 | Inspect a database backup | `nonodb-cli inspect BACKUP` |
 | Verify one database backup | `nonodb-cli verify-backup BACKUP` |
 | Deep-check one database directory | `nonodb-cli --db app1 verify ROOT` |
+| Back up to one zstd archive | `nonodb-cli backup ROOT OUT.zst --compression zstd` |
 | Restore a whole data root | `nonodb-cli restore IMAGE ROOT` |
 | Restore a subset of a whole root | `nonodb-cli restore IMAGE ROOT --only app,lookup` |
 | Restore one database | `nonodb-cli --db app1 restore BACKUP ROOT --force` |
@@ -142,6 +143,28 @@ recipient as `data.mdb`; restic encrypts the whole repository.
 
 Do not run an external `backup` or `inspect` process at the same time as an
 online `resize_map` operation. Finish the resize first.
+
+## Single-file archives and filters
+
+`backup ROOT OUT --compression zstd` writes one `NOARCH01` archive instead of a
+directory tree. The archive contains a zstd stream of path records followed by a
+JSON footer report with archive size, uncompressed bytes, compression ratio, and
+backup/archive wall times; a copy is written to `OUT.report.json`.
+
+```bash
+nonodb-cli backup /var/lib/nonodb /var/backups/nonodb/root.zst --compression zstd
+nonodb-cli backup /var/lib/nonodb /var/backups/nonodb/app.zst --compression zstd --db app --collection users
+nonodb-cli restore /var/backups/nonodb/app.zst /var/lib/nonodb --db app --collection users
+```
+
+`--db NAME` selects a root entry (a single database or a sharded collection);
+`--collection NAME` selects a collection inside a single database or the
+logical collection of a sharded entry. Filters apply to both backup and
+restore. A non-archived backup writes `backup-report.json` next to
+`manifest.json`. Backup prints one progress line per shard. Restore reads the
+archive twice: the first pass validates every manifest size and SHA-256 before
+touching the target, and the second pass stages and swaps the selected entries,
+so the source tree and a full extracted image are not needed.
 
 ## Restoring a whole data root
 

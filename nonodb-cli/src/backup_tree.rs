@@ -14,7 +14,18 @@ use serde_json::{json, Value};
 const MANIFEST: &str = "manifest.json";
 const INTERNAL_SKIPPED: &[&str] = &[".node/", "lock.mdb"];
 
-pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(), String> {
+#[derive(Default, Clone)]
+pub struct Filters {
+    pub db: Option<String>,
+    pub collection: Option<String>,
+}
+
+pub fn run_filtered(
+    data_root: &Path,
+    out_root: &Path,
+    with_sidecars: bool,
+    filters: &Filters,
+) -> Result<Value, String> {
     if !data_root.is_dir() {
         return Err(format!(
             "data root is not a directory: {}",
@@ -26,7 +37,19 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
     let mut entries = Vec::new();
     let mut failures = Vec::new();
     if data_root.join("data.mdb").is_file() {
-        match single_entry(data_root, out_root, "default", with_sidecars) {
+        if filters.db.as_deref().is_some_and(|db| db != "default") {
+            return Err(format!(
+                "no entries matched --db {}",
+                filters.db.as_deref().unwrap_or("")
+            ));
+        }
+        match single_entry(
+            data_root,
+            out_root,
+            "default",
+            with_sidecars,
+            filters.collection.as_deref(),
+        ) {
             Ok(entry) => entries.push(entry),
             Err(error) => {
                 let _ = std::fs::remove_dir_all(out_root.join("default"));
@@ -39,6 +62,11 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
             .and_then(|name| name.to_str())
             .filter(|name| !name.is_empty())
             .unwrap_or("sharded");
+        if filters.db.as_deref().is_some_and(|db| db != name)
+            || !sharded_matches(data_root, name, filters.collection.as_deref())?
+        {
+            return Err("no entries matched the filters".into());
+        }
         match sharded_entry(data_root, out_root, name, with_sidecars) {
             Ok(entry) => entries.push(entry),
             Err(error) => {
@@ -59,8 +87,17 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
             if name == ".node" {
                 continue;
             }
+            if filters.db.as_deref().is_some_and(|db| db != name) {
+                continue;
+            }
             if source.join("data.mdb").is_file() {
-                match single_entry(&source, out_root, &name, with_sidecars) {
+                match single_entry(
+                    &source,
+                    out_root,
+                    &name,
+                    with_sidecars,
+                    filters.collection.as_deref(),
+                ) {
                     Ok(entry) => entries.push(entry),
                     Err(error) => {
                         let _ = std::fs::remove_dir_all(out_root.join(&name));
@@ -68,6 +105,9 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
                     }
                 }
             } else if source.join("catalog.json").is_file() {
+                if !sharded_matches(&source, &name, filters.collection.as_deref())? {
+                    continue;
+                }
                 match sharded_entry(&source, out_root, &name, with_sidecars) {
                     Ok(entry) => entries.push(entry),
                     Err(error) => {
@@ -81,7 +121,7 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
 
     if entries.is_empty() && failures.is_empty() {
         return Err(format!(
-            "no data.mdb or catalog.json entries found under {}",
+            "no entries matched the filters under {}",
             data_root.display()
         ));
     }
@@ -94,6 +134,10 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
         "entries_total": entries.len() + failures.len(),
         "entries_succeeded": entries.len(),
         "failed_entries": failures.len(),
+        "filters": {
+            "db": filters.db,
+            "collection": filters.collection,
+        },
         "internal": {
             "policy": "skipped",
             "skipped": INTERNAL_SKIPPED,
@@ -118,12 +162,21 @@ pub fn run(data_root: &Path, out_root: &Path, with_sidecars: bool) -> Result<(),
     );
     if manifest["failed_entries"].as_u64().unwrap_or(0) > 0 {
         return Err(format!(
-            "{} backup entries failed; see {}",
+            "{} backup entries failed: {}; see {}",
             manifest["failed_entries"].as_u64().unwrap_or(0),
+            manifest["failures"],
             out_root.join(MANIFEST).display()
         ));
     }
-    Ok(())
+    Ok(manifest)
+}
+
+fn sharded_matches(source: &Path, name: &str, collection: Option<&str>) -> Result<bool, String> {
+    let Some(collection) = collection else {
+        return Ok(true);
+    };
+    let catalog = read_catalog(source).map_err(|e| e.to_string())?;
+    Ok(catalog.collection == collection || name == collection)
 }
 
 fn single_entry(
@@ -131,13 +184,22 @@ fn single_entry(
     out_root: &Path,
     name: &str,
     with_sidecars: bool,
+    collection: Option<&str>,
 ) -> Result<Value, String> {
     let target = out_root.join(name);
     std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     let data = target.join("data.mdb");
     copy_env(source, &data)?;
+    let filtered = if let Some(collection) = collection {
+        Some(filter_single_collection(&target, collection)?)
+    } else {
+        None
+    };
     let sidecars = copy_sidecars(source, &target, with_sidecars)?;
-    let (documents, collections) = count_single(&target)?;
+    let (documents, collections) = match filtered {
+        Some(counts) => counts,
+        None => count_single(&target)?,
+    };
     remove_internal(&target);
     eprintln!(
         "single: {name} ({} collections, {} documents)",
@@ -148,6 +210,7 @@ fn single_entry(
         "kind": "single",
         "name": name,
         "relative_path": name,
+        "collection_filter": collection,
         "data_file": "data.mdb",
         "data_size": file_len(&data)?,
         "sha256": sha256_file(&data).map_err(|e| e.to_string())?,
@@ -202,6 +265,11 @@ fn sharded_entry(
         let sidecars = copy_sidecars(&shard_source, &shard_target, with_sidecars)?;
         let documents = count_shard(&shard_target, &catalog.collection)?;
         remove_internal(&shard_target);
+        eprintln!(
+            "shard: {name}/{} ({} documents)",
+            relative.display(),
+            documents
+        );
         let id = catalog.shards[index].id;
         catalog.shards[index].path = Path::new(name)
             .join(&relative)
@@ -238,6 +306,7 @@ fn sharded_entry(
         "kind": "sharded",
         "name": name,
         "relative_path": name,
+        "collection": catalog.collection,
         "catalog": {
             "file": "catalog.json",
             "version": catalog.version,
@@ -252,6 +321,36 @@ fn sharded_entry(
         "document_count": documents,
         "shards": shards,
     }))
+}
+
+pub(crate) fn filter_single_collection(
+    path: &Path,
+    collection: &str,
+) -> Result<(u64, Vec<Value>), String> {
+    let store = Store::open(path).map_err(|e| e.to_string())?;
+    let names = store.collections().map_err(|e| e.to_string())?;
+    if !names.iter().any(|name| name == collection) {
+        return Err(format!(
+            "collection `{collection}` not found in {}",
+            path.display()
+        ));
+    }
+    let documents = store
+        .collection(collection)
+        .map_err(|e| e.to_string())?
+        .count(&json!({}))
+        .map_err(|e| e.to_string())? as u64;
+    for name in names {
+        if name != collection {
+            store.drop_collection(&name).map_err(|e| e.to_string())?;
+        }
+    }
+    drop(store);
+    remove_internal(path);
+    Ok((
+        documents,
+        vec![json!({"name": collection, "documents": documents})],
+    ))
 }
 
 fn remove_internal(path: &Path) {

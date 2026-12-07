@@ -17,6 +17,7 @@ use nonodb_core::heed::types::Bytes;
 use nonodb_core::heed::{CompactionOption, EnvFlags, EnvOpenOptions};
 use serde_json::{json, Value};
 
+mod archive;
 mod backup_tree;
 mod branch;
 mod gui;
@@ -614,7 +615,16 @@ fn run() -> Result<(), String> {
                     .ok_or("usage: nonodb-cli backup <data-dir> <out-dir>")?,
             );
             let with_sidecars = !args.iter().any(|arg| arg == "--without-search-sidecars");
+            let compression = parse_backup_compression(&args)?;
+            let collection = parse_backup_collection(&args)?;
+            let db = explicit_db_filter();
             if data.join("data.mdb").is_file() {
+                if compression.is_some() || collection.is_some() || db.is_some() {
+                    return Err(
+                        "--compression/--db/--collection require a whole data root, not one database"
+                            .into(),
+                    );
+                }
                 let source = database_dir(&data)?;
                 backup(&source, &out, with_sidecars)?;
                 let manifest = nonodb_core::BackupManifest::from_backup(&out, &source)
@@ -626,8 +636,53 @@ fn run() -> Result<(), String> {
                     out.join(nonodb_core::MANIFEST_FILE).display(),
                     manifest.sha256
                 );
+            } else if compression.as_deref() == Some("zstd") {
+                let filters = backup_tree::Filters { db, collection };
+                let started = Instant::now();
+                let parent = out.parent().unwrap_or_else(|| Path::new("."));
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let tree = parent.join(format!(".backup-tree-{}-{stamp}", std::process::id()));
+                let result = (|| -> Result<(), String> {
+                    let manifest =
+                        backup_tree::run_filtered(&data, &tree, with_sidecars, &filters)?;
+                    let mut report = backup_report(&data, &manifest, &tree, started.elapsed());
+                    archive::create(&tree, &out, report.clone())?;
+                    let archive_report = archive::read_report(&out)?;
+                    let sidecar = archive_report_path(&out);
+                    write_json_file(&sidecar, &archive_report)?;
+                    report["archive_size_bytes"] = archive_report["archive_size_bytes"].clone();
+                    report["compression"] = archive_report["compression"].clone();
+                    report["archive_wall_seconds"] = archive_report["archive_wall_seconds"].clone();
+                    eprintln!(
+                        "archive: {} ({} bytes, {:.2}x, backup {:.1}s, archive {:.1}s)",
+                        out.display(),
+                        archive_report["archive_size_bytes"].as_u64().unwrap_or(0),
+                        archive_report["uncompressed_bytes"].as_f64().unwrap_or(0.0)
+                            / archive_report["archive_size_bytes"].as_f64().unwrap_or(1.0),
+                        report["backup_wall_seconds"].as_f64().unwrap_or(0.0),
+                        archive_report["archive_wall_seconds"]
+                            .as_f64()
+                            .unwrap_or(0.0),
+                    );
+                    Ok(())
+                })();
+                let _ = std::fs::remove_dir_all(&tree);
+                result?;
+            } else if compression.is_some() {
+                return Err(format!(
+                    "unsupported compression `{}` (use zstd)",
+                    compression.as_deref().unwrap_or("")
+                ));
             } else {
-                backup_tree::run(&data, &out, with_sidecars)?;
+                let filters = backup_tree::Filters { db, collection };
+                let started = Instant::now();
+                let manifest = backup_tree::run_filtered(&data, &out, with_sidecars, &filters)?;
+                let report = backup_report(&data, &manifest, &out, started.elapsed());
+                write_json_file(&out.join("backup-report.json"), &report)?;
             }
         }
         "seg" => seg_cmd(&args[1..])?,
@@ -766,7 +821,7 @@ fn usage() -> Result<(), String> {
          streams [list|create|groups|reset|dead|retry|drop|prune] ...  offsets, groups and stream retention\n\
          branch <target-db> --data <root> [--from-snapshot <file>] [--force] [--verify] [--no-sidecars] [--json]\n\
               create an independent database clone (reflink/copy; daemon stopped or snapshot)\n\
-         backup <data-root> <out> [--without-search-sidecars]  back up a whole data root (single + sharded) + manifest.json\n\
+         backup <data-root> <out> [--without-search-sidecars] [--compression zstd] [--db NAME] [--collection NAME]  back up a whole data root (single + sharded) + manifest.json or a single archive\n\
          backup-keygen <file>      generate an age key pair for backups\n\
          backup-all <data> <out> [--without-search-sidecars]  back up all databases + instance manifest\n\
          verify <data> [--json]     deep verification of the selected database and indexes\n\
@@ -1953,12 +2008,14 @@ fn strip_db_flag(args: &mut Vec<String>) -> Result<(), String> {
                 .clone();
             args.drain(i..=i + 1);
             std::env::set_var("NONODB_DB", value);
+            std::env::set_var("NONODB_DB_EXPLICIT", "1");
             continue;
         }
         if let Some(value) = args[i].strip_prefix("--db=") {
             let value = value.to_string();
             args.remove(i);
             std::env::set_var("NONODB_DB", value);
+            std::env::set_var("NONODB_DB_EXPLICIT", "1");
             continue;
         }
         i += 1;
@@ -2409,6 +2466,118 @@ fn instance_databases(data: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     Ok(out)
 }
 
+fn explicit_db_filter() -> Option<String> {
+    std::env::var("NONODB_DB_EXPLICIT")
+        .ok()
+        .filter(|value| value == "1")
+        .map(|_| selected_database())
+}
+
+fn parse_backup_compression(args: &[String]) -> Result<Option<String>, String> {
+    let mut compression = None;
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] == "--compression" {
+            let value = args
+                .get(index + 1)
+                .ok_or("--compression requires a codec")?;
+            compression = Some(value.clone());
+            index += 2;
+        } else if let Some(value) = args[index].strip_prefix("--compression=") {
+            compression = Some(value.to_string());
+            index += 1;
+        } else {
+            index += 1;
+        }
+    }
+    Ok(compression)
+}
+
+fn parse_backup_collection(args: &[String]) -> Result<Option<String>, String> {
+    let mut collection = None;
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] == "--collection" {
+            let value = args
+                .get(index + 1)
+                .ok_or("--collection requires a collection name")?;
+            collection = Some(value.clone());
+            index += 2;
+        } else if let Some(value) = args[index].strip_prefix("--collection=") {
+            collection = Some(value.to_string());
+            index += 1;
+        } else {
+            index += 1;
+        }
+    }
+    Ok(collection)
+}
+
+fn archive_report_path(out: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.report.json", out.display()))
+}
+
+fn backup_report(source: &Path, manifest: &Value, tree: &Path, wall: std::time::Duration) -> Value {
+    let mut files = 0u64;
+    let mut bytes = 0u64;
+    collect_tree_stats(tree, &mut files, &mut bytes);
+    let entries = manifest["entries"].as_array().cloned().unwrap_or_default();
+    let documents: u64 = entries
+        .iter()
+        .filter_map(|entry| entry["documents"].as_u64())
+        .sum();
+    let shards: u64 = entries
+        .iter()
+        .filter_map(|entry| entry["shards"].as_array().map(|shards| shards.len() as u64))
+        .sum();
+    json!({
+        "version": 1,
+        "kind": "nonodb-root-backup-report",
+        "source": source.display().to_string(),
+        "entries": manifest["entries_total"],
+        "entries_succeeded": manifest["entries_succeeded"],
+        "failed_entries": manifest["failed_entries"],
+        "documents": documents,
+        "shards": shards,
+        "files": files,
+        "uncompressed_bytes": bytes,
+        "backup_wall_seconds": wall.as_secs_f64(),
+        "total_wall_seconds": wall.as_secs_f64(),
+        "compression": Value::Null,
+        "archive_size_bytes": Value::Null,
+        "archive_wall_seconds": Value::Null,
+        "compression_ratio": Value::Null,
+    })
+}
+
+fn collect_tree_stats(path: &Path, files: &mut u64, bytes: &mut u64) {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_tree_stats(&path, files, bytes);
+        } else if path.is_file() {
+            *files += 1;
+            *bytes += std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+        }
+    }
+}
+
+fn write_json_file(path: &Path, value: &Value) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(
+        &tmp,
+        serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
 fn backup_all(data: &Path, out_dir: &Path, with_sidecars: bool) -> Result<(), String> {
     let databases = instance_databases(data)?;
     std::fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
@@ -2773,6 +2942,7 @@ struct RestoreOptions {
     to_ms: Option<u64>,
     wal: Option<PathBuf>,
     only: Vec<String>,
+    collection: Option<String>,
 }
 
 fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
@@ -2783,6 +2953,7 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
     let mut to_ms = None;
     let mut wal = None;
     let mut only = Vec::new();
+    let mut collection = None;
     let mut index = 0;
     while index < args.len() {
         let arg = &args[index];
@@ -2816,6 +2987,17 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
             _ if arg.starts_with("--only=") => {
                 push_only(&mut only, &arg["--only=".len()..])?;
             }
+            "--collection" => {
+                index += 1;
+                collection = Some(
+                    args.get(index)
+                        .ok_or("--collection requires a collection name")?
+                        .clone(),
+                );
+            }
+            _ if arg.starts_with("--collection=") => {
+                collection = Some(arg["--collection=".len()..].to_string());
+            }
             _ if arg.starts_with('-') => {
                 return Err(format!("unknown restore option: {arg}"));
             }
@@ -2833,16 +3015,17 @@ fn parse_restore_options(args: &[String]) -> Result<RestoreOptions, String> {
     }
     Ok(RestoreOptions {
         backup: backup.ok_or(
-            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>]",
+            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>] [--collection <name>]",
         )?,
         data: data.ok_or(
-            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>]",
+            "usage: nonodb-cli restore <backup-dir> <data-dir> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>] [--collection <name>]",
         )?,
         force,
         verify,
         to_ms,
         wal,
         only,
+        collection,
     })
 }
 
@@ -2941,16 +3124,37 @@ fn select_snapshot(root: &Path, database: &str, to_ms: u64) -> Result<(u64, Path
 
 fn restore_cmd(args: &[String]) -> Result<(), String> {
     let options = parse_restore_options(args)?;
-    if restore_tree::is_root_image(&options.backup) {
+    if archive::is_archive(&options.backup) || restore_tree::is_root_image(&options.backup) {
         if options.to_ms.is_some() || options.wal.is_some() {
             return Err(
                 "--to/--wal are only supported by the single-database restore command".into(),
             );
         }
-        return restore_tree::run(&options.backup, &options.data, options.force, &options.only);
+        let db = explicit_db_filter();
+        if archive::is_archive(&options.backup) {
+            return restore_tree::run_archive(
+                &options.backup,
+                &options.data,
+                options.force,
+                &options.only,
+                db.as_deref(),
+                options.collection.as_deref(),
+            );
+        }
+        return restore_tree::run(
+            &options.backup,
+            &options.data,
+            options.force,
+            &options.only,
+            db.as_deref(),
+            options.collection.as_deref(),
+        );
     }
     if !options.only.is_empty() {
         return Err("--only is only supported by whole-root restore".into());
+    }
+    if options.collection.is_some() {
+        return Err("--collection is only supported by whole-root restore".into());
     }
     let target = database_target(&options.data)?;
     let backup = if let Some(to_ms) = options.to_ms {

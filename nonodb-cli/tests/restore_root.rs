@@ -136,6 +136,7 @@ fn restores_whole_root_all_or_nothing() {
     );
     let mut expected = image_files.clone();
     expected.remove(Path::new("manifest.json"));
+    expected.remove(Path::new("backup-report.json"));
     assert_eq!(fingerprint(target.path()), expected);
     assert!(!target.path().join("manifest.json").exists());
 

@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use nonodb_core::verify::sha256_file;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 const MANIFEST: &str = "manifest.json";
 
@@ -25,6 +26,8 @@ pub fn is_root_image(image: &Path) -> bool {
     manifest.get("kind").and_then(Value::as_str) == Some("nonodb-root-backup")
 }
 
+type ArchiveHashes = BTreeMap<PathBuf, (u64, String)>;
+
 struct Artifact {
     entry: String,
     shard: Option<String>,
@@ -36,11 +39,19 @@ struct Artifact {
 
 struct SelectedEntry {
     name: String,
+    kind: String,
     artifacts: Vec<Artifact>,
     documents: u64,
 }
 
-pub fn run(image: &Path, root: &Path, force: bool, only: &[String]) -> Result<(), String> {
+pub fn run(
+    image: &Path,
+    root: &Path,
+    force: bool,
+    only: &[String],
+    db: Option<&str>,
+    collection: Option<&str>,
+) -> Result<(), String> {
     let manifest_path = image.join(MANIFEST);
     let raw = std::fs::read(&manifest_path).map_err(|e| {
         format!(
@@ -84,9 +95,9 @@ pub fn run(image: &Path, root: &Path, force: bool, only: &[String]) -> Result<()
         .and_then(Value::as_array)
         .ok_or_else(|| "manifest_invalid error=entries is not an array".to_string())?;
 
-    let mut selected = select_entries(entries, only)?;
+    let mut selected = select_entries(entries, only, db, collection)?;
     if selected.is_empty() {
-        return Err("manifest_invalid error=no entries selected".into());
+        return Err("manifest_invalid error=no entries matched the filters".into());
     }
 
     for entry in &mut selected {
@@ -125,6 +136,10 @@ pub fn run(image: &Path, root: &Path, force: bool, only: &[String]) -> Result<()
         let _ = std::fs::remove_dir_all(&staging);
         return Err(error);
     }
+    if let Err(error) = filter_staged_collections(&staging, &restore_entries, collection) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
     if let Err(error) = swap_entries(root, &staging, &restore_entries) {
         let _ = std::fs::remove_dir_all(&staging);
         return Err(error);
@@ -142,7 +157,235 @@ pub fn run(image: &Path, root: &Path, force: bool, only: &[String]) -> Result<()
     Ok(())
 }
 
-fn select_entries(entries: &[Value], only: &[String]) -> Result<Vec<SelectedEntry>, String> {
+pub fn run_archive(
+    image: &Path,
+    root: &Path,
+    force: bool,
+    only: &[String],
+    db: Option<&str>,
+    collection: Option<&str>,
+) -> Result<(), String> {
+    let (manifest, seen) = validate_archive(image)?;
+    let entries = manifest
+        .get("entries")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "manifest_invalid error=entries is not an array".to_string())?;
+    let selected = select_entries(entries, only, db, collection)?;
+    let target_state = compare_target(root, &selected)?;
+    if target_state.changed_files > 0 {
+        for entry in &target_state.changed_entries {
+            if root.join(entry).exists() && !force {
+                return Err(format!(
+                    "target_exists entry={entry} changed_files={} use --force",
+                    target_state.changed_files
+                ));
+            }
+        }
+    }
+    let restore_entries: Vec<&SelectedEntry> = selected
+        .iter()
+        .filter(|entry| target_state.changed_entries.contains(&entry.name))
+        .collect();
+    if restore_entries.is_empty() {
+        eprintln!(
+            "restore: {} entries, {} documents, 0 changed files, 0 bytes -> {}",
+            selected.len(),
+            selected.iter().map(|entry| entry.documents).sum::<u64>(),
+            root.display()
+        );
+        return Ok(());
+    }
+
+    let staging = staging_dir(root)?;
+    if let Err(error) = stage_archive(image, &staging, &target_state.changed_entries) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    if let Err(error) = filter_staged_collections(&staging, &restore_entries, collection) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    if let Err(error) = swap_entries(root, &staging, &restore_entries) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    let _ = seen;
+    eprintln!(
+        "restore: {} entries, {} documents, {} changed files, {} bytes -> {}",
+        selected.len(),
+        selected.iter().map(|entry| entry.documents).sum::<u64>(),
+        target_state.changed_files,
+        target_state.changed_bytes,
+        root.display()
+    );
+    Ok(())
+}
+
+fn validate_archive(image: &Path) -> Result<(Value, ArchiveHashes), String> {
+    let (mut reader, _) = crate::archive::open(image)?;
+    let mut manifest_raw: Option<Vec<u8>> = None;
+    let mut seen = BTreeMap::new();
+    reader.for_each(|path, size, input| {
+        let relative = path
+            .to_str()
+            .ok_or_else(|| "archive path is not UTF-8".to_string())?;
+        let relative = safe_relative(relative)?;
+        if relative == Path::new("manifest.json") {
+            if manifest_raw.is_some() {
+                return Err("archive has duplicate manifest.json".into());
+            }
+            let mut raw = Vec::with_capacity(size as usize);
+            input
+                .read_to_end(&mut raw)
+                .map_err(|e| format!("archive manifest read: {e}"))?;
+            if raw.len() as u64 != size {
+                return Err("archive manifest truncated".into());
+            }
+            manifest_raw = Some(raw);
+            return Ok(());
+        }
+        if seen.contains_key(&relative) {
+            return Err(format!("archive has duplicate file {}", relative.display()));
+        }
+        let digest = hash_reader(input, size)?;
+        seen.insert(relative, (size, digest));
+        Ok(())
+    })?;
+    let raw = manifest_raw.ok_or_else(|| "archive has no manifest.json".to_string())?;
+    let manifest: Value = serde_json::from_slice(&raw)
+        .map_err(|e| format!("manifest_invalid path=archive error={e}"))?;
+    if manifest.get("kind").and_then(Value::as_str) != Some("nonodb-root-backup") {
+        return Err("manifest_invalid path=archive error=not a whole-root backup".into());
+    }
+    if manifest.get("version").and_then(Value::as_u64) != Some(1) {
+        return Err("manifest_invalid path=archive error=unsupported version".into());
+    }
+    if manifest
+        .get("failed_entries")
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+        != 0
+    {
+        return Err("manifest_invalid path=archive error=backup contains failed entries".into());
+    }
+    let entries = manifest
+        .get("entries")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "manifest_invalid error=entries is not an array".to_string())?;
+    let all = select_entries(entries, &[], None, None)?;
+    let mut expected = BTreeMap::new();
+    for entry in &all {
+        for artifact in &entry.artifacts {
+            expected.insert(
+                PathBuf::from(&entry.name).join(&artifact.relative),
+                artifact,
+            );
+        }
+    }
+    for (path, artifact) in &expected {
+        let Some((size, digest)) = seen.get(path) else {
+            return Err(format!(
+                "missing_artifact {} path={}",
+                label(artifact),
+                artifact.relative.display()
+            ));
+        };
+        if let Some(expected_size) = artifact.size {
+            if *size != expected_size {
+                return Err(format!(
+                    "size_mismatch {} path={} expected={expected_size} actual={size}",
+                    label(artifact),
+                    artifact.relative.display()
+                ));
+            }
+        }
+        if digest != &artifact.sha256 {
+            return Err(format!(
+                "hash_mismatch {} path={} expected={} actual={digest}",
+                label(artifact),
+                artifact.relative.display(),
+                artifact.sha256
+            ));
+        }
+    }
+    for path in seen.keys() {
+        if !expected.contains_key(path) {
+            return Err(format!(
+                "unexpected_artifact path={} in archive",
+                path.display()
+            ));
+        }
+    }
+    Ok((manifest, seen))
+}
+
+fn hash_reader(input: &mut dyn std::io::Read, expected: u64) -> Result<String, String> {
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1024 * 1024];
+    let mut total = 0u64;
+    loop {
+        let read = input.read(&mut buffer).map_err(|e| e.to_string())?;
+        if read == 0 {
+            break;
+        }
+        total += read as u64;
+        if total > expected {
+            return Err("archive record exceeds declared size".into());
+        }
+        hasher.update(&buffer[..read]);
+    }
+    if total != expected {
+        return Err(format!(
+            "archive record truncated: expected {expected} got {total}"
+        ));
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn stage_archive(image: &Path, staging: &Path, changed: &BTreeSet<String>) -> Result<(), String> {
+    let (mut reader, _) = crate::archive::open(image)?;
+    reader.for_each(|path, size, input| {
+        let relative = path
+            .to_str()
+            .ok_or_else(|| "archive path is not UTF-8".to_string())?;
+        let relative = safe_relative(relative)?;
+        if relative == Path::new("manifest.json") {
+            return Ok(());
+        }
+        let entry = relative
+            .components()
+            .next()
+            .and_then(|component| match component {
+                std::path::Component::Normal(name) => name.to_str(),
+                _ => None,
+            })
+            .ok_or_else(|| "archive entry path is invalid".to_string())?;
+        if !changed.contains(entry) {
+            return Ok(());
+        }
+        let to = staging.join(&relative);
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("target_write_error path={} error={e}", parent.display()))?;
+        }
+        let mut output = std::fs::File::create(&to)
+            .map_err(|e| format!("target_write_error path={} error={e}", to.display()))?;
+        let copied = std::io::copy(input, &mut output)
+            .map_err(|e| format!("copy_error path={} error={e}", relative.display()))?;
+        if copied != size {
+            return Err(format!("archive record truncated: {}", relative.display()));
+        }
+        Ok(())
+    })
+}
+
+fn select_entries(
+    entries: &[Value],
+    only: &[String],
+    db: Option<&str>,
+    collection: Option<&str>,
+) -> Result<Vec<SelectedEntry>, String> {
     let wanted: BTreeSet<&str> = only.iter().map(String::as_str).collect();
     let mut found = BTreeSet::new();
     let mut selected = Vec::new();
@@ -177,6 +420,20 @@ fn select_entries(entries: &[Value], only: &[String]) -> Result<Vec<SelectedEntr
             .get("kind")
             .and_then(Value::as_str)
             .ok_or_else(|| format!("manifest_invalid entry={name} error=no kind"))?;
+        if db.is_some_and(|db| db != name) {
+            continue;
+        }
+        if let Some(collection) = collection {
+            if kind == "sharded" {
+                let catalog_collection = entry
+                    .get("collection")
+                    .and_then(Value::as_str)
+                    .unwrap_or(name);
+                if catalog_collection != collection && name != collection {
+                    continue;
+                }
+            }
+        }
         let documents = entry
             .get("documents")
             .and_then(Value::as_u64)
@@ -192,6 +449,7 @@ fn select_entries(entries: &[Value], only: &[String]) -> Result<Vec<SelectedEntr
         };
         selected.push(SelectedEntry {
             name: name.to_string(),
+            kind: kind.to_string(),
             artifacts,
             documents,
         });
@@ -481,6 +739,26 @@ fn stage_entries(image: &Path, staging: &Path, entries: &[&SelectedEntry]) -> Re
         }
     }
     Ok(())
+}
+
+fn filter_staged_collections(
+    staging: &Path,
+    entries: &[&SelectedEntry],
+    collection: Option<&str>,
+) -> Result<(), String> {
+    let Some(collection) = collection else {
+        return Ok(());
+    };
+    for entry in entries {
+        if entry.kind == "single" {
+            cube_filter_single(&staging.join(&entry.name), collection)?;
+        }
+    }
+    Ok(())
+}
+
+fn cube_filter_single(path: &Path, collection: &str) -> Result<(), String> {
+    crate::backup_tree::filter_single_collection(path, collection).map(|_| ())
 }
 
 fn swap_entries(root: &Path, staging: &Path, entries: &[&SelectedEntry]) -> Result<(), String> {
