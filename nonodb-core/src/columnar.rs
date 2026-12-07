@@ -1293,6 +1293,15 @@ fn stats_delete(db: &Database<Bytes, Bytes>, txn: &mut RwTxn<'_>, key: &[u8]) ->
 #[cfg(test)]
 pub(crate) static STATS_LEGACY_ENTRIES: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
+#[cfg(test)]
+pub(crate) static SCAN_DOCS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(test)]
+pub(crate) fn note_scan_docs(count: usize) {
+    SCAN_DOCS.fetch_add(count as u64, std::sync::atomic::Ordering::Relaxed);
+}
+#[cfg(not(test))]
+fn note_scan_docs(_count: usize) {}
 
 fn legacy_stats_fast(db: &Database<Bytes, Bytes>, txn: &RoTxn<'_>) -> Result<Stats> {
     let mut stats = Stats::default();
@@ -1719,6 +1728,7 @@ fn decode_bucket_limited(data: &[u8], max_rows: usize) -> Result<Vec<Map<String,
     if data.starts_with(WRITE_MAGIC) {
         let mut rows = decode_bucket_raw(data)?;
         rows.truncate(max_rows);
+        note_scan_docs(rows.len());
         return Ok(rows);
     }
     let (_block_rows, rows, mut pos) = decode_bucket_header(data)?;
@@ -1792,7 +1802,9 @@ fn path_needed(parts: &[String], wanted: &[Vec<String>]) -> bool {
 
 fn decode_bucket_projected(data: &[u8], wanted: &[Vec<String>]) -> Result<Vec<Map<String, Value>>> {
     if data.starts_with(WRITE_MAGIC) {
-        return decode_bucket_raw(data);
+        let rows = decode_bucket_raw(data)?;
+        note_scan_docs(rows.len());
+        return Ok(rows);
     }
     let (_block_rows, rows, mut pos) = decode_bucket_header(data)?;
     let columns = get_uvarint(data, &mut pos)? as usize;
@@ -1835,6 +1847,7 @@ fn decode_bucket_projected(data: &[u8], wanted: &[Vec<String>]) -> Result<Vec<Ma
             return Err(corrupt("column blocks do not cover every row"));
         }
     }
+    note_scan_docs(out.len());
     Ok(out)
 }
 
@@ -2332,6 +2345,7 @@ where
                 .as_object()
                 .cloned()
                 .ok_or_else(|| corrupt("open row is not an object"))?;
+            note_scan_docs(1);
             emit(*locator, doc)
         }
         RawBlock::Bucket(bucket, raw) => {
@@ -2351,6 +2365,7 @@ where
                         .as_object()
                         .cloned()
                         .ok_or_else(|| corrupt("staged row is not an object"))?;
+                    note_scan_docs(1);
                     emit((*bucket, row as u32), doc)?;
                 }
                 Ok(())
@@ -10689,7 +10704,7 @@ pub fn count_is_cached(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<bool> 
     let Some(db) = open_db(rtxn, env, name)? else {
         return Ok(false);
     };
-    Ok(cached_count(rtxn, &db)?.is_some())
+    Ok(read_visible_stats(&db, rtxn)?.is_some())
 }
 
 /// Recomputes and persists the visible row count. This is the repair path for
@@ -11067,12 +11082,10 @@ fn count_filter_sealed(
 pub fn count(rtxn: &RoTxn<'_>, env: &Env, name: &str, filter: &Value) -> Result<usize> {
     if filter.is_null() || filter.as_object().is_some_and(|object| object.is_empty()) {
         if let Some(db) = env.open_database::<Bytes, Bytes>(rtxn, Some(&db_name(name)))? {
-            let raw = db.prefix_iter(rtxn, &[KEY_RAW_DOC][..])?.next().is_some();
-            let deleted = db.prefix_iter(rtxn, &[KEY_DELETED][..])?.next().is_some();
-            if !raw && !deleted && db.prefix_iter(rtxn, &[KEY_OPEN_DOC][..])?.next().is_none() {
-                if let Some(rows) = read_visible_stats(&db, rtxn)? {
-                    return Ok(rows as usize);
-                }
+            // Every write path maintains this counter in the same transaction;
+            // trusting it is what keeps count O(1) on a 100M shard.
+            if let Some(rows) = read_visible_stats(&db, rtxn)? {
+                return Ok(rows as usize);
             }
         }
         return visible_rows(rtxn, env, name);
@@ -11371,13 +11384,11 @@ impl CompactSink<'_> {
             )?);
             self.bucket += 1;
             let raw_bucket = fnv1a64(id.as_bytes()) | RAW_BUCKET_BIT;
-            self.tmp_db
-                .put(&mut *wtxn, &raw_doc_key(raw_bucket), &encoded)?;
+            stats_put(self.tmp_db, &mut *wtxn, &raw_doc_key(raw_bucket), &encoded)?;
             stats_put(self.tmp_db, &mut *wtxn, &[KEY_HAS_RAW][..], b"")?;
             let locator = (raw_bucket, 0);
             let encoded_locator = encode_raw_locator(locator);
-            self.tmp_db
-                .put(&mut *wtxn, &guard_key(&id), &encoded_locator)?;
+            stats_put(self.tmp_db, &mut *wtxn, &guard_key(&id), &encoded_locator)?;
             self.ids_db.put(
                 &mut *wtxn,
                 &compact_id_tmp_key(fnv1a64(id.as_bytes()), &id),
@@ -11620,11 +11631,19 @@ pub fn compact(wtxn: &mut RwTxn<'_>, env: &Env, name: &str, settings: &Settings)
         }
         copy_after = Some(keys.last().expect("non-empty").clone());
         for key in keys {
+            if key == stats_key() {
+                continue;
+            }
             let Some(value) = tmp_db.get(&*wtxn, &key)?.map(<[u8]>::to_vec) else {
                 continue;
             };
             stats_put(&db, &mut *wtxn, &key, &value)?;
         }
+    }
+    // The temporary database already maintained the exact counter. Copy it
+    // once at the end; copying it before the data keys would double-count.
+    if let Some(value) = tmp_db.get(&*wtxn, &stats_key())?.map(<[u8]>::to_vec) {
+        db.put(&mut *wtxn, &stats_key(), &value)?;
     }
     tmp_db.clear(&mut *wtxn)?;
     ids_db.clear(&mut *wtxn)?;
@@ -12137,5 +12156,40 @@ mod tests {
         assert_eq!(compacted.open_bytes, scanned.open_bytes);
         assert_eq!(compacted.sealed_bytes, scanned.sealed_bytes);
         assert_eq!(compacted.id_bytes, scanned.id_bytes);
+    }
+    #[test]
+    fn stats_cache_survives_full_compaction_with_raw_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let settings = Settings {
+            storage: Storage::Legacy,
+            bucket_max_docs: 8,
+            ..Default::default()
+        };
+        let coll = store.create_columnar_collection("docs", &settings).unwrap();
+        for i in 0..40 {
+            coll.insert_one(json!({"_id": format!("doc-{i:03}"), "n": i}))
+                .unwrap();
+        }
+        coll.insert_one(json!({"_id": "big-a", "payload": "a".repeat(40_000)}))
+            .unwrap();
+        coll.insert_one(json!({"_id": "big-b", "payload": "b".repeat(40_000)}))
+            .unwrap();
+        coll.delete(&json!({"_id": "doc-000"}), false).unwrap();
+        store.compact_columnar("docs").unwrap();
+        let cached = store.columnar_stats("docs").unwrap().unwrap();
+        let rtxn = store.read_txn().unwrap();
+        let scanned = stats_full_scan(&rtxn, store.env(), "docs").unwrap();
+        rtxn.commit().unwrap();
+        assert_eq!(cached.rows, scanned.rows);
+        assert_eq!(cached.buckets, scanned.buckets);
+        assert_eq!(cached.open_buckets, scanned.open_buckets);
+        assert_eq!(cached.sealed_buckets, scanned.sealed_buckets);
+        assert_eq!(cached.id_entries, scanned.id_entries);
+        assert_eq!(cached.deletes, scanned.deletes);
+        assert_eq!(cached.data_bytes, scanned.data_bytes);
+        assert_eq!(cached.open_bytes, scanned.open_bytes);
+        assert_eq!(cached.sealed_bytes, scanned.sealed_bytes);
+        assert_eq!(cached.id_bytes, scanned.id_bytes);
     }
 }

@@ -867,14 +867,24 @@ impl ShardedCollection {
         }
         Self::apply_metadata(&stores, &catalog)?;
         let collections = persistent_collections(&stores, &catalog.collection)?;
-        Ok(Self {
+        let mut collection = Self {
             database_root,
             root,
             catalog,
             collections,
             stores,
             _lock: Some(lock),
-        })
+        };
+        // Legacy catalogs predate the per-shard index field. Migrate once,
+        // while writable, so later index_status calls stay catalog-only.
+        if collection.catalog.indexes.is_none() {
+            let indexes = collection.list_indexes_by_shard()?;
+            let mut catalog = read_catalog(&collection.root)?;
+            catalog.indexes = Some(indexes);
+            publish_catalog(&collection.root, &mut catalog)?;
+            collection.catalog = catalog;
+        }
+        Ok(collection)
     }
 
     /// Opens an existing logical collection without taking the catalog lock or
@@ -1721,6 +1731,19 @@ impl ShardedCollection {
         (0..self.stores.len())
             .map(|shard| self.collection(shard)?.list_indexes())
             .collect()
+    }
+
+    /// Per-shard index metadata from the catalog, in shard-id order.
+    ///
+    /// This is the constant-time `index_status` source. Catalogs written
+    /// before the field existed have no recorded list; such a catalog reports
+    /// an empty list until the next create/drop index publishes it.
+    pub fn index_status(&self) -> Vec<Vec<(String, bool)>> {
+        let indexes = read_catalog(&self.root)
+            .ok()
+            .and_then(|catalog| catalog.indexes)
+            .or_else(|| self.catalog.indexes.clone());
+        indexes.unwrap_or_else(|| vec![Vec::new(); self.shard_count()])
     }
 
     /// Lists indexes present on every shard, as `(name, unique)`.
@@ -2780,6 +2803,54 @@ mod tests {
         assert_eq!(
             catalog.indexes.as_deref(),
             Some(vec![Vec::new(); 3].as_slice())
+        );
+    }
+    #[test]
+    fn metadata_reads_stay_within_a_constant_document_budget() {
+        let root = tempfile::tempdir().unwrap();
+        let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+        for i in 0..1000 {
+            docs.insert_one(json!({"_id": format!("doc-{i:04}"), "n": i, "ts": 1000 + i}))
+                .unwrap();
+        }
+        docs.seal().unwrap();
+        docs.create_index(&IndexSpec {
+            fields: vec!["n".to_string()],
+            name: String::new(),
+            directions: Vec::new(),
+            unique: false,
+            sparse: false,
+            partial_filter_expression: None,
+            include: Vec::new(),
+            geo: false,
+        })
+        .unwrap();
+        crate::columnar::SCAN_DOCS.store(0, std::sync::atomic::Ordering::Relaxed);
+        crate::columnar::STATS_LEGACY_ENTRIES.store(0, std::sync::atomic::Ordering::Relaxed);
+        let stats = docs.stats().unwrap();
+        assert_eq!(stats.rows, 1000);
+        assert_eq!(
+            crate::columnar::SCAN_DOCS.load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "metrics/columnar stats must not decode documents"
+        );
+        assert_eq!(
+            crate::columnar::STATS_LEGACY_ENTRIES.load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "metrics/columnar stats must not scan shard keyspaces"
+        );
+        let indexes = docs.index_status();
+        assert_eq!(indexes.len(), 3);
+        assert!(indexes.iter().all(|shard| shard.len() == 1));
+
+        crate::columnar::SCAN_DOCS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let limit = 100;
+        let (page, _) = docs.backfill_ttl("ts", 60, None, limit, true).unwrap();
+        assert!(page.scanned <= (limit * 3) as u64);
+        let touched = crate::columnar::SCAN_DOCS.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(
+            touched <= ((limit as u64 + 512) * 3),
+            "backfill touched {touched} documents for limit {limit} on 3 shards"
         );
     }
 }

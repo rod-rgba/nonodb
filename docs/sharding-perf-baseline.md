@@ -592,45 +592,76 @@ each restore tree was deleted after its run. Artifact:
 ## T1c metadata reads are counter/catalog based
 
 The four scanned metadata reads from T1 now run without walking the id
-index or the document set. The before column is the actual
+index or the document set. Measurements go through the daemon
+(`/v1/exec`) on the same release binary, not by calling
+`ShardedCollection` directly. The before column is the actual
 `data/t1/measurement.json` T1 artifact; the task context quoted an earlier
-T1 rerun (`20.773/32111.150`, etc.), but the committed artifact is the
-authoritative before state.
+T1 rerun (`20.773/32111.150`, etc.), which is retained as
+`context_before` in the artifact.
 
 | op | before 1M / 100M / ratio | after 1M med (min–max) | after 100M med (min–max) | after ratio | absolute limit | verdict |
 |---|---|---:|---:|---:|---:|---|
-| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 3.388 ms (3.284–114.057) | 0.982 ms (0.577–23.224) | **0.290x** | 200 ms | **PASS** |
-| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 0.360 ms (0.304–0.486) | 0.610 ms (0.244–0.648) | **1.694x** | 500 ms | **PASS** |
-| `index_status` | 0.146 / 6.617 ms / 45.322x | 0.000 ms | 0.000 ms | **0.000x** (1 µs floor) | 20 ms | **PASS** |
-| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 5.965 ms (3.122–6.612) | 14.908 ms (13.170–16.387) | **2.499x** | 50 ms | **PASS** |
+| `get_collection_metrics` | 152.121 / 56,507.672 ms / 371.465x | 1.310 ms (1.266–11.979) | 2.141 ms (1.940–34.835) | **1.634x** | 200 ms | **PASS** |
+| `get_collection_columnar` | 458.249 / 57,814.126 ms / 126.163x | 1.302 ms (1.232–284.221) | 1.257 ms (1.256–9.340) | **0.966x** | 500 ms | **PASS** |
+| `index_status` | 0.146 / 6.617 ms / 45.322x | 0.876 ms (0.811–1.079) | 1.064 ms (0.886–1.091) | **1.215x** | 20 ms | **PASS** |
+| `backfill_collection_ttl` | 97.780 / 762.337 ms / 7.796x | 6.335 ms (5.443–6.911) | 5.471 ms (4.715–90.742) | **0.864x** | 50 ms | **PASS** |
 
-Fixtures: 1M = `data/lookup-sharded-1m` (3 shards); 100M metrics/columnar/
-index = `data/shard-perf-write` read-only (10 shards, 100,000,045 docs);
-100M no-op backfill = `data/t1c/run-100m`, restored with
-`nonodb-cli restore` from `data/fixtures/shard-perf-write.clean.zst`
-(sha256 `b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6`).
-Three runs per size, warm state after the first call; medians above.
-The 1M metrics first run is cold at 114.057 ms; its median is 3.388 ms.
-`index_status` is below the 1 µs timer at both sizes, so its ratio uses the
-1 µs floor.
+Fixtures: 1M = a copy of `data/lookup-sharded-1m` (3 shards); 100M =
+`data/shard-perf-write` restored with `nonodb-cli restore` from
+`data/fixtures/shard-perf-write.clean.zst` (sha256
+`b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6`,
+10 shards, 100,000,045 docs). Three daemon runs per size; the first call on
+each size is cold and the median uses all three. The no-op backfill is
+`dry_run=true`, limit 100 per shard: 100M scanned 1,000 rows, 1M scanned 300.
+`index_status` is below 1 ms at both sizes, so its ratio uses the 1 µs floor.
 
 Changes measured here:
-- `KEY_STATS` now carries the exact [`columnar::Stats`] counter (plus raw row
-  count) and every collection-DB `put`/`put_with_flags`/`delete` updates it in
-  the same transaction. A legacy 8-byte row-count cache is read through a
-  non-id-key scan and LMDB's entry statistic; its `id_bytes` is estimated from
-  the id-entry count until the next write upgrades the shard to exact counters.
+- `KEY_STATS` carries the exact `columnar::Stats` counter (plus raw row
+  count); every collection-DB `put`/`put_with_flags`/`delete`, including the
+  full-compaction temp database, updates it in the same transaction.
+- A legacy 8-byte row-count cache is read through the small non-id keyspaces
+  and LMDB's entry statistic; its `id_bytes` is estimated until the next write
+  upgrades the shard to exact counters. `count({})` and
+  `ensure_columnar_count` trust the maintained row counter.
 - `index_status` reads the per-shard index list recorded in `catalog.json`;
-  `create_index`/`drop_index` publish that one catalog field.
+  `create_index`/`drop_index` publish that one field, and `open` migrates a
+  pre-field catalog once while writable.
 - `backfill_collection_ttl` fans out across shards and decodes only `_id` plus
-  the TTL field for its bounded page, instead of decoding every column.
+  the TTL field for its bounded page.
 
 Counter-drift test: 1,000 inserts, 100 updates, 50 deletes, then seal; the
 cached stats equal a fresh full scan for rows, buckets, both bucket classes,
-id entries, deletes, all three byte classes, and id bytes. The same test then
-compacts the collection (which rebuilds the collection DB) and repeats the
-comparison, so the cache survives clear-and-copy compaction. Both stages
-assert `STATS_LEGACY_ENTRIES == 0`, so a regression that starts scanning the
-id index fails. Artifact: `data/t1c/measurement.json`; logs:
-`data/t1c/t1c-{1m,100m-readonly,100m}-r{1,2,3}.log`;
-`data/t1c/measurement-table.log`.
+id entries, deletes, all three byte classes, and id bytes. A second test
+compacts a Legacy collection containing 40 KB raw rows through the full
+clear-and-copy path and compares again. The scan-budget test asserts metrics/
+columnar decode zero documents, `index_status` returns three catalog lists,
+and a 100-row backfill decodes at most one bucket plus the limit per shard.
+`STATS_LEGACY_ENTRIES == 0` asserts the cached path did not scan.
+
+Artifact: `data/t1c/measurement.json`; daemon evidence:
+`data/t1c/daemon-{1m,100m}.json` and `.log`;
+`data/t1c/measurement-table.log`; supplemental proxy logs
+`data/t1c/t1c-{1m,100m-readonly,100m}-r{1,2,3}.log`.
+
+### T1c write-path measurement contract
+
+The stats counter touches the write path, so the mandatory contract table was
+re-measured on the same release build. 1M = disposable copy of
+`data/lookup-sharded-1m`; 100M = restore of
+`data/fixtures/shard-perf-write.clean.zst` (sha256 `b5d14b42…025e6`), 3 runs,
+medians. Read rows are warm; the write row is 1,000 docs (200 single + 800
+batch).
+
+| op | 1M ms | 100M ms | ratio | budget | verdict |
+|---|---:|---:|---:|---:|---|
+| point p50 | 0.007 | 0.017 | 2.429 | 1.50 | **FAIL** |
+| point p95 | 0.008 | 0.028 | 3.500 | 1.50 | **FAIL** |
+| find+limit | 4.327 | 82.070 | 18.967 | 3.00 | **FAIL** |
+| find+filter+sort | 7.615 | 82.791 | 10.872 | 3.00 | **FAIL** |
+| count | 0.091 | 0.101 | 1.110 | 3.00 | **PASS** |
+| write 1k docs | 195.311 | 216.182 | 1.107 | 3.00 | **PASS** |
+
+The four FAILs are the pre-existing point/find gaps already owned by
+**T19d**, not a T1c regression: count is now counter-backed and the write
+ratio is 1.107x. Artifact: `data/t1c/contract.json`,
+`data/t1c/contract-table.log`; logs `data/t1c/contract-{read,write}-{1m,100m}-r{1,2,3}.log`.

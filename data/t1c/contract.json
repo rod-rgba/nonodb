@@ -1,0 +1,117 @@
+{
+  "fixtures": {
+    "1m": "data/t1c/contract-1m (copy of data/lookup-sharded-1m)",
+    "100m": "data/t1c/daemon-root/default (restore of shard-perf-write.clean.zst, sha256 b5d14b42...025e6)"
+  },
+  "runs": 3,
+  "rows": [
+    {
+      "op": "point_p50",
+      "1m_ms": 0.007,
+      "100m_ms": 0.017,
+      "ratio": 2.428571428571429,
+      "budget": 1.5,
+      "verdict": "FAIL",
+      "1m_samples": [
+        0.005,
+        0.007,
+        0.008
+      ],
+      "100m_samples": [
+        0.016,
+        0.023,
+        0.017
+      ]
+    },
+    {
+      "op": "point_p95",
+      "1m_ms": 0.008,
+      "100m_ms": 0.028,
+      "ratio": 3.5,
+      "budget": 1.5,
+      "verdict": "FAIL",
+      "1m_samples": [
+        0.006,
+        0.008,
+        0.011
+      ],
+      "100m_samples": [
+        0.019,
+        0.034,
+        0.028
+      ]
+    },
+    {
+      "op": "find_limit",
+      "1m_ms": 4.327,
+      "100m_ms": 82.07,
+      "ratio": 18.966951698636468,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "1m_samples": [
+        3.157,
+        4.435,
+        4.327
+      ],
+      "100m_samples": [
+        80.766,
+        82.07,
+        98.077
+      ]
+    },
+    {
+      "op": "find_filter_sort",
+      "1m_ms": 7.615,
+      "100m_ms": 82.791,
+      "ratio": 10.872094550229809,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "1m_samples": [
+        5.098,
+        7.615,
+        7.734
+      ],
+      "100m_samples": [
+        170.822,
+        82.791,
+        72.806
+      ]
+    },
+    {
+      "op": "count",
+      "1m_ms": 0.091,
+      "100m_ms": 0.101,
+      "ratio": 1.10989010989011,
+      "budget": 3.0,
+      "verdict": "PASS",
+      "1m_samples": [
+        0.101,
+        0.063,
+        0.091
+      ],
+      "100m_samples": [
+        0.599,
+        0.101,
+        0.08
+      ]
+    },
+    {
+      "op": "write_1k",
+      "1m_ms": 195.311,
+      "100m_ms": 216.18200000000002,
+      "ratio": 1.1068603406874165,
+      "budget": 3.0,
+      "verdict": "PASS",
+      "1m_samples": [
+        190.154,
+        201.703,
+        195.311
+      ],
+      "100m_samples": [
+        218.29999999999998,
+        216.18200000000002,
+        209.949
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+get_collection_metrics       median=    1.310 ms runs=[11.978646973147988, 1.2660101056098938, 1.3102958910167217]
+get_collection_columnar      median=    1.302 ms runs=[284.221240086481, 1.2323420960456133, 1.3017260935157537]
+index_status                 median=    0.876 ms runs=[1.0792789980769157, 0.8757237810641527, 0.8105100132524967]
+backfill_collection_ttl      median=    6.335 ms runs=[5.4427641443908215, 6.33546500466764, 6.91066007129848]
+backfill_scanned             median=  300.000 ms runs=[300.0, 300.0, 300.0]
