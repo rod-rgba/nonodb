@@ -648,8 +648,10 @@ asserts that the pre-T1c `list_indexes_by_shard` fallback was called zero
 times. A separate daemon unit test exercises the real `index_status` handler,
 including the legacy `indexes: null` one-time migration.
 
-Artifact: `data/t1c/measurement.json`; daemon evidence:
-`data/t1c/daemon-{1m,100m}.json` and `.log`;
+Artifact: `data/t1c/measurement.json`; build provenance:
+`data/t1c/build-provenance.json` (both sizes measured after the same release
+build; a rebuild from the committed tree produced the same binary sha256);
+daemon evidence: `data/t1c/daemon-{1m,100m}.json` and `.log`;
 `data/t1c/measurement-table.log`; supplemental proxy logs
 `data/t1c/t1c-{1m,100m-readonly,100m}-r{1,2,3}.log`.
 

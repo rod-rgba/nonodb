@@ -1,0 +1,39 @@
+{
+  "commit": "e2cf3b18d7435e2856c8b91b7383effe5c1c64ad",
+  "release_build_reproduced_from_commit": true,
+  "binaries": {
+    "nonodb-daemon": {
+      "sha256": "2e84f1ebb7ee46d37e1509e46dbb8e632904de23b8cf99be514ce7b4e55e63df",
+      "mtime": "2026-12-07 21:27:41.458203400 +0000"
+    },
+    "shard_bench": {
+      "sha256": "e241cc8948716607b9dedb05513285c92913070be493024b10429f681260e36e",
+      "mtime": "2026-12-07 21:28:43.035687609 +0000"
+    }
+  },
+  "order": [
+    "build release daemon and shard_bench",
+    "restore 1M frozen archive; contract reads; daemon 1M",
+    "restore 100M frozen archive; daemon 100M; contract reads and writes",
+    "rebuild from the committed tree; binary sha256 unchanged"
+  ],
+  "fixtures": {
+    "1m": {
+      "path": "data/fixtures/t1c-lookup-1m.clean.zst",
+      "sha256": "de307cd01180dffde0879a70b3b4fe37822d2950c06d9d942ffba9b84751eaad",
+      "documents": 1000000,
+      "shards": 3
+    },
+    "100m": {
+      "path": "data/fixtures/shard-perf-write.clean.zst",
+      "sha256": "b5d14b4232b2874f9aa03a9951a9d461f47d44cae7131e4afe64ed0459c025e6",
+      "documents": 100000045,
+      "shards": 10
+    }
+  },
+  "mtime_checks": [
+    "daemon binary 21:27:41 precedes daemon-1m.json 21:34:06 and daemon-100m.json 21:45:27",
+    "contract-read-1m-r1 21:33:01 and contract-read-100m-r1 22:15:43 both follow the build"
+  ],
+  "notes": "The 1M write contract restores data/fixtures/t1c-lookup-1m.clean.zst before every run; no cp -a is used for a measurement run."
+}
