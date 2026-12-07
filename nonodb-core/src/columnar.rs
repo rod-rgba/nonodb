@@ -11139,6 +11139,32 @@ pub fn stats(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<Stats> {
     legacy_stats_fast(&db, rtxn)
 }
 
+/// Test helper: delete every id-index key without updating KEY_STATS.
+///
+/// A counter-based stats read must keep returning the cached id entries; a
+/// regression to a full `db.iter` scan would report zero.
+#[cfg(test)]
+pub(crate) fn delete_id_entries_for_test(
+    wtxn: &mut RwTxn<'_>,
+    env: &Env,
+    name: &str,
+) -> Result<()> {
+    let Some(db) = env.open_database::<Bytes, Bytes>(wtxn, Some(&db_name(name)))? else {
+        return Ok(());
+    };
+    let mut keys = Vec::new();
+    for item in db.iter(wtxn)? {
+        let (key, _) = item?;
+        if matches!(key.first(), Some(&KEY_ID | &KEY_RAW_ID | &KEY_GUARD)) {
+            keys.push(key.to_vec());
+        }
+    }
+    for key in keys {
+        db.delete(&mut *wtxn, &key)?;
+    }
+    Ok(())
+}
+
 /// Test/reference path: recompute statistics by walking every key.
 #[cfg(test)]
 pub(crate) fn stats_full_scan(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Result<Stats> {

@@ -710,9 +710,18 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
     if let Request::IndexStatus { .. } = req {
         // The catalog records per-shard index metadata on every index change.
         // Reading it must not open shard environments or walk document data.
-        let catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
+        let mut catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
             ApiError::new("not_found", format!("collection `{coll}` does not exist"))
         })?;
+        if catalog.indexes.is_none() {
+            // One-time migration for a catalog written before the index field:
+            // opening writable records the per-shard lists, then the normal
+            // catalog-only path is fast on every later call.
+            drop(cached_sharded(store.env().path(), coll)?);
+            catalog = store.sharded_catalog(coll)?.ok_or_else(|| {
+                ApiError::new("not_found", format!("collection `{coll}` does not exist"))
+            })?;
+        }
         let builds: Vec<_> = nonodb_core::progress::snapshot()
             .into_iter()
             .filter(|build| {
@@ -1616,5 +1625,51 @@ mod tests {
             err.details.as_ref().and_then(|value| value.get("field")),
             Some(&Value::String("sharded.shard_key".into()))
         );
+    }
+    #[test]
+    fn index_status_handler_reads_catalog_and_migrates_legacy_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let plan = ValidatedShardedCreate {
+            shards: 3,
+            shard_key: ShardKey::Hash,
+            map_size: 64 * 1024 * 1024,
+            profile: CollectionProfile::Columnar,
+        };
+        create_sharded(&store, "docs", &plan, Default::default()).unwrap();
+        let create: Request = serde_json::from_value(json!({
+            "op": "create_index", "coll": "docs", "field": "n"
+        }))
+        .unwrap();
+        try_execute(&store, &create).unwrap().unwrap();
+        let status: Request = serde_json::from_value(json!({
+            "op": "index_status", "coll": "docs"
+        }))
+        .unwrap();
+        let out = try_execute(&store, &status).unwrap().unwrap();
+        assert_eq!(out["shards"].as_array().unwrap().len(), 3);
+        assert!(out["shards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|shard| shard["indexes"]
+                .as_array()
+                .is_some_and(|rows| rows.len() == 1)));
+
+        // A legacy catalog has no `indexes` field. The handler must migrate it
+        // once instead of reporting an empty index list.
+        invalidate_sharded(dir.path(), "docs");
+        let path = dir.path().join("docs").join("catalog.json");
+        let mut catalog: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        catalog.as_object_mut().unwrap().remove("indexes");
+        std::fs::write(&path, serde_json::to_vec_pretty(&catalog).unwrap()).unwrap();
+        let out = try_execute(&store, &status).unwrap().unwrap();
+        assert!(out["shards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|shard| shard["indexes"]
+                .as_array()
+                .is_some_and(|rows| rows.len() == 1)));
     }
 }

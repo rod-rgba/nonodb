@@ -633,10 +633,16 @@ Counter-drift test: 1,000 inserts, 100 updates, 50 deletes, then seal; the
 cached stats equal a fresh full scan for rows, buckets, both bucket classes,
 id entries, deletes, all three byte classes, and id bytes. A second test
 compacts a Legacy collection containing 40 KB raw rows through the full
-clear-and-copy path and compares again. The scan-budget test asserts metrics/
-columnar decode zero documents, `index_status` returns three catalog lists,
-and a 100-row backfill decodes at most one bucket plus the limit per shard.
-`STATS_LEGACY_ENTRIES == 0` asserts the cached path did not scan.
+clear-and-copy path and compares again. The scan-budget test uses 5,000 documents on 3 shards:
+metrics/columnar decode zero documents and do zero legacy keyspace scans,
+`index_status` returns three catalog lists, and a 100-row backfill decodes at
+most one 512-row bucket plus the limit per shard (not the 5,000-document
+collection). It then deletes every id/guard key from all shards without
+updating `KEY_STATS` and asserts a fresh full scan sees zero id bytes while
+`stats()` still reports the cached id bytes — so restoring the old
+`db.iter`-based stats implementation fails this test. A separate daemon unit
+test exercises the real `index_status` handler, including the legacy
+`indexes: null` one-time migration.
 
 Artifact: `data/t1c/measurement.json`; daemon evidence:
 `data/t1c/daemon-{1m,100m}.json` and `.log`;

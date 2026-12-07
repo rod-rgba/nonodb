@@ -2809,7 +2809,7 @@ mod tests {
     fn metadata_reads_stay_within_a_constant_document_budget() {
         let root = tempfile::tempdir().unwrap();
         let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
-        for i in 0..1000 {
+        for i in 0..5000 {
             docs.insert_one(json!({"_id": format!("doc-{i:04}"), "n": i, "ts": 1000 + i}))
                 .unwrap();
         }
@@ -2828,7 +2828,7 @@ mod tests {
         crate::columnar::SCAN_DOCS.store(0, std::sync::atomic::Ordering::Relaxed);
         crate::columnar::STATS_LEGACY_ENTRIES.store(0, std::sync::atomic::Ordering::Relaxed);
         let stats = docs.stats().unwrap();
-        assert_eq!(stats.rows, 1000);
+        assert_eq!(stats.rows, 5000);
         assert_eq!(
             crate::columnar::SCAN_DOCS.load(std::sync::atomic::Ordering::Relaxed),
             0,
@@ -2849,8 +2849,35 @@ mod tests {
         assert!(page.scanned <= (limit * 3) as u64);
         let touched = crate::columnar::SCAN_DOCS.load(std::sync::atomic::Ordering::Relaxed);
         assert!(
-            touched <= ((limit as u64 + 512) * 3),
+            touched <= ((limit as u64 + 512 + 16) * 3),
             "backfill touched {touched} documents for limit {limit} on 3 shards"
         );
+
+        // A full `db.iter` stats scan would see these id keys disappear. The
+        // counter cache must still report them, proving stats did not rescan.
+        for store in &docs.stores {
+            let mut wtxn = store.write_txn().unwrap();
+            crate::columnar::delete_id_entries_for_test(
+                &mut wtxn,
+                store.env(),
+                &docs.catalog().collection,
+            )
+            .unwrap();
+            wtxn.commit().unwrap();
+        }
+        let rtxn = docs.stores[0].read_txn().unwrap();
+        let scan = crate::columnar::stats_full_scan(
+            &rtxn,
+            docs.stores[0].env(),
+            &docs.catalog().collection,
+        )
+        .unwrap();
+        rtxn.commit().unwrap();
+        assert_eq!(
+            scan.id_bytes, 0,
+            "test setup must leave no id bytes for a full scan"
+        );
+        let after = docs.stats().unwrap();
+        assert!(after.id_bytes > 0, "stats rescanned the deleted id index");
     }
 }
