@@ -7,7 +7,8 @@
     "find_and_modify_200_total",
     "delete_1000_total",
     "create_index",
-    "set_collection_ttl"
+    "set_collection_ttl",
+    "insert_800_batch"
   ],
   "archives": {
     "1m": "data/fixtures/comparable-1m-root.clean",
@@ -19,34 +20,34 @@
   },
   "restore_seconds": {
     "1m": [
-      2.895,
-      2.827,
-      2.846
+      2.405,
+      2.477,
+      2.463
     ],
     "100m": [
-      661.223,
-      640.056,
-      629.242
+      686.851,
+      667.171,
+      637.809
     ],
-    "100m_note": "the three independent 100M restores were run before measurement; each target was registered and measured in place, so restore_seconds is recorded here rather than in the per-run measurement JSON"
+    "100m_note": "wall times of the three independent 100M restores recorded in data/coverage/tier-b-100m.log; each target was restored independently before its measurement run"
   },
   "sizes": {
     "1m": {
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 2.895,
+          "restore_seconds": 2.405,
           "documents_before": 1000000,
-          "free_before_gib": 148.05,
+          "free_before_gib": 83.24,
           "ms": {
-            "insert_200_single": 822.677,
-            "insert_800_batch": 17.815,
-            "insert_1000_total": 840.492,
-            "update_1000_total": 1802.071,
-            "find_and_modify_200_total": 358.705,
-            "delete_1000_total": 1749.717,
-            "create_index": 4359.408,
-            "set_collection_ttl": 25.586
+            "insert_200_single": 2801.618,
+            "insert_800_batch": 22.311,
+            "insert_1000_total": 2823.929,
+            "update_1000_total": 2450.295,
+            "find_and_modify_200_total": 604.589,
+            "delete_1000_total": 2766.91,
+            "create_index": 1559.235,
+            "set_collection_ttl": 27.619
           },
           "not_measured": {},
           "attempted": {
@@ -55,18 +56,18 @@
         },
         {
           "run": 2,
-          "restore_seconds": 2.827,
+          "restore_seconds": 2.477,
           "documents_before": 1000000,
-          "free_before_gib": 148.04,
+          "free_before_gib": 83.24,
           "ms": {
-            "insert_200_single": 1001.473,
-            "insert_800_batch": 20.859,
-            "insert_1000_total": 1022.332,
-            "update_1000_total": 1986.303,
-            "find_and_modify_200_total": 618.185,
-            "delete_1000_total": 1755.72,
-            "create_index": 4256.083,
-            "set_collection_ttl": 12.35
+            "insert_200_single": 590.957,
+            "insert_800_batch": 16.165,
+            "insert_1000_total": 607.122,
+            "update_1000_total": 3376.96,
+            "find_and_modify_200_total": 507.295,
+            "delete_1000_total": 2972.76,
+            "create_index": 1552.049,
+            "set_collection_ttl": 19.748
           },
           "not_measured": {},
           "attempted": {
@@ -75,18 +76,18 @@
         },
         {
           "run": 3,
-          "restore_seconds": 2.846,
+          "restore_seconds": 2.463,
           "documents_before": 1000000,
-          "free_before_gib": 148.02,
+          "free_before_gib": 83.24,
           "ms": {
-            "insert_200_single": 809.632,
-            "insert_800_batch": 36.754,
-            "insert_1000_total": 846.386,
-            "update_1000_total": 1721.145,
-            "find_and_modify_200_total": 359.194,
-            "delete_1000_total": 1805.911,
-            "create_index": 4459.716,
-            "set_collection_ttl": 11.778
+            "insert_200_single": 1814.844,
+            "insert_800_batch": 15.93,
+            "insert_1000_total": 1830.774,
+            "update_1000_total": 2144.445,
+            "find_and_modify_200_total": 409.517,
+            "delete_1000_total": 1878.158,
+            "create_index": 1560.872,
+            "set_collection_ttl": 12.772
           },
           "not_measured": {},
           "attempted": {
@@ -96,83 +97,83 @@
       ],
       "medians": {
         "insert_200_single": {
-          "median": 822.677,
-          "min": 809.632,
-          "max": 1001.473,
+          "median": 1814.844,
+          "min": 590.957,
+          "max": 2801.618,
           "runs": [
-            822.677,
-            1001.473,
-            809.632
+            2801.618,
+            590.957,
+            1814.844
           ]
         },
         "insert_800_batch": {
-          "median": 20.859,
-          "min": 17.815,
-          "max": 36.754,
+          "median": 16.165,
+          "min": 15.93,
+          "max": 22.311,
           "runs": [
-            17.815,
-            20.859,
-            36.754
+            22.311,
+            16.165,
+            15.93
           ]
         },
         "insert_1000_total": {
-          "median": 846.386,
-          "min": 840.492,
-          "max": 1022.332,
+          "median": 1830.774,
+          "min": 607.122,
+          "max": 2823.929,
           "runs": [
-            840.492,
-            1022.332,
-            846.386
+            2823.929,
+            607.122,
+            1830.774
           ]
         },
         "update_1000_total": {
-          "median": 1802.071,
-          "min": 1721.145,
-          "max": 1986.303,
+          "median": 2450.295,
+          "min": 2144.445,
+          "max": 3376.96,
           "runs": [
-            1802.071,
-            1986.303,
-            1721.145
+            2450.295,
+            3376.96,
+            2144.445
           ]
         },
         "find_and_modify_200_total": {
-          "median": 359.194,
-          "min": 358.705,
-          "max": 618.185,
+          "median": 507.295,
+          "min": 409.517,
+          "max": 604.589,
           "runs": [
-            358.705,
-            618.185,
-            359.194
+            604.589,
+            507.295,
+            409.517
           ]
         },
         "delete_1000_total": {
-          "median": 1755.72,
-          "min": 1749.717,
-          "max": 1805.911,
+          "median": 2766.91,
+          "min": 1878.158,
+          "max": 2972.76,
           "runs": [
-            1749.717,
-            1755.72,
-            1805.911
+            2766.91,
+            2972.76,
+            1878.158
           ]
         },
         "create_index": {
-          "median": 4359.408,
-          "min": 4256.083,
-          "max": 4459.716,
+          "median": 1559.235,
+          "min": 1552.049,
+          "max": 1560.872,
           "runs": [
-            4359.408,
-            4256.083,
-            4459.716
+            1559.235,
+            1552.049,
+            1560.872
           ]
         },
         "set_collection_ttl": {
-          "median": 12.35,
-          "min": 11.778,
-          "max": 25.586,
+          "median": 19.748,
+          "min": 12.772,
+          "max": 27.619,
           "runs": [
-            25.586,
-            12.35,
-            11.778
+            27.619,
+            19.748,
+            12.772
           ]
         }
       },
@@ -331,58 +332,58 @@
   "table": [
     {
       "op": "insert_1000_total",
-      "1m_ms": 846.386,
+      "1m_ms": 1830.774,
       "100m_ms": 768.604,
-      "1m_p50_ms": 846.386,
-      "1m_p95_ms": 1022.332,
+      "1m_p50_ms": 1830.774,
+      "1m_p95_ms": 2823.929,
       "100m_p50_ms": 768.604,
       "100m_p95_ms": 1220.623,
-      "ratio": 0.908,
+      "ratio": 0.42,
       "budget": 3.0,
       "verdict": "PASS"
     },
     {
       "op": "update_1000_total",
-      "1m_ms": 1802.071,
+      "1m_ms": 2450.295,
       "100m_ms": 2140.802,
-      "1m_p50_ms": 1802.071,
-      "1m_p95_ms": 1986.303,
+      "1m_p50_ms": 2450.295,
+      "1m_p95_ms": 3376.96,
       "100m_p50_ms": 2140.802,
       "100m_p95_ms": 2723.593,
-      "ratio": 1.188,
+      "ratio": 0.874,
       "budget": 3.0,
       "verdict": "PASS"
     },
     {
       "op": "find_and_modify_200_total",
-      "1m_ms": 359.194,
+      "1m_ms": 507.295,
       "100m_ms": 553.146,
-      "1m_p50_ms": 359.194,
-      "1m_p95_ms": 618.185,
+      "1m_p50_ms": 507.295,
+      "1m_p95_ms": 604.589,
       "100m_p50_ms": 553.146,
       "100m_p95_ms": 562.089,
-      "ratio": 1.54,
+      "ratio": 1.09,
       "budget": 3.0,
       "verdict": "PASS"
     },
     {
       "op": "delete_1000_total",
-      "1m_ms": 1755.72,
+      "1m_ms": 2766.91,
       "100m_ms": 2634.848,
-      "1m_p50_ms": 1755.72,
-      "1m_p95_ms": 1805.911,
+      "1m_p50_ms": 2766.91,
+      "1m_p95_ms": 2972.76,
       "100m_p50_ms": 2634.848,
       "100m_p95_ms": 2678.106,
-      "ratio": 1.501,
+      "ratio": 0.952,
       "budget": 3.0,
       "verdict": "PASS"
     },
     {
       "op": "create_index",
-      "1m_ms": 4359.408,
+      "1m_ms": 1559.235,
       "100m_ms": null,
-      "1m_p50_ms": 4359.408,
-      "1m_p95_ms": 4459.716,
+      "1m_p50_ms": 1559.235,
+      "1m_p95_ms": 1560.872,
       "100m_p50_ms": null,
       "100m_p95_ms": null,
       "ratio": null,
@@ -393,13 +394,25 @@
     },
     {
       "op": "set_collection_ttl",
-      "1m_ms": 12.35,
+      "1m_ms": 19.748,
       "100m_ms": 12.077,
-      "1m_p50_ms": 12.35,
-      "1m_p95_ms": 25.586,
+      "1m_p50_ms": 19.748,
+      "1m_p95_ms": 27.619,
       "100m_p50_ms": 12.077,
       "100m_p95_ms": 12.642,
-      "ratio": 0.978,
+      "ratio": 0.612,
+      "budget": 3.0,
+      "verdict": "PASS"
+    },
+    {
+      "op": "insert_800_batch",
+      "1m_ms": 16.165,
+      "100m_ms": 14.259,
+      "1m_p50_ms": 16.165,
+      "1m_p95_ms": 22.311,
+      "100m_p50_ms": 14.259,
+      "100m_p95_ms": 19.063,
+      "ratio": 0.882,
       "budget": 3.0,
       "verdict": "PASS"
     }

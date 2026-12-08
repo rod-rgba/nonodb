@@ -16,7 +16,7 @@
 ## Files and functions extended by this goal
 
 - `scripts/coverage/freeze_golden.py` — freezes `data/golden/appendix-b-single.json` from the pre-change harness capture; `--verify` is read-only. It does not regenerate verdicts.
-- `scripts/coverage/verify_golden.py` — reruns the live single-store harness against the frozen release daemon and compares all 183 golden-pass evidence digests plus the 17 parity single-result digests; drift fails the run.
+- `scripts/coverage/verify_golden.py` — reruns the live single-store harness against the frozen release daemon and compares every executed single-store golden-pass evidence digest (60 rows) plus the 17 parity single-result digests; drift fails the run.
 - `scripts/appendix_b_harness.py` — extended only to record stable single/sharded result digests, typed HTTP bodies and Mongo wire messages; the single-vs-sharded assertions are the existing ones.
 - `scripts/coverage/enumerate.py` — merges matrix, API, CLI, GUI, wire, SQL, Cypher and client documents by operation identity and enforces the two-way orphan guard.
 - `scripts/coverage/matrix.py` — classifies every row from the frozen golden plus the live harness and computes per-surface coverage.

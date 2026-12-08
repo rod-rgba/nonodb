@@ -65,6 +65,12 @@ CLI_MAP = {
     "replication": ["/v1/replication/status", "/v1/replication/changes", "/v1/replication/snapshot", "/v1/replication/ack, /acks", "/v1/replication/primary, /vote, /lease"],
 }
 
+CLI_TIER_C = {
+    "backup": "backup", "restore": "restore", "compact": "compact",
+    "verify": "verify_data_dir", "verify-backup": "verify_data_dir",
+    "inspect": "verify_data_dir", "import": "import",
+}
+
 EXTRA_MAP = {"group_sidecar": "aggregate"}
 SQL_MAP = {"SELECT": "sql", "INSERT": "sql", "UPDATE": "sql", "DELETE": "sql", "EXPLAIN": "explain_sql"}
 CYPHER_CLAUSES = ["MATCH", "OPTIONAL MATCH", "WHERE", "RETURN", "WITH", "UNWIND", "ORDER BY", "SKIP", "LIMIT", "DISTINCT", "CALL", "shortestPath", "allShortestPaths"]
@@ -164,8 +170,34 @@ def main() -> int:
             command = command.split(" ")[0].strip()
             if command.lower() in {"environment", "typical"}:
                 continue
+            if command in CLI_TIER_C:
+                continue
             for target in CLI_MAP.get(command, []):
                 attach(f"cli:{command}", target, "docs/cli.md", "cli", ref=f"## {heading}")
+
+    # CLI whole-system commands are measured by Tier C, not by the HTTP endpoint
+    # row that happens to share a name. They keep their own identity.
+    tier_c = json.loads((ROOT / "data/coverage/tier-c.json").read_text())["operations"]
+    for command, measured in CLI_TIER_C.items():
+        if command.startswith("verify"):
+            # verify/inspect are the same documented verification command.
+            if command != "verify":
+                continue
+        result = tier_c.get(measured)
+        if not result or result.get("status") != "pass":
+            continue
+        ident = f"x-cli-{command}"
+        rows[ident] = {
+            "id": ident, "kind": "operation", "section": None,
+            "name": f"cli:{command}", "matrix_id": None, "surfaces": ["cli"],
+            "sources": [{"doc": "docs/cli.md", "ref": f"## {command}", "identity": f"cli:{command}"}],
+            "aliases": [f"cli:{command}"], "capability": "tier-c",
+            "preset_class": "pass", "preset_sharded_verdict": "pass",
+            "preset_evidence": {"tier": "C", "operation": measured, "status": "pass",
+                                "wall_seconds": result.get("wall_seconds"), "bytes": result.get("bytes")},
+            "preset_reason": f"measured end to end by Tier C ({measured}); not the HTTP endpoint of the same name",
+            "case_definition_sha256": hashlib.sha256(f"docs/cli.md:cli:{command}".encode()).hexdigest(),
+        }
 
     # GUI: the 30 s14 surfaces are the documented GUI matrix.
     for ident, row in rows.items():

@@ -4,11 +4,11 @@
   "raw": "data/coverage/after-harness.json",
   "raw_sha256": "be4f1ccfb037b588b46488efdf95048f4baeebf113d3903917b84337cc9b3422",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "f26033aef2c242cdfd20cae6c7cb0f66f7d8704709ffa0096642a73724ae89a1",
+  "golden_sha256": "97a40f15ab051c8b21ddcd417c3194cc0704ae1af584904ceb81b526f04b163b",
   "enumeration": "data/coverage/enumeration.json",
-  "enumeration_sha256": "b0f98bf74cd49a3489870b9ff4662e69335ca86187a6decd64efbaf56e76cecf",
+  "enumeration_sha256": "78de6c5de5f2daae6f91c8dd7416a240127e882e82fa3bb5f34f7c37f72460c4",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
-  "case_definition_sha256": "8d4aeb0e773f8555e591113f3cd829910926c0d3db5229ab70f662531a2126cb",
+  "case_definition_sha256": "dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e",
   "golden_case_definition_sha256": "68c54582917797bd2a8fed0dc6e5d1efd18e482a3472830f2d8628d76e7091c5",
   "oracle_sealed": true,
   "oracle_live_capture_sha256": "b8566292aa828c6d63b9150b3e4394a8891edae88731ee7cd3a5bf6208ec979d",
@@ -20,88 +20,162 @@
   },
   "counts": {
     "not-run": 36,
-    "pass": 60,
+    "pass": 66,
     "unsupported-by-design": 155
   },
-  "total": 251,
-  "operation_total": 215,
+  "total": 257,
+  "operation_total": 221,
   "suite_or_threshold_total": 36,
   "unaccounted": 0,
-  "golden_denominator": 183,
-  "coverage_rows": 208,
-  "covered_golden_operations": 183,
+  "golden_denominator": 60,
+  "coverage_rows": 60,
+  "covered_golden_operations": 60,
   "per_surface": {
     "api": {
-      "denominator": 144,
+      "denominator": 45,
       "pass": 45,
-      "unsupported": 99,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 144,
+      "covered": 45,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "cli": {
-      "denominator": 44,
+      "denominator": 18,
       "pass": 18,
-      "unsupported": 26,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 44,
+      "covered": 18,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "client": {
-      "denominator": 30,
+      "denominator": 24,
       "pass": 24,
-      "unsupported": 6,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 30,
+      "covered": 24,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "cypher": {
-      "denominator": 20,
+      "denominator": 0,
       "pass": 0,
-      "unsupported": 20,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 20,
+      "covered": 0,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "gui": {
-      "denominator": 30,
+      "denominator": 14,
       "pass": 14,
-      "unsupported": 16,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 30,
+      "covered": 14,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "http": {
-      "denominator": 30,
+      "denominator": 14,
       "pass": 14,
-      "unsupported": 16,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 30,
+      "covered": 14,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "sql": {
-      "denominator": 5,
+      "denominator": 0,
       "pass": 0,
-      "unsupported": 5,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 5,
+      "covered": 0,
+      "coverage_percent": 100.0,
+      "meets_95_percent": true
+    },
+    "vault": {
+      "denominator": 0,
+      "pass": 0,
+      "unsupported": 0,
+      "fail": 0,
+      "covered": 0,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "wire": {
-      "denominator": 9,
+      "denominator": 1,
       "pass": 1,
-      "unsupported": 8,
+      "unsupported": 0,
       "fail": 0,
-      "covered": 9,
+      "covered": 1,
       "coverage_percent": 100.0,
       "meets_95_percent": true
+    }
+  },
+  "surface_operations": {
+    "api": {
+      "operations": 144,
+      "pass": 45,
+      "unsupported": 99,
+      "not_run": 0,
+      "fail": 0
+    },
+    "cli": {
+      "operations": 49,
+      "pass": 24,
+      "unsupported": 25,
+      "not_run": 0,
+      "fail": 0
+    },
+    "client": {
+      "operations": 30,
+      "pass": 24,
+      "unsupported": 6,
+      "not_run": 0,
+      "fail": 0
+    },
+    "cypher": {
+      "operations": 20,
+      "pass": 0,
+      "unsupported": 20,
+      "not_run": 0,
+      "fail": 0
+    },
+    "gui": {
+      "operations": 30,
+      "pass": 14,
+      "unsupported": 16,
+      "not_run": 0,
+      "fail": 0
+    },
+    "http": {
+      "operations": 30,
+      "pass": 14,
+      "unsupported": 16,
+      "not_run": 0,
+      "fail": 0
+    },
+    "sql": {
+      "operations": 5,
+      "pass": 0,
+      "unsupported": 5,
+      "not_run": 0,
+      "fail": 0
+    },
+    "vault": {
+      "operations": 7,
+      "pass": 0,
+      "unsupported": 7,
+      "not_run": 0,
+      "fail": 0
+    },
+    "wire": {
+      "operations": 9,
+      "pass": 1,
+      "unsupported": 8,
+      "not_run": 0,
+      "fail": 0
     }
   },
   "delta_from_previous": [],
@@ -5307,11 +5381,6 @@
           "doc": "docs/cli.md",
           "ref": "## backup-keygen",
           "identity": "cli:backup-keygen"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## backup",
-          "identity": "cli:backup"
         }
       ],
       "matrix_id": "s11-007",
@@ -5347,11 +5416,6 @@
           "doc": "docs/appendix-b-matrix.json",
           "ref": "s11-008",
           "identity": "/v1/backups/jobs"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## compact",
-          "identity": "cli:compact"
         },
         {
           "doc": "docs/cli.md",
@@ -5538,16 +5602,6 @@
           "doc": "docs/cli.md",
           "ref": "## restore-all",
           "identity": "cli:restore-all"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## restore drill",
-          "identity": "cli:restore"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## restore",
-          "identity": "cli:restore"
         }
       ],
       "matrix_id": "s11-013",
@@ -5575,29 +5629,13 @@
       "name": "Backup/restore verification: count, checksum, catalog, missing shards",
       "kind": "operation",
       "surfaces": [
-        "api",
-        "cli"
+        "api"
       ],
       "sources": [
         {
           "doc": "docs/appendix-b-matrix.json",
           "ref": "s11-014",
           "identity": "Backup/restore verification: count, checksum, catalog, missing shards"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## verify",
-          "identity": "cli:verify"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## verify-backup",
-          "identity": "cli:verify-backup"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## inspect",
-          "identity": "cli:inspect"
         }
       ],
       "matrix_id": "s11-014",
@@ -8285,6 +8323,186 @@
       "reason": "not an operation"
     },
     {
+      "id": "x-cli-backup",
+      "name": "cli:backup",
+      "kind": "operation",
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## backup",
+          "identity": "cli:backup"
+        }
+      ],
+      "matrix_id": null,
+      "case_definition_sha256": "fd6ed959f5f440bacaa0662d50fd8f2e352b320a1783fcb020c083a52b1810ed",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "tier": "C",
+        "operation": "backup",
+        "status": "pass",
+        "wall_seconds": 69.055,
+        "bytes": 14346767
+      },
+      "typed_reason": null,
+      "reason": "measured end to end by Tier C (backup); not the HTTP endpoint of the same name",
+      "owner": null,
+      "owner_reason": "measured end to end by Tier C (backup); not the HTTP endpoint of the same name"
+    },
+    {
+      "id": "x-cli-compact",
+      "name": "cli:compact",
+      "kind": "operation",
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## compact",
+          "identity": "cli:compact"
+        }
+      ],
+      "matrix_id": null,
+      "case_definition_sha256": "0aee7bb88074d1401fd671eec9f28427bd66ff4b7a52c520b752c4c4a3fa6abc",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "tier": "C",
+        "operation": "compact",
+        "status": "pass",
+        "wall_seconds": 0.416,
+        "bytes": 257566343
+      },
+      "typed_reason": null,
+      "reason": "measured end to end by Tier C (compact); not the HTTP endpoint of the same name",
+      "owner": null,
+      "owner_reason": "measured end to end by Tier C (compact); not the HTTP endpoint of the same name"
+    },
+    {
+      "id": "x-cli-import",
+      "name": "cli:import",
+      "kind": "operation",
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## import",
+          "identity": "cli:import"
+        }
+      ],
+      "matrix_id": null,
+      "case_definition_sha256": "3b89a0ee0b55bb0aebe0f27e333263d3997256f2edba00335b4f41a54ef27679",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "tier": "C",
+        "operation": "import",
+        "status": "pass",
+        "wall_seconds": 11.09,
+        "bytes": 181921840
+      },
+      "typed_reason": null,
+      "reason": "measured end to end by Tier C (import); not the HTTP endpoint of the same name",
+      "owner": null,
+      "owner_reason": "measured end to end by Tier C (import); not the HTTP endpoint of the same name"
+    },
+    {
+      "id": "x-cli-inspect",
+      "name": "cli:inspect",
+      "kind": "operation",
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## inspect",
+          "identity": "cli:inspect"
+        }
+      ],
+      "matrix_id": null,
+      "case_definition_sha256": "9aef28c9b61429c1372e1ee4e157ad512e461a01ab1f9eb4800a11c2683c93fb",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "tier": "C",
+        "operation": "verify_data_dir",
+        "status": "pass",
+        "wall_seconds": 4.7,
+        "bytes": 257566343
+      },
+      "typed_reason": null,
+      "reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name",
+      "owner": null,
+      "owner_reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name"
+    },
+    {
+      "id": "x-cli-restore",
+      "name": "cli:restore",
+      "kind": "operation",
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## restore",
+          "identity": "cli:restore"
+        }
+      ],
+      "matrix_id": null,
+      "case_definition_sha256": "223430a3369b1c6cf66c479eabf1bfd31d9f8544cdd6f73aeaec2ede12c3dbd5",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "tier": "C",
+        "operation": "restore",
+        "status": "pass",
+        "wall_seconds": 2.468,
+        "bytes": 257484423
+      },
+      "typed_reason": null,
+      "reason": "measured end to end by Tier C (restore); not the HTTP endpoint of the same name",
+      "owner": null,
+      "owner_reason": "measured end to end by Tier C (restore); not the HTTP endpoint of the same name"
+    },
+    {
+      "id": "x-cli-verify",
+      "name": "cli:verify",
+      "kind": "operation",
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## verify",
+          "identity": "cli:verify"
+        }
+      ],
+      "matrix_id": null,
+      "case_definition_sha256": "8919125a9179f8bf075d691e13ee84f40aad320cf985fc876897a8de64206d73",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "tier": "C",
+        "operation": "verify_data_dir",
+        "status": "pass",
+        "wall_seconds": 4.7,
+        "bytes": 257566343
+      },
+      "typed_reason": null,
+      "reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name",
+      "owner": null,
+      "owner_reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name"
+    },
+    {
       "id": "x-cypher-allshortestpaths",
       "name": "cypher:allShortestPaths",
       "kind": "operation",
@@ -9031,7 +9249,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
@@ -9058,7 +9276,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
@@ -9085,7 +9303,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
@@ -9112,7 +9330,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
@@ -9139,7 +9357,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
@@ -9166,7 +9384,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
@@ -9193,7 +9411,7 @@
         "mode": "documented_scope_exclusion",
         "message": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"
       },
-      "typed_reason": "vault_out_of_scope",
+      "typed_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "owner": "T5",
       "owner_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5"

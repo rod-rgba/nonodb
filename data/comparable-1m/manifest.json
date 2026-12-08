@@ -6,12 +6,15 @@
   "shards": 10,
   "shard_key": "suffix",
   "map_size": 34359738368,
-  "write_profile": "segment (implicit legacy default)",
+  "write_profile": "segment",
+  "storage": "segment",
   "settings": {
     "bucket_max_docs": 512,
     "bucket_max_bytes": 524288,
-    "compression": "balanced"
+    "compression": "balanced",
+    "storage": "segment"
   },
+  "segment_files": 20,
   "shard_counts": [
     100177,
     100177,
@@ -290,8 +293,8 @@
     ]
   },
   "archive_path": "data/fixtures/comparable-1m-root.clean",
-  "archive_sha256": "83c075fbb25262aae8d09264c0d7cd0aac03046e47ca3d4955410b2db075b7e4",
-  "archive_size_bytes": 16436490,
+  "archive_sha256": "f942a308cc5b23c27067a3d33a061d931c4b128c0333f610ce7a13a4b0e0d232",
+  "archive_size_bytes": 26810994,
   "source_fixture": "data/lookup-single-1m",
   "source_collection": "lookup_bench",
   "source_count": 1000000,
@@ -299,24 +302,24 @@
   "source_jsonl_sha256": "c78661a310fba37570f8881fc4c996587f2ebc857f3cf1ecb437f558540ec7a8",
   "catalog_sha256": "98135509c567bf239a3d0394859b325d5441186b26fe0fcf9dc4ee59b02b98ef",
   "indexes": [
-    "perf"
+    "perf_idx"
   ],
   "reference_indexes": [
     "perf_idx"
   ],
   "data_mdb_sha256": {
-    "shard-0000": "643f53a2dde57c141dbab269478583b55a8550f20928a713898ccc50aa3dcc22",
-    "shard-0001": "09b93fb22dd9bb66af7868b899f939c2696e02d71f8beaadc60aba4aa874d322",
-    "shard-0002": "38bde1114040a71117ceefd76992e94acc16b04bcc015e3bdc0c53ff9629ea27",
-    "shard-0003": "725931ed46eb84f9282831e7ecb178431a1135e72a2d0e3c0a37557f6612de4d",
-    "shard-0004": "5654f199904c5b3fb2a7acb9d229e6ebf094164791c2b479477bbe2b781e646e",
-    "shard-0005": "c977d8066c5b49cffc0491c6337a6e6ac0803741fd16ddc28dffa0e626616581",
-    "shard-0006": "6dce46285548477f26e63e899ee62e6b4c061116d216d020f1c7edf2d8f4aaf0",
-    "shard-0007": "b0582dcac7523232bb1bc673783102b513dd27705b9b610acb5b7a5a9bd66392",
-    "shard-0008": "10aca774ee6035cb8d95caea982f2bfe66651946aef0afcae660759f291e1466",
-    "shard-0009": "c13aa40e1e28829bf37fbe3a371db3c00263e7cff0c7cd7e5e7d58a6edde68aa"
+    "shard-0000": "0bb5d67f12fb9df14fe6daab5751c3fa8b1815fe1f4f3d42ef9e5ea8dc6a5098",
+    "shard-0001": "299b8c582b830165421275cc6b6368ddcf7df375383b04db6544e6535d8e1827",
+    "shard-0002": "068466a9fdc84876dce3b9b7b6825f329e4638ab1aadd9042b1d256332daad90",
+    "shard-0003": "a210bd0cdfaaad25ca41ef24b69358ef52e46a11cb3d14be9b45e8d6bb05dd1b",
+    "shard-0004": "50261a8599672e8b5f6a67459265fe5f65770bbea113fde2dd86fb7499a9bd02",
+    "shard-0005": "a1471bda36844740314d82a9a45c205add7a5d4be6e3bafed2cdab06212330a6",
+    "shard-0006": "5486a5e63259deb803bbcb49de8f491bf27316b34fbc8c86d8516bc9586c7b45",
+    "shard-0007": "34dce03a2a039fc9f791fc6f10ffc2e9747702dccbf5be5aede93f19358fa5bb",
+    "shard-0008": "1617687f507ab1f2b8d934204156520da469b8f9b20ab50c4d6c77ffc82e0785",
+    "shard-0009": "d6365d139c72ac6259d6754b3b89cfac9ddba87d008fb5aeea83e61e7a798d55"
   },
-  "built_at_unix": 1796710063,
-  "build_commit": "fce9bd3f516423a3b3b52db5ecc11db7c01c6482",
+  "built_at_unix": 1796717326,
+  "build_commit": "ef6239fc2ebcee1e55832fcb51571520f29e572e",
   "note": "Built once through the daemon API from the frozen 1M lookup source. Per-shard counts come from shard_bench. Never rebuilt for a measurement."
 }

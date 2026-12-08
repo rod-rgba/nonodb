@@ -92,7 +92,7 @@ def operations(db: NonoDB, first_id: str, ids: list[str], size: str) -> dict[str
     return {
         "point_read": ({"op": "lookup", "coll": "docs", "values": [first_id]}, 200, "point"),
         "find_limit": ({"op": "find", "coll": "docs", "filter": {}, "limit": 100}, 50, "other"),
-        "find_filter_sort": ({"op": "find", "coll": "docs", "filter": {"status": "paid" if size == "100m" else "active"}, "sort": [["ts" if size == "100m" else "n", -1]], "limit": 100}, 30, "other"),
+        "find_filter_sort": ({"op": "find", "coll": "docs", "filter": {"status": "active"}, "sort": [["n", -1]], "limit": 100}, 30, "other"),
         "count": ({"op": "count", "coll": "docs", "filter": {}}, 200, "other"),
         "aggregate_group": ({"op": "aggregate", "coll": "docs", "pipeline": [{"$match": {"_id": first_id}}, {"$group": {"_id": "$status", "n": {"$sum": 1}}}]}, 30, "other"),
         "lookup": ({"op": "lookup", "coll": "docs", "values": ids[:100]}, 30, "other"),

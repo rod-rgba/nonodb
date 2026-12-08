@@ -164,8 +164,10 @@ def write_manifest() -> int:
         "shards": SHARDS,
         "shard_key": catalog["key"],
         "map_size": MAP_SIZE,
-        "write_profile": "segment (implicit legacy default)" if "write_profile" not in catalog else catalog["write_profile"],
-        "settings": catalog["settings"],
+        "write_profile": "segment",
+        "storage": "segment",
+        "settings": {**catalog["settings"], "storage": "segment"},
+        "segment_files": sum(1 for _ in (DOCS).rglob("*.seg")),
         "shard_counts": counts,
         "reference_fixture": str(REFERENCE.relative_to(ROOT)),
         "shape_comparison": comparison,
@@ -239,7 +241,7 @@ def main() -> int:
     try:
         db = NonoDB(str(sock), cache_ttl=0.0, timeout=300.0)
         try:
-            db.exec({"op": "create_collection", "coll": "docs", "profile": "columnar", "sharded": {"shards": SHARDS, "shard_key": "suffix", "map_size": MAP_SIZE}})
+            db.exec({"op": "create_collection", "coll": "docs", "profile": "columnar", "columnar": {"storage": "segment", "bucket_max_docs": 512, "bucket_max_bytes": 524288, "compression": "balanced"}, "sharded": {"shards": SHARDS, "shard_key": "suffix", "map_size": MAP_SIZE}})
             written = 0
             batch: list[dict] = []
             with JSONL.open() as fh:
@@ -267,6 +269,8 @@ def main() -> int:
             proc.wait(timeout=15)
         except subprocess.TimeoutExpired:
             proc.kill()
+    import subprocess
+    subprocess.run(["cargo", "run", "--quiet", "--release", "--example", "shard_seal", "--", str(TARGET / "default"), "docs"], cwd=ROOT, check=True)
     normalize_catalog()
     make_archive()
     return write_manifest()

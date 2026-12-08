@@ -1,0 +1,84 @@
+{
+  "artifact": "data/coverage/measure-wire.json",
+  "tier": "A",
+  "sizes": {
+    "1m": {
+      "root": "data/coverage-work/restored-1m-read",
+      "documents": 1000000,
+      "runs": 3,
+      "operations": {
+        "wire_hello_buildInfo_getParameter": {
+          "tier": "A",
+          "budget": 3.0,
+          "p50_ms": 0.132724,
+          "p95_ms": 0.236104,
+          "runs": [
+            {
+              "p50_ms": 0.13272366666666666,
+              "p95_ms": 1.2934393333333334,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.13724133333333333,
+              "p95_ms": 0.23427066666666665,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.13252966666666668,
+              "p95_ms": 0.23610433333333333,
+              "samples": 20
+            }
+          ],
+          "iterations": 20,
+          "payload": {
+            "op": "mongo",
+            "commands": [
+              "hello",
+              "buildInfo",
+              "getParameter"
+            ]
+          }
+        }
+      }
+    },
+    "100m": {
+      "root": "data/coverage-work/restored-100m",
+      "documents": 100000045,
+      "runs": 3,
+      "operations": {
+        "wire_hello_buildInfo_getParameter": {
+          "tier": "A",
+          "budget": 3.0,
+          "p50_ms": 0.131293,
+          "p95_ms": 0.216263,
+          "runs": [
+            {
+              "p50_ms": 0.12937,
+              "p95_ms": 0.5943193333333333,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.13129333333333335,
+              "p95_ms": 0.18127766666666667,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.152609,
+              "p95_ms": 0.21626333333333334,
+              "samples": 20
+            }
+          ],
+          "iterations": 20,
+          "payload": {
+            "op": "mongo",
+            "commands": [
+              "hello",
+              "buildInfo",
+              "getParameter"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

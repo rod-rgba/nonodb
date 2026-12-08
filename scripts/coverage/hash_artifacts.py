@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FILES = [
     "data/golden/appendix-b-single.json",
+    "data/golden/appendix-b-single.pre-correction.json",
     "data/golden/appendix-b-single.verdicts.json",
     "data/golden/harness-baseline.json",
     "data/golden/harness-live-oracle.json",

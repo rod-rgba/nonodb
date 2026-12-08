@@ -4,8 +4,8 @@
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
   "protocol": "nonodb-daemon/src/protocol.rs",
   "protocol_sha256": "4aa7b7e5a5f9a2e2e3ee08356fca6726352ffff1c9cbe7d84e691b3e73f3a98e",
-  "total_rows": 251,
-  "operation_rows": 215,
+  "total_rows": 257,
+  "operation_rows": 221,
   "suite_or_threshold_rows": 36,
   "surfaces": [
     "api",
@@ -23,7 +23,7 @@
   ],
   "per_surface": {
     "api": 144,
-    "cli": 44,
+    "cli": 49,
     "client": 30,
     "cypher": 20,
     "gui": 30,
@@ -36,7 +36,7 @@
     "docs/appendix-b-matrix.json": 244,
     "docs/api.md": 90,
     "nonodb-daemon/src/protocol.rs": 111,
-    "docs/cli.md": 44,
+    "docs/cli.md": 49,
     "docs/gui.md": 30,
     "docs/mongodb-compatibility.md": 9,
     "docs/sql.md": 5,
@@ -48,7 +48,7 @@
     "document_operations_missing_from_matrix": 0,
     "matrix_rows_missing_from_source": 0
   },
-  "case_definition_sha256": "8d4aeb0e773f8555e591113f3cd829910926c0d3db5229ab70f662531a2126cb",
+  "case_definition_sha256": "dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e",
   "rows_detail": [
     {
       "id": "gate-001",
@@ -4403,17 +4403,11 @@
           "doc": "docs/cli.md",
           "ref": "## backup-keygen",
           "identity": "cli:backup-keygen"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## backup",
-          "identity": "cli:backup"
         }
       ],
       "aliases": [
         "/v1/backups",
-        "cli:backup-keygen",
-        "cli:backup"
+        "cli:backup-keygen"
       ],
       "capability": "nie",
       "case_definition_sha256": "2faacd2113a93808cc0c824852a4099b00692cee1caa546b6b0fd86acf9ca590"
@@ -4436,18 +4430,12 @@
         },
         {
           "doc": "docs/cli.md",
-          "ref": "## compact",
-          "identity": "cli:compact"
-        },
-        {
-          "doc": "docs/cli.md",
           "ref": "## backup-all",
           "identity": "cli:backup-all"
         }
       ],
       "aliases": [
         "/v1/backups/jobs",
-        "cli:compact",
         "cli:backup-all"
       ],
       "capability": "nie",
@@ -4566,23 +4554,12 @@
           "doc": "docs/cli.md",
           "ref": "## restore-all",
           "identity": "cli:restore-all"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## restore drill",
-          "identity": "cli:restore"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## restore",
-          "identity": "cli:restore"
         }
       ],
       "aliases": [
         "/v1/restore/preflight, /v1/restore",
         "cli:branch",
-        "cli:restore-all",
-        "cli:restore"
+        "cli:restore-all"
       ],
       "capability": "nie",
       "case_definition_sha256": "3ae28b12e00f910ae49c9ed7a4173d902f7f0c717d77d59dc5bbf2abc5cbf53f"
@@ -4594,36 +4571,17 @@
       "name": "Backup/restore verification: count, checksum, catalog, missing shards",
       "matrix_id": "s11-014",
       "surfaces": [
-        "api",
-        "cli"
+        "api"
       ],
       "sources": [
         {
           "doc": "docs/appendix-b-matrix.json",
           "ref": "s11-014",
           "identity": "Backup/restore verification: count, checksum, catalog, missing shards"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## verify",
-          "identity": "cli:verify"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## verify-backup",
-          "identity": "cli:verify-backup"
-        },
-        {
-          "doc": "docs/cli.md",
-          "ref": "## inspect",
-          "identity": "cli:inspect"
         }
       ],
       "aliases": [
-        "Backup/restore verification: count, checksum, catalog, missing shards",
-        "cli:verify",
-        "cli:verify-backup",
-        "cli:inspect"
+        "Backup/restore verification: count, checksum, catalog, missing shards"
       ],
       "capability": "nie",
       "case_definition_sha256": "9c23ab005f799191d17ff17deb567fc58c4f31ea9b702bba9c5dd8ec07d16cf4"
@@ -6890,6 +6848,198 @@
       ],
       "capability": "tak",
       "case_definition_sha256": "79e2b3e7a1c48a5b6acae5b5da52655392d0247627b1ba7d84e0ad94513393dc"
+    },
+    {
+      "id": "x-cli-backup",
+      "kind": "operation",
+      "section": null,
+      "name": "cli:backup",
+      "matrix_id": null,
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## backup",
+          "identity": "cli:backup"
+        }
+      ],
+      "aliases": [
+        "cli:backup"
+      ],
+      "capability": "tier-c",
+      "preset_class": "pass",
+      "preset_sharded_verdict": "pass",
+      "preset_evidence": {
+        "tier": "C",
+        "operation": "backup",
+        "status": "pass",
+        "wall_seconds": 69.055,
+        "bytes": 14346767
+      },
+      "preset_reason": "measured end to end by Tier C (backup); not the HTTP endpoint of the same name",
+      "case_definition_sha256": "fd6ed959f5f440bacaa0662d50fd8f2e352b320a1783fcb020c083a52b1810ed"
+    },
+    {
+      "id": "x-cli-compact",
+      "kind": "operation",
+      "section": null,
+      "name": "cli:compact",
+      "matrix_id": null,
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## compact",
+          "identity": "cli:compact"
+        }
+      ],
+      "aliases": [
+        "cli:compact"
+      ],
+      "capability": "tier-c",
+      "preset_class": "pass",
+      "preset_sharded_verdict": "pass",
+      "preset_evidence": {
+        "tier": "C",
+        "operation": "compact",
+        "status": "pass",
+        "wall_seconds": 0.416,
+        "bytes": 257566343
+      },
+      "preset_reason": "measured end to end by Tier C (compact); not the HTTP endpoint of the same name",
+      "case_definition_sha256": "0aee7bb88074d1401fd671eec9f28427bd66ff4b7a52c520b752c4c4a3fa6abc"
+    },
+    {
+      "id": "x-cli-import",
+      "kind": "operation",
+      "section": null,
+      "name": "cli:import",
+      "matrix_id": null,
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## import",
+          "identity": "cli:import"
+        }
+      ],
+      "aliases": [
+        "cli:import"
+      ],
+      "capability": "tier-c",
+      "preset_class": "pass",
+      "preset_sharded_verdict": "pass",
+      "preset_evidence": {
+        "tier": "C",
+        "operation": "import",
+        "status": "pass",
+        "wall_seconds": 11.09,
+        "bytes": 181921840
+      },
+      "preset_reason": "measured end to end by Tier C (import); not the HTTP endpoint of the same name",
+      "case_definition_sha256": "3b89a0ee0b55bb0aebe0f27e333263d3997256f2edba00335b4f41a54ef27679"
+    },
+    {
+      "id": "x-cli-inspect",
+      "kind": "operation",
+      "section": null,
+      "name": "cli:inspect",
+      "matrix_id": null,
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## inspect",
+          "identity": "cli:inspect"
+        }
+      ],
+      "aliases": [
+        "cli:inspect"
+      ],
+      "capability": "tier-c",
+      "preset_class": "pass",
+      "preset_sharded_verdict": "pass",
+      "preset_evidence": {
+        "tier": "C",
+        "operation": "verify_data_dir",
+        "status": "pass",
+        "wall_seconds": 4.7,
+        "bytes": 257566343
+      },
+      "preset_reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name",
+      "case_definition_sha256": "9aef28c9b61429c1372e1ee4e157ad512e461a01ab1f9eb4800a11c2683c93fb"
+    },
+    {
+      "id": "x-cli-restore",
+      "kind": "operation",
+      "section": null,
+      "name": "cli:restore",
+      "matrix_id": null,
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## restore",
+          "identity": "cli:restore"
+        }
+      ],
+      "aliases": [
+        "cli:restore"
+      ],
+      "capability": "tier-c",
+      "preset_class": "pass",
+      "preset_sharded_verdict": "pass",
+      "preset_evidence": {
+        "tier": "C",
+        "operation": "restore",
+        "status": "pass",
+        "wall_seconds": 2.468,
+        "bytes": 257484423
+      },
+      "preset_reason": "measured end to end by Tier C (restore); not the HTTP endpoint of the same name",
+      "case_definition_sha256": "223430a3369b1c6cf66c479eabf1bfd31d9f8544cdd6f73aeaec2ede12c3dbd5"
+    },
+    {
+      "id": "x-cli-verify",
+      "kind": "operation",
+      "section": null,
+      "name": "cli:verify",
+      "matrix_id": null,
+      "surfaces": [
+        "cli"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cli.md",
+          "ref": "## verify",
+          "identity": "cli:verify"
+        }
+      ],
+      "aliases": [
+        "cli:verify"
+      ],
+      "capability": "tier-c",
+      "preset_class": "pass",
+      "preset_sharded_verdict": "pass",
+      "preset_evidence": {
+        "tier": "C",
+        "operation": "verify_data_dir",
+        "status": "pass",
+        "wall_seconds": 4.7,
+        "bytes": 257566343
+      },
+      "preset_reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name",
+      "case_definition_sha256": "8919125a9179f8bf075d691e13ee84f40aad320cf985fc876897a8de64206d73"
     },
     {
       "id": "x-cypher-allshortestpaths",

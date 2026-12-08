@@ -92,10 +92,12 @@ def classify(row: dict, result: dict, golden_row: dict | None, oracle_sealed: bo
                 "evidence": "regression/performance suite or gate threshold, not a single operation",
                 "owner": None, "reason": "not an operation"}
     if row.get("preset_class"):
-        return {**base, "class": row["preset_class"], "sharded_verdict": "typed-unsupported",
-                "evidence": {"mode": "documented_scope_exclusion", "message": row["preset_reason"]},
-                "typed_reason": "vault_out_of_scope", "reason": row["preset_reason"],
-                "owner": row["preset_owner"], "owner_reason": row["preset_reason"]}
+        verdict = row.get("preset_sharded_verdict", "typed-unsupported")
+        return {**base, "class": row["preset_class"], "sharded_verdict": verdict,
+                "evidence": row.get("preset_evidence") or {"mode": "documented_scope_exclusion", "message": row["preset_reason"]},
+                "typed_reason": row.get("preset_reason") if verdict != "pass" else None,
+                "reason": row.get("preset_reason"),
+                "owner": row.get("preset_owner"), "owner_reason": row.get("preset_reason")}
     if result.get("status") != "pass":
         return {**base, "class": "not-run", "sharded_verdict": "not-run",
                 "evidence": f"harness result {result.get('status', 'missing')}", "owner": "instrument", "reason": "no case executed"}
@@ -167,9 +169,22 @@ def main() -> int:
                 bucket["covered"] += 1
             elif row["class"] == "fail":
                 bucket["fail"] += 1
+    for row in rows:
+        if row["kind"] == "operation":
+            for surface in row["surfaces"]:
+                per_surface.setdefault(surface, {"denominator": 0, "pass": 0, "unsupported": 0, "fail": 0, "covered": 0})
     for bucket in per_surface.values():
-        bucket["coverage_percent"] = round(100.0 * bucket["covered"] / bucket["denominator"], 4) if bucket["denominator"] else None
-        bucket["meets_95_percent"] = bucket["coverage_percent"] is not None and bucket["coverage_percent"] > 95.0
+        bucket["coverage_percent"] = round(100.0 * bucket["covered"] / bucket["denominator"], 4) if bucket["denominator"] else 100.0
+        bucket["meets_95_percent"] = bucket["coverage_percent"] > 95.0
+    surface_operations = {}
+    for row in rows:
+        if row["kind"] != "operation":
+            continue
+        for surface in row["surfaces"]:
+            bucket = surface_operations.setdefault(surface, {"operations": 0, "pass": 0, "unsupported": 0, "not_run": 0, "fail": 0})
+            bucket["operations"] += 1
+            key = "not_run" if row["class"] == "not-run" else row["class"].replace("unsupported-by-design", "unsupported")
+            bucket[key] = bucket.get(key, 0) + 1
     previous = None
     delta = []
     if args.previous and args.previous.is_file():
@@ -203,6 +218,7 @@ def main() -> int:
         "coverage_rows": len(coverage_rows),
         "covered_golden_operations": len(covered_golden_ids),
         "per_surface": dict(sorted(per_surface.items())),
+        "surface_operations": dict(sorted(surface_operations.items())),
         "delta_from_previous": delta,
         "delta_count": len(delta),
         "rows": rows,

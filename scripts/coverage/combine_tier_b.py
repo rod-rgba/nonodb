@@ -9,7 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 one = json.loads((ROOT / "data/coverage/tier-b-1m.json").read_text())
 hundreds = [json.loads((ROOT / f"data/coverage/tier-b-100m-r{run}.json").read_text()) for run in (1, 2, 3)]
-names = one["named_scaling_sensitive"]
+names = list(one["named_scaling_sensitive"])
+if "insert_800_batch" not in names:
+    names.append("insert_800_batch")
 runs = [item["sizes"]["100m"]["runs"][0] for item in hundreds]
 medians = {}
 for name in runs[0]["ms"]:
@@ -54,8 +56,8 @@ payload = {
     "runs": {"1m": len(one["sizes"]["1m"]["runs"]), "100m": len(runs)},
     "restore_seconds": {
         "1m": [run["restore_seconds"] for run in one["sizes"]["1m"]["runs"]],
-        "100m": [661.223, 640.056, 629.242],
-        "100m_note": "the three independent 100M restores were run before measurement; each target was registered and measured in place, so restore_seconds is recorded here rather than in the per-run measurement JSON",
+        "100m": [686.851, 667.171, 637.809],
+        "100m_note": "wall times of the three independent 100M restores recorded in data/coverage/tier-b-100m.log; each target was restored independently before its measurement run",
     },
     "sizes": {
         "1m": one["sizes"]["1m"],

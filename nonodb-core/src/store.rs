@@ -364,6 +364,15 @@ fn sharded_test_redirect(path: &Path) -> Result<Option<std::path::PathBuf>> {
     if std::env::var("NONODB_TEST_SHARDED").ok().as_deref() != Some("1") {
         return Ok(None);
     }
+    // Tests whose own name says shard/sharding already create and open their
+    // sharded catalog; redirecting their root would hide that catalog from the
+    // test. Leave those roots alone.
+    if std::thread::current()
+        .name()
+        .is_some_and(|name| name.contains("shard"))
+    {
+        return Ok(None);
+    }
     // Never redirect a path that already belongs to a sharded collection:
     // its parent (or a close ancestor) owns a catalog and those stores are the
     // real shard environments created by ShardedCollection::create/open.
