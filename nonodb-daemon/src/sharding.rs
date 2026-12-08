@@ -206,24 +206,6 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "cursors",
             reason: "aggregate_cursor_needs_catalog_resume_token",
         },
-        "create_text_index"
-        | "drop_text_index"
-        | "list_text_indexes"
-        | "create_fuzzy_index"
-        | "drop_fuzzy_index"
-        | "list_fuzzy_indexes"
-        | "create_vector_index"
-        | "drop_vector_index"
-        | "list_vector_indexes"
-        | "reindex"
-        | "search"
-        | "search_all"
-        | "fuzzy"
-        | "vector_search"
-        | "hybrid_search" => UnsupportedSpec {
-            group: "search",
-            reason: "merge_or_recall_semantics_undefined",
-        },
         "set_collection_events"
         | "get_collection_events"
         | "create_subscription"
@@ -1026,6 +1008,82 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             }
             json!({ "indexes": list })
         }
+        Request::CreateTextIndex { field, .. } => {
+            collection.create_text_index(field)?;
+            json!({"created": field})
+        }
+        Request::DropTextIndex { field, .. } => {
+            json!({"dropped": collection.drop_text_index(field)?})
+        }
+        Request::ListTextIndexes { .. } => json!({"text_indexes": collection.list_text_indexes()?}),
+        Request::CreateFuzzyIndex { field, .. } => {
+            collection.create_fuzzy_index(field)?;
+            json!({"created": field})
+        }
+        Request::DropFuzzyIndex { field, .. } => {
+            json!({"dropped": collection.drop_fuzzy_index(field)?})
+        }
+        Request::ListFuzzyIndexes { .. } => {
+            json!({"fuzzy_indexes": collection.list_fuzzy_indexes()?})
+        }
+        Request::CreateVectorIndex {
+            field,
+            dims,
+            metric,
+            ..
+        } => {
+            collection.create_vector_index(field, *dims, metric.unwrap_or_default())?;
+            json!({"created": field})
+        }
+        Request::DropVectorIndex { field, .. } => {
+            json!({"dropped": collection.drop_vector_index(field)?})
+        }
+        Request::ListVectorIndexes { .. } => {
+            let list: Vec<Value> = collection
+                .list_vector_indexes()?
+                .into_iter()
+                .map(|d| {
+                    json!({"field": d.field, "dims": d.dims, "metric": d.metric.as_str(),
+                       "format": d.format, "ann": d.ann})
+                })
+                .collect();
+            json!({"vector_indexes": list})
+        }
+        Request::VectorSearch {
+            field,
+            vector,
+            filter,
+            skip,
+            limit,
+            ..
+        } => {
+            json!({"results": collection.vector_search(field, vector, filter, *skip, *limit)?})
+        }
+        Request::Search {
+            field,
+            query,
+            filter,
+            skip,
+            limit,
+            ..
+        } => {
+            json!({"results": collection.search(field, query, filter, *skip, *limit)?})
+        }
+        Request::Fuzzy {
+            field,
+            query,
+            max_distance,
+            filter,
+            limit,
+            ..
+        } => {
+            let distance = max_distance.unwrap_or(2);
+            json!({"results": collection.fuzzy_search(field, query, distance, filter, *limit)?})
+        }
+        Request::HybridSearch { options, .. } => collection.hybrid_search(options.clone())?,
+        Request::SearchAll { request } => serde_json::to_value(collection.search_all(request)?)
+            .map_err(nonodb_core::Error::from)?,
+        Request::Reindex { .. } => collection.reindex()?,
         Request::GetGraph { .. } => json!({ "graph": collection.get_graph()? }),
         Request::Traverse { options, .. } => collection.graph_traverse(options.clone())?,
         Request::ShortestPath { options, .. } => collection.graph_shortest_path(options.clone())?,

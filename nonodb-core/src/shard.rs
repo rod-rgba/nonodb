@@ -19,9 +19,12 @@ use crate::columnar::Settings as ColumnarSettings;
 use crate::cypher::CypherOptions;
 use crate::error::{Error, Result};
 use crate::graph::{
-    AllShortestPathsOptions, GraphAlgorithmOptions, GraphDef, GraphMatchOptions, NeighborsOptions,
-    ShortestPathOptions, TraverseOptions,
+    AllShortestPathsOptions, GraphAlgorithmOptions, GraphDef, GraphMatchOptions, HybridOptions,
+    NeighborsOptions, ShortestPathOptions, TraverseOptions,
 };
+use crate::search::{SearchIndexDef, SearchKind};
+use crate::search_all::SearchAllRequest;
+use crate::vector::{VectorDef, VectorMetric};
 use crate::{
     FindAndModifyOptions, FindAndModifyOutcome, FindQuery, HistoryEntry, IndexSpec, LookupStats,
     Store, MAX_LOOKUP_RESPONSE_BYTES, MAX_LOOKUP_VALUES,
@@ -2174,6 +2177,283 @@ impl ShardedCollection {
         self.collection(self.shard_for(&id))?.delete(filter, multi)
     }
 
+    pub fn create_text_index(&self, field: &str) -> Result<()> {
+        for collection in &self.collections {
+            collection.create_text_index(field)?;
+        }
+        Ok(())
+    }
+
+    pub fn drop_text_index(&self, field: &str) -> Result<bool> {
+        let mut dropped = false;
+        for collection in &self.collections {
+            dropped |= collection.drop_text_index(field)?;
+        }
+        Ok(dropped)
+    }
+
+    pub fn list_text_indexes(&self) -> Result<Vec<String>> {
+        let mut names: Vec<String> = Vec::new();
+        for collection in &self.collections {
+            for name in collection.list_text_indexes()? {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    pub fn create_fuzzy_index(&self, field: &str) -> Result<()> {
+        for collection in &self.collections {
+            collection.create_fuzzy_index(field)?;
+        }
+        Ok(())
+    }
+
+    pub fn drop_fuzzy_index(&self, field: &str) -> Result<bool> {
+        let mut dropped = false;
+        for collection in &self.collections {
+            dropped |= collection.drop_fuzzy_index(field)?;
+        }
+        Ok(dropped)
+    }
+
+    pub fn list_fuzzy_indexes(&self) -> Result<Vec<String>> {
+        let mut names: Vec<String> = Vec::new();
+        for collection in &self.collections {
+            for name in collection.list_fuzzy_indexes()? {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    pub fn create_vector_index(
+        &self,
+        field: &str,
+        dims: usize,
+        metric: VectorMetric,
+    ) -> Result<()> {
+        for collection in &self.collections {
+            collection.create_vector_index(field, dims, metric)?;
+        }
+        Ok(())
+    }
+
+    pub fn drop_vector_index(&self, field: &str) -> Result<bool> {
+        let mut dropped = false;
+        for collection in &self.collections {
+            dropped |= collection.drop_vector_index(field)?;
+        }
+        Ok(dropped)
+    }
+
+    pub fn list_vector_indexes(&self) -> Result<Vec<VectorDef>> {
+        let mut defs: Vec<VectorDef> = Vec::new();
+        for collection in &self.collections {
+            for def in collection.list_vector_indexes()? {
+                if !defs.iter().any(|existing| existing.field == def.field) {
+                    defs.push(def);
+                }
+            }
+        }
+        defs.sort_by(|left, right| left.field.cmp(&right.field));
+        Ok(defs)
+    }
+
+    pub fn create_search_index(&self, def: &SearchIndexDef) -> Result<()> {
+        for collection in &self.collections {
+            collection.create_search_index(def)?;
+        }
+        Ok(())
+    }
+
+    pub fn drop_search_index(&self, kind: SearchKind, name: &str) -> Result<bool> {
+        let mut dropped = false;
+        for collection in &self.collections {
+            dropped |= collection.drop_search_index(kind, name)?;
+        }
+        Ok(dropped)
+    }
+
+    pub fn search(
+        &self,
+        field: &str,
+        query: &str,
+        filter: &Value,
+        skip: usize,
+        limit: Option<usize>,
+    ) -> Result<Vec<Value>> {
+        let take = limit.map(|value| skip.saturating_add(value));
+        let mut rows = Vec::new();
+        for collection in &self.collections {
+            rows.extend(collection.search(field, query, filter, 0, take)?);
+        }
+        rows.sort_by(|left, right| {
+            let a = left.get("_score").and_then(Value::as_f64).unwrap_or(0.0);
+            let b = right.get("_score").and_then(Value::as_f64).unwrap_or(0.0);
+            b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let skip = skip.min(rows.len());
+        rows.drain(..skip);
+        if let Some(limit) = limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+
+    pub fn fuzzy_search(
+        &self,
+        field: &str,
+        query: &str,
+        max_distance: usize,
+        filter: &Value,
+        limit: Option<usize>,
+    ) -> Result<Vec<Value>> {
+        let mut rows = Vec::new();
+        for collection in &self.collections {
+            rows.extend(collection.fuzzy_search(field, query, max_distance, filter, limit)?);
+        }
+        rows.sort_by(|left, right| {
+            let a = left
+                .get("_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MAX);
+            let b = right
+                .get("_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MAX);
+            a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        if let Some(limit) = limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+
+    pub fn vector_search(
+        &self,
+        field: &str,
+        query: &[f32],
+        filter: &Value,
+        skip: usize,
+        limit: Option<usize>,
+    ) -> Result<Vec<Value>> {
+        let take = limit.map(|value| skip.saturating_add(value));
+        let mut rows = Vec::new();
+        for collection in &self.collections {
+            rows.extend(collection.vector_search(field, query, filter, 0, take)?);
+        }
+        rows.sort_by(|left, right| {
+            let a = left
+                .get("_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MAX);
+            let b = right
+                .get("_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MAX);
+            a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let skip = skip.min(rows.len());
+        rows.drain(..skip);
+        if let Some(limit) = limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+
+    pub fn hybrid_search(&self, options: HybridOptions) -> Result<Value> {
+        let limit = options.limit;
+        let mut merged =
+            self.fan_out_graph(|collection| collection.hybrid_search(options.clone()))?;
+        if let Some(items) = merged.get_mut("items").and_then(Value::as_array_mut) {
+            items.sort_by(|left, right| {
+                let a = left.get("score").and_then(Value::as_f64).unwrap_or(0.0);
+                let b = right.get("score").and_then(Value::as_f64).unwrap_or(0.0);
+                b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            items.truncate(limit);
+        }
+        Ok(merged)
+    }
+
+    pub fn search_all(&self, request: &SearchAllRequest) -> Result<crate::SearchAllResponse> {
+        let limit = request.limit.unwrap_or(10).min(1000);
+        let mut per_shard = request.clone();
+        per_shard.skip = 0;
+        per_shard.limit = Some(request.skip.saturating_add(limit));
+        let mut results = Vec::new();
+        let mut sources: Vec<String> = Vec::new();
+        let mut candidate_count = 0usize;
+        let mut mode = request.mode;
+        let mut rrf_k = 0usize;
+        for collection in &self.collections {
+            let rtxn = collection.env().read_txn()?;
+            let out = collection.search_all_in(&rtxn, &per_shard)?;
+            rtxn.commit()?;
+            mode = out.mode;
+            rrf_k = out.rrf_k;
+            candidate_count = candidate_count.saturating_add(out.candidate_count);
+            for source in out.sources {
+                if !sources.contains(&source) {
+                    sources.push(source);
+                }
+            }
+            results.extend(out.results);
+        }
+        results.sort_by(|left, right| {
+            let a = left
+                .get("_score")
+                .and_then(Value::as_f64)
+                .or_else(|| left.get("score").and_then(Value::as_f64))
+                .unwrap_or(0.0);
+            let b = right
+                .get("_score")
+                .and_then(Value::as_f64)
+                .or_else(|| right.get("score").and_then(Value::as_f64))
+                .unwrap_or(0.0);
+            b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let mut seen = HashSet::new();
+        results.retain(|row| {
+            let key = row
+                .get("_id")
+                .map(Value::to_string)
+                .unwrap_or_else(|| row.to_string());
+            seen.insert(key)
+        });
+        let skip = request.skip.min(results.len());
+        results.drain(..skip);
+        results.truncate(limit);
+        sources.sort();
+        Ok(crate::SearchAllResponse {
+            results,
+            mode,
+            rrf_k,
+            candidate_count,
+            sources,
+        })
+    }
+
+    pub fn reindex(&self) -> Result<Value> {
+        let mut total = 0usize;
+        for collection in &self.collections {
+            let report = collection.reindex()?;
+            total = total
+                .saturating_add(report.secondary.len())
+                .saturating_add(report.text.len())
+                .saturating_add(report.fuzzy.len())
+                .saturating_add(report.vector.len());
+        }
+        Ok(json!({"reindexed": total}))
+    }
+
     pub fn get_graph(&self) -> Result<Option<GraphDef>> {
         for collection in &self.collections {
             if let Some(mut def) = collection.get_graph()? {
@@ -2474,6 +2754,28 @@ fn merge_graph_values(values: Vec<Value>) -> Value {
                 arrays.extend(items);
             }
         }
+    } else if values
+        .iter()
+        .all(|value| value.get("items").is_some_and(Value::is_array))
+    {
+        let mut items = Vec::new();
+        let mut nodes = 0u64;
+        let mut edges = 0u64;
+        let mut truncated = false;
+        for value in &values {
+            if let Some(Value::Array(part)) = value.get("items") {
+                items.extend(part.iter().cloned());
+            }
+            nodes += value.get("nodes").and_then(Value::as_u64).unwrap_or(0);
+            edges += value.get("edges").and_then(Value::as_u64).unwrap_or(0);
+            truncated |= value
+                .get("truncated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+        }
+        let mut seen = HashSet::new();
+        items.retain(|item| seen.insert(item.to_string()));
+        return json!({"items": items, "nodes": nodes, "edges": edges, "truncated": truncated});
     } else {
         return values.into_iter().next().unwrap_or(Value::Null);
     }

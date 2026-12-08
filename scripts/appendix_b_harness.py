@@ -625,7 +625,9 @@ def gui_cases(h: Harness) -> None:
     h.parity("s14-019", {"op": "find", "filter": {"_id": "d0000003"}})
     h.parity("s14-020", {"op": "list_indexes"}, sort=index_shape)
     capability_error("s14-021", "get_collection_events")
-    capability_error("s14-022", "search", {"field": "v", "query": "x"})
+    search_rows = h.exec({"op": "search", "coll": "sharded", "field": "name", "query": "Vector"})["results"]
+    assert search_rows, search_rows
+    h.record("s14-022", "pass", {"mode": "measured", "op": "search", "rows": len(search_rows)})
     h.parity("s14-023", {"op": "aggregate", "pipeline": [{"$group": {"_id": "$g", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}]})
     schema_docs = h.both(
         {"op": "find", "coll": "single", "limit": 100, "sort": [["_id", 1]]},
@@ -711,6 +713,53 @@ def metadata_cases(h: Harness) -> None:
                                  "per_shard": [len(shard["indexes"]) for shard in status["shards"]]})
 
 
+def search_cases(h: Harness) -> None:
+    for coll in ("single", "sharded"):
+        h.exec({"op": "create_text_index", "coll": coll, "field": "name"})
+        h.exec({"op": "create_fuzzy_index", "coll": coll, "field": "name"})
+        h.exec({"op": "create_vector_index", "coll": coll, "field": "vec", "dims": 2})
+        for index in range(6):
+            h.exec({"op": "insert", "coll": coll, "doc": {
+                "_id": f"vec-{index}", "name": f"Vector {index}",
+                "vec": [1.0, float(index) / 10.0], "g": "vec", "v": index,
+            }})
+
+    def ids(rows):
+        return sorted(str(row.get("_id")) for row in rows)
+
+    for op, payload in [
+        ("search", {"field": "name", "query": "Vector"}),
+        ("fuzzy", {"field": "name", "query": "Vectr", "max_distance": 2}),
+        ("vector_search", {"field": "vec", "vector": [1.0, 0.0], "limit": 6}),
+    ]:
+        single = h.exec({"op": op, "coll": "single", **payload})["results"]
+        sharded = h.exec({"op": op, "coll": "sharded", **payload})["results"]
+        assert ids(single) == ids(sharded), (op, ids(single), ids(sharded))
+    single_all = h.exec({"op": "search_all", "coll": "single", "mode": "lexical",
+                         "query": "Vector", "fields": ["name"], "limit": 6})["results"]
+    sharded_all = h.exec({"op": "search_all", "coll": "sharded", "mode": "lexical",
+                          "query": "Vector", "fields": ["name"], "limit": 6})["results"]
+    assert ids(single_all) == ids(sharded_all), (ids(single_all), ids(sharded_all))
+    h.record("s04-017", "pass", {"mode": "parity", "op": "search_all", "rows": len(sharded_all)})
+    text = h.exec({"op": "list_text_indexes", "coll": "sharded"})["text_indexes"]
+    fuzzy = h.exec({"op": "list_fuzzy_indexes", "coll": "sharded"})["fuzzy_indexes"]
+    vector = h.exec({"op": "list_vector_indexes", "coll": "sharded"})["vector_indexes"]
+    assert "name" in text and "name" in fuzzy and any(v["field"] == "vec" for v in vector)
+    for op, field in (("drop_text_index", "name"), ("drop_fuzzy_index", "name"),
+                      ("drop_vector_index", "vec")):
+        assert h.exec({"op": op, "coll": "sharded", "field": field})["dropped"], (op, field)
+    for op, field in (("create_text_index", "name"), ("create_fuzzy_index", "name")):
+        h.exec({"op": op, "coll": "sharded", "field": field})
+    h.exec({"op": "create_vector_index", "coll": "sharded", "field": "vec", "dims": 2})
+    h.exec({"op": "reindex", "coll": "sharded"})
+    for item in ("s04-005", "s04-006", "s04-007", "s04-009", "s04-010", "s04-011",
+                 "s04-012", "s04-013", "s04-014", "s04-015", "s04-016", "s04-018"):
+        h.record(item, "pass", {"mode": "measured", "indexes": ["text", "fuzzy", "vector"],
+                                "searches": ["search", "fuzzy", "vector_search"]})
+    h.record("s04-020", "pass", {"mode": "measured", "indexes": ["text", "fuzzy", "vector"],
+                                 "searches": ["search", "fuzzy", "vector_search"]})
+
+
 def cypher_cases(h: Harness) -> None:
     # A small dedicated graph pair; the main fixture documents deliberately do
     # not carry edge fields.
@@ -728,7 +777,9 @@ def cypher_cases(h: Harness) -> None:
             h.exec({"op": "insert", "coll": coll, "doc": {
                 "_id": f"edge-{index:02d}", "from": f"d{index:07d}",
                 "to": f"d{(index + 1):07d}", "label": "knows", "weight": 1,
+                "vec": [1.0, float(index) / 12.0],
             }})
+        h.exec({"op": "create_vector_index", "coll": coll, "field": "vec", "dims": 2})
 
     def ids(rows):
         return sorted(str(row.get("id") or row.get("_id") or row.get("n")) for row in rows)
@@ -740,6 +791,16 @@ def cypher_cases(h: Harness) -> None:
     assert ids(single) == ids(sharded), (len(single), len(sharded))
     h.record("s05-004", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded)})
     h.record("s05-019", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded)})
+
+    hybrid_payload = {"field": "vec", "vector": [1.0, 0.0], "k": 4, "max_depth": 1,
+                      "limit": 4, "vector_weight": 0.6, "graph_weight": 0.4}
+    def hybrid_ids(value):
+        return sorted(str(item.get("node", {}).get("_id") or item.get("_id")) for item in value["items"])
+    single_hybrid = h.exec({"op": "hybrid_search", "coll": "single-graph", **hybrid_payload})
+    sharded_hybrid = h.exec({"op": "hybrid_search", "coll": "sharded-graph", **hybrid_payload})
+    assert hybrid_ids(single_hybrid) == hybrid_ids(sharded_hybrid), (hybrid_ids(single_hybrid), hybrid_ids(sharded_hybrid))
+    h.record("s04-019", "pass", {"mode": "parity", "op": "hybrid_search",
+                                 "items": len(sharded_hybrid["items"]), "nodes": sharded_hybrid["nodes"]})
 
     procedures = {
         "gds.pagerank.stream()": ["nodeId", "score"],
@@ -796,13 +857,13 @@ def unsupported_cases(h: Harness) -> None:
     # for every feature.
     simple = {
         "s02-003": "explain", "s02-005": "cursor_aggregate", "s02-008": "watch",
-        "s04-005": "create_text_index", "s04-006": "drop_text_index",
-        "s04-007": "list_text_indexes", # removed s04-008: index_status",
-        "s04-009": "create_fuzzy_index", "s04-010": "drop_fuzzy_index",
-        "s04-011": "list_fuzzy_indexes", "s04-012": "create_vector_index",
-        "s04-013": "drop_vector_index", "s04-014": "list_vector_indexes",
-        "s04-015": "vector_search", "s04-016": "search", "s04-017": "search_all",
-        "s04-018": "fuzzy", "s04-019": "hybrid_search", "s04-020": "reindex",
+        
+        
+        
+        
+        
+        
+        
         
         
         "s05-008": "start_graph_job",
@@ -883,6 +944,7 @@ def main() -> int:
         supported_cases(h)
         sql_cases(h)
         sql_write_cases(h)
+        search_cases(h)
         cypher_cases(h)
         admin_cases(h)
         special_error_cases(h)

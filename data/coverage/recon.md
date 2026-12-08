@@ -46,3 +46,9 @@
 - `nonodb-daemon/src/sharding.rs`: SQL/explain and read-graph operations removed from the P0 unsupported matrix; graph reads and set/drop/reindex wired through `try_execute`.
 - `nonodb-core/src/collection.rs`: self-graph definitions (nodes and edges in one collection) are accepted.
 - `scripts/appendix_b_harness.py`: real SQL SELECT/EXPLAIN/write probes and Cypher + seven GDS probes on the sharded collection; no `sharding_capability` expected-error for these rows.
+
+## Search repair group
+
+- `nonodb-core/src/shard.rs`: text/fuzzy/vector create/drop/list fan-out, BM25/fuzzy/vector top-K merge, unified `search_all` RRF merge, hybrid vector+graph merge and limit, reindex fan-out.
+- `nonodb-daemon/src/sharding.rs`: search/index/reindex requests routed through sharded collections; removed from typed-unsupported matrix.
+- `scripts/appendix_b_harness.py`: standard-vs-sharded text, fuzzy, vector, `search_all`, hybrid and index lifecycle parity, including drop/recreate/reindex.
