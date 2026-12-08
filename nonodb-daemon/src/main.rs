@@ -2806,6 +2806,11 @@ async fn watch_stream_inner(
     if let Err(err) = sharding::preflight_request(&state.store, &req) {
         return respond(Err(err)).into_response();
     }
+    match sharding::try_execute(&state.store, &req) {
+        Ok(Some(value)) => return respond(Ok(value)).into_response(),
+        Ok(None) => {}
+        Err(err) => return respond(Err(err)).into_response(),
+    }
     let audit_needed = state.audit.as_ref().is_some_and(|audit| audit.log_reads());
     let audit_op = req.op_name();
     let audit_collections: Vec<String> = req.collections();
@@ -3267,6 +3272,11 @@ async fn exec_inner(
             None,
         );
         return respond(Err(err));
+    }
+    match sharding::try_execute(&state.store, &req) {
+        Ok(Some(value)) => return respond(Ok(value)),
+        Ok(None) => {}
+        Err(err) => return respond(Err(err)),
     }
     if let Err(err) = authorize_graph_edges(&state.store, &principal, &req, &database) {
         audit_denied(
@@ -3967,7 +3977,32 @@ async fn exec_inner(
             };
             let kind = prepared.kind();
             let collection = prepared.collection().to_string();
-            let response = if !prepared.is_read_only() {
+            let sharded = match state.store.sharded_catalog(&collection) {
+                Ok(value) => value.is_some(),
+                Err(error) => return respond(Err(ApiError::from(error))),
+            };
+            let response = if sharded {
+                let store = state.store.clone();
+                let root = store.env().path().to_path_buf();
+                let name = collection.clone();
+                let params = params.clone();
+                let prepared = prepared.clone();
+                let joined = tokio::task::spawn_blocking(move || {
+                    let sc = crate::sharding::cached_sharded(&root, &name)?;
+                    if prepared.is_read_only() {
+                        prepared
+                            .execute_sharded(&sc, &params)
+                            .map(|rows| json!({ "results": rows }))
+                            .map_err(ApiError::from)
+                    } else {
+                        prepared
+                            .execute_write_sharded(&sc, &params)
+                            .map(|result| json!({ "results": [result] }))
+                            .map_err(ApiError::from)
+                    }
+                });
+                read_result(joined).await
+            } else if !prepared.is_read_only() {
                 submit_write(
                     &state,
                     WriteReq::Sql { query, params },
@@ -4006,9 +4041,28 @@ async fn exec_inner(
         Request::ExplainSql { query, params } => {
             let store = state.store.clone();
             let auth = vault_auth.clone();
+            let collection = match nonodb_core::sql::collection_name(&query) {
+                Ok(value) => value,
+                Err(error) => return respond(Err(ApiError::from(error))),
+            };
+            let sharded = match store.sharded_catalog(&collection) {
+                Ok(value) => value.is_some(),
+                Err(error) => return respond(Err(ApiError::from(error))),
+            };
+            if sharded {
+                let root = store.env().path().to_path_buf();
+                let joined = tokio::task::spawn_blocking(move || {
+                    let prepared =
+                        nonodb_core::sql::PreparedSql::parse(&query).map_err(ApiError::from)?;
+                    let sc = crate::sharding::cached_sharded(&root, &collection)?;
+                    prepared
+                        .explain_sharded(&sc, &params)
+                        .map_err(ApiError::from)
+                });
+                return read_result(joined).await;
+            }
             let joined = tokio::task::spawn_blocking(move || {
-                let coll = nonodb_core::sql::collection_name(&query)?;
-                let c = read_collection(&store, &coll, auth.as_ref())?;
+                let c = read_collection(&store, &collection, auth.as_ref())?;
                 reject_vault_read(&c, auth.as_ref(), "SQL explain")?;
                 Ok::<Value, ApiError>(nonodb_core::sql::explain(&c, &query, &params)?)
             });

@@ -8877,11 +8877,8 @@ impl<'e> Collection<'e> {
     pub fn set_graph(&self, mut def: GraphDef) -> Result<GraphDef> {
         def.node_collection = self.name.clone();
         def.validate()?;
-        if def.node_collection == def.edge_collection {
-            return Err(Error::Query(
-                "graph node and edge collections must differ".into(),
-            ));
-        }
+        // A self-graph (nodes and edges in the same document collection) is
+        // valid; edge documents simply also appear as nodes.
         let mut wtxn = self.write_txn()?;
         self.set_graph_txn(&mut wtxn, &def)?;
         wtxn.commit()?;

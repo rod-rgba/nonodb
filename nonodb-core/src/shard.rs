@@ -16,7 +16,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::columnar::Settings as ColumnarSettings;
+use crate::cypher::CypherOptions;
 use crate::error::{Error, Result};
+use crate::graph::{
+    AllShortestPathsOptions, GraphAlgorithmOptions, GraphDef, GraphMatchOptions, NeighborsOptions,
+    ShortestPathOptions, TraverseOptions,
+};
 use crate::{
     FindAndModifyOptions, FindAndModifyOutcome, FindQuery, HistoryEntry, IndexSpec, LookupStats,
     Store, MAX_LOOKUP_RESPONSE_BYTES, MAX_LOOKUP_VALUES,
@@ -1032,7 +1037,7 @@ impl ShardedCollection {
         self.route_shard(id)
     }
 
-    fn collection(&self, shard: usize) -> Result<&crate::Collection<'static>> {
+    pub fn collection(&self, shard: usize) -> Result<&crate::Collection<'static>> {
         Ok(&self.collections[shard])
     }
 
@@ -2168,6 +2173,82 @@ impl ShardedCollection {
         };
         self.collection(self.shard_for(&id))?.delete(filter, multi)
     }
+
+    pub fn get_graph(&self) -> Result<Option<GraphDef>> {
+        for collection in &self.collections {
+            if let Some(mut def) = collection.get_graph()? {
+                def.node_collection = self.catalog.name.clone();
+                def.edge_collection = self.catalog.name.clone();
+                return Ok(Some(def));
+            }
+        }
+        Ok(None)
+    }
+
+    pub fn set_graph(&mut self, def: GraphDef) -> Result<Value> {
+        let mut local = def.clone();
+        local.node_collection = SHARD_COLLECTION.to_string();
+        local.edge_collection = SHARD_COLLECTION.to_string();
+        for collection in &self.collections {
+            collection.set_graph(local.clone())?;
+        }
+        Ok(json!({"graph": def, "shards": self.shard_count()}))
+    }
+
+    pub fn drop_graph(&self) -> Result<Value> {
+        let mut dropped = false;
+        for collection in &self.collections {
+            dropped |= collection.drop_graph()?;
+        }
+        Ok(json!({"dropped": dropped}))
+    }
+
+    pub fn reindex_graph(&self) -> Result<Value> {
+        let mut total = 0usize;
+        for collection in &self.collections {
+            total = total.saturating_add(collection.reindex_graph()?);
+        }
+        Ok(json!({"reindexed": total}))
+    }
+
+    pub fn graph_traverse(&self, options: TraverseOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_traverse(options.clone()))
+    }
+
+    pub fn graph_shortest_path(&self, options: ShortestPathOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_shortest_path(options.clone()))
+    }
+
+    pub fn graph_all_shortest_paths(&self, options: AllShortestPathsOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_all_shortest_paths(options.clone()))
+    }
+
+    pub fn graph_match(&self, options: GraphMatchOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_match(options.clone()))
+    }
+
+    pub fn graph_algorithm(&self, options: GraphAlgorithmOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_algorithm(options.clone()))
+    }
+
+    pub fn graph_neighbors(&self, options: NeighborsOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_neighbors(options.clone()))
+    }
+
+    pub fn graph_cypher(&self, options: CypherOptions) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_cypher(options.clone()))
+    }
+
+    fn fan_out_graph(
+        &self,
+        run: impl Fn(&crate::Collection<'_>) -> Result<Value>,
+    ) -> Result<Value> {
+        let mut values = Vec::with_capacity(self.collections.len());
+        for collection in &self.collections {
+            values.push(run(collection)?);
+        }
+        Ok(merge_graph_values(values))
+    }
 }
 
 fn unique_lookup_keys(values: &[Value]) -> usize {
@@ -2368,6 +2449,40 @@ fn merge_group_row(
         }
     }
     Ok(())
+}
+
+fn merge_graph_values(values: Vec<Value>) -> Value {
+    let mut arrays = Vec::new();
+    let columns = values
+        .first()
+        .and_then(|value| value.get("columns"))
+        .cloned()
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    let row_shape = !values.is_empty()
+        && values
+            .iter()
+            .all(|value| value.get("rows").is_some_and(Value::is_array));
+    if row_shape {
+        for value in &values {
+            if let Some(Value::Array(items)) = value.get("rows") {
+                arrays.extend(items.iter().cloned());
+            }
+        }
+    } else if values.iter().all(Value::is_array) {
+        for value in values {
+            if let Value::Array(items) = value {
+                arrays.extend(items);
+            }
+        }
+    } else {
+        return values.into_iter().next().unwrap_or(Value::Null);
+    }
+    let mut seen = HashSet::new();
+    arrays.retain(|item| seen.insert(item.to_string()));
+    if row_shape {
+        return json!({"columns": columns, "rows": arrays, "row_count": arrays.len(), "truncated": false});
+    }
+    Value::Array(arrays)
 }
 
 fn finalize_group_row(row: &mut Value, plans: &[GroupPlan]) -> Result<()> {

@@ -198,10 +198,6 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "multi_write",
             reason: "cross_shard_atomicity_not_wired",
         },
-        "sql" | "explain_sql" => UnsupportedSpec {
-            group: "sql",
-            reason: "sql_without_shard_key",
-        },
         "explain" => UnsupportedSpec {
             group: "explain",
             reason: "no_global_plan",
@@ -261,24 +257,13 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "streams",
             reason: "no_global_sequence",
         },
-        "set_graph"
-        | "drop_graph"
-        | "get_graph"
-        | "reindex_graph"
-        | "graph_rebuild_status"
+        "graph_rebuild_status"
         | "cancel_graph_rebuild"
         | "start_graph_job"
         | "graph_job_status"
         | "graph_job_result"
         | "cancel_graph_job"
-        | "export_graph_job"
-        | "traverse"
-        | "shortest_path"
-        | "all_shortest_paths"
-        | "graph_match"
-        | "graph_algorithm"
-        | "neighbors"
-        | "cypher" => UnsupportedSpec {
+        | "export_graph_job" => UnsupportedSpec {
             group: "graph",
             reason: "cross_shard_traversal",
         },
@@ -747,6 +732,26 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
         return Ok(Some(json!({ "builds": builds, "shards": shards })));
     }
 
+    if let Request::SetGraph { def, .. } = req {
+        let def = def.clone();
+        let value = mutate_sharded(
+            store,
+            coll,
+            move |collection| Ok(collection.set_graph(def)?),
+        )?;
+        return Ok(Some(value));
+    }
+    if matches!(req, Request::DropGraph { .. }) {
+        let value = mutate_sharded(store, coll, |collection| Ok(collection.drop_graph()?))?;
+        return Ok(Some(value));
+    }
+    if let Request::ReindexGraph { online, .. } = req {
+        if !*online {
+            let value = mutate_sharded(store, coll, |collection| Ok(collection.reindex_graph()?))?;
+            return Ok(Some(value));
+        }
+    }
+
     let collection = cached_sharded(store.env().path(), coll)?;
 
     let value = match req {
@@ -1021,6 +1026,16 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             }
             json!({ "indexes": list })
         }
+        Request::GetGraph { .. } => json!({ "graph": collection.get_graph()? }),
+        Request::Traverse { options, .. } => collection.graph_traverse(options.clone())?,
+        Request::ShortestPath { options, .. } => collection.graph_shortest_path(options.clone())?,
+        Request::Cypher { options, .. } => collection.graph_cypher(options.clone())?,
+        Request::AllShortestPaths { options, .. } => {
+            collection.graph_all_shortest_paths(options.clone())?
+        }
+        Request::GraphMatch { options, .. } => collection.graph_match(options.clone())?,
+        Request::GraphAlgorithm { options, .. } => collection.graph_algorithm(options.clone())?,
+        Request::Neighbors { options, .. } => collection.graph_neighbors(options.clone())?,
         _ => return Ok(None),
     };
     Ok(Some(value))
@@ -1451,13 +1466,11 @@ mod tests {
         // Keep this list aligned with the contract table. Adding a new group
         // without a test is a deliberate review failure.
         let cases = [
-            ("sql", "sql"),
             ("explain", "explain"),
             ("cursor_aggregate", "cursors"),
             ("search", "search"),
             ("watch", "events"),
             ("create_stream", "streams"),
-            ("traverse", "graph"),
             ("batch", "batch"),
         ];
         for (op, group) in cases {
@@ -1481,6 +1494,23 @@ mod tests {
         assert!(unsupported_for_op("get_collection_history").is_none());
         assert!(unsupported_for_op("list_collections").is_none());
         assert!(unsupported_for_op("sync").is_none());
+        for op in [
+            "sql",
+            "explain_sql",
+            "get_graph",
+            "traverse",
+            "shortest_path",
+            "cypher",
+            "all_shortest_paths",
+            "graph_match",
+            "graph_algorithm",
+            "neighbors",
+            "set_graph",
+            "drop_graph",
+            "reindex_graph",
+        ] {
+            assert!(unsupported_for_op(op).is_none(), "{op} must be wired");
+        }
         assert!(unsupported_for_op("insert").is_none());
         assert!(unsupported_for_op("find").is_none());
         assert!(unsupported_for_op("count").is_none());

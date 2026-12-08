@@ -37,3 +37,12 @@
 ## Reused, not reimplemented
 
 - Catalog creation/registration, shard routing, metadata guards, archive restore, backup, verify and compact all call the existing implementation listed above. The coverage code only enumerates, invokes, and records.
+
+## 95% goal — SQL/Cypher repair group (commit after ad8f767)
+
+- `nonodb-core/src/sql.rs`: `PreparedSql::execute_sharded`, `explain_sharded`, `execute_write_sharded`; `InsertSql::execute_sharded`, `UpdateSql::execute_sharded`, `DeleteSql::execute_sharded`, `shards_for_filter`.
+- `nonodb-core/src/shard.rs`: public `ShardedCollection::collection`; `get_graph`, `set_graph`, `drop_graph`, `reindex_graph`, `graph_traverse`, `graph_shortest_path`, `graph_all_shortest_paths`, `graph_match`, `graph_algorithm`, `graph_neighbors`, `graph_cypher`, `fan_out_graph`, `merge_graph_values`.
+- `nonodb-daemon/src/main.rs`: sharded SQL/EXPLAIN branch before the single-store reader; early `sharding::try_execute` for sharded requests.
+- `nonodb-daemon/src/sharding.rs`: SQL/explain and read-graph operations removed from the P0 unsupported matrix; graph reads and set/drop/reindex wired through `try_execute`.
+- `nonodb-core/src/collection.rs`: self-graph definitions (nodes and edges in one collection) are accepted.
+- `scripts/appendix_b_harness.py`: real SQL SELECT/EXPLAIN/write probes and Cypher + seven GDS probes on the sharded collection; no `sharding_capability` expected-error for these rows.

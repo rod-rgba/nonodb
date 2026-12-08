@@ -518,12 +518,19 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "sql_single_result_digest",
       "case_definition_sha256": "85b2e241ec60a07a10a307df02bed1618058897038fc58e34ceb496024023fd4",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "b434aeb6e2663ea68e402722abeda12fd392cfd9bd724af7adfcb7a2cba998b4",
-      "expected_single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+      "expected_evidence_sha256": "be5ba5aaa85e49e0680eb4839d909efa2cee5f16b273054d8e4462be5dc5cd09",
+      "expected_single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+      "expected_evidence": {
+        "mode": "measured",
+        "op": "sql",
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
+      }
     },
     {
       "id": "s03-003",
@@ -533,12 +540,19 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "sql_single_result_digest",
       "case_definition_sha256": "46a5e951baba07da639c2bd5a9d5644255b95a74b79d9a2b3346b30e7dd3f3fa",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "887f861643d2fc967919e30032b19cef9133a25ae6792c0fc683b94e77f1b506",
-      "expected_single_sha256": "da470b193b4c1d29e5adc1ee48aa1c7676410e78f12c01c18328c2be48d26242"
+      "expected_evidence_sha256": "a95e204119a01cc65bf7f155061ec203f46ca800375d7449e79d691cee21b11e",
+      "expected_single_sha256": "80b9f51dac43b85d5628070eb67b0080e6c885727ef47001ba55ca093ccf220d",
+      "expected_evidence": {
+        "mode": "measured",
+        "op": "explain_sql",
+        "sharded": true,
+        "shards": 3,
+        "single_sha256": "80b9f51dac43b85d5628070eb67b0080e6c885727ef47001ba55ca093ccf220d"
+      }
     },
     {
       "id": "s03-004",

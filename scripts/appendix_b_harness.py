@@ -588,7 +588,9 @@ def gui_cases(h: Harness) -> None:
     assert h.db._http.get("/readyz").status_code == 200
     h.unsupported("s14-002", {"op": "database_stats"})
     h.unsupported("s14-003", {"op": "database_stats"})
-    capability_error("s14-004", "sql", {"query": "SELECT COUNT(*) FROM sharded"})
+    sql_rows = h.exec({"op": "sql", "coll": "sharded", "query": "SELECT * FROM sharded LIMIT 5"})["results"]
+    assert len(sql_rows) == 5, sql_rows
+    h.record("s14-004", "pass", {"mode": "measured", "path": "/v1/exec", "op": "sql", "rows": len(sql_rows)})
     h.parity("s14-005", {"op": "find", "filter": {"_id": "d0000001"}})
     h.unsupported("s14-006", {"op": "map_info"})
     export_import = h.db._http.get("/v1/import")
@@ -603,7 +605,9 @@ def gui_cases(h: Harness) -> None:
     h.record("s14-009", "pass", {"mode": "http_expected_error", "path": "/v1/import", "body": imported.json()})
     capability_error("s14-010", "get_collection_events")
     h.unsupported("s14-011", {"op": "list_streams"})
-    capability_error("s14-012", "get_graph")
+    graph = h.exec({"op": "get_graph", "coll": "sharded-graph"})
+    assert graph.get("graph") is not None, graph
+    h.record("s14-012", "pass", {"mode": "measured", "op": "get_graph"})
     replication = h.db._http.get("/v1/replication/status")
     assert replication.status_code == 501, replication.text
     h.record("s14-013", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status", "body": replication.json()})
@@ -707,6 +711,75 @@ def metadata_cases(h: Harness) -> None:
                                  "per_shard": [len(shard["indexes"]) for shard in status["shards"]]})
 
 
+def cypher_cases(h: Harness) -> None:
+    # A small dedicated graph pair; the main fixture documents deliberately do
+    # not carry edge fields.
+    h.exec({"op": "create_collection", "coll": "single-graph", "profile": "standard"})
+    h.exec({"op": "create_collection", "coll": "sharded-graph", "profile": "columnar",
+            "sharded": {"shards": 3, "shard_key": "hash"}})
+    for coll in ("single-graph", "sharded-graph"):
+        h.exec({
+            "op": "set_graph", "coll": coll,
+            "def": {"node_collection": coll, "edge_collection": coll,
+                    "from_field": "from", "to_field": "to",
+                    "label_field": "label", "weight_field": "weight"},
+        })
+        for index in range(12):
+            h.exec({"op": "insert", "coll": coll, "doc": {
+                "_id": f"edge-{index:02d}", "from": f"d{index:07d}",
+                "to": f"d{(index + 1):07d}", "label": "knows", "weight": 1,
+            }})
+
+    def ids(rows):
+        return sorted(str(row.get("id") or row.get("_id") or row.get("n")) for row in rows)
+
+    single = h.exec({"op": "cypher", "coll": "single-graph",
+                     "query": "MATCH (n) RETURN n._id AS id"})["rows"]
+    sharded = h.exec({"op": "cypher", "coll": "sharded-graph",
+                      "query": "MATCH (n) RETURN n._id AS id"})["rows"]
+    assert ids(single) == ids(sharded), (len(single), len(sharded))
+    h.record("s05-004", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded)})
+    h.record("s05-019", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded)})
+
+    procedures = {
+        "gds.pagerank.stream()": ["nodeId", "score"],
+        "gds.degree.stream()": ["nodeId", "degree"],
+        "gds.connectedComponents.stream()": ["nodeId", "componentId", "size"],
+        "gds.nodeSimilarity.stream()": ["node1", "node2", "similarity"],
+        "gds.labelPropagation.stream()": ["nodeId", "label"],
+        "gds.kCore.stream()": ["nodeId", "core"],
+        "gds.degreeDistribution.stream()": ["degree", "count"],
+    }
+    for procedure, fields in procedures.items():
+        projection = ", ".join(fields)
+        result = h.exec({"op": "cypher", "coll": "sharded-graph",
+                         "query": f"CALL {procedure} YIELD {projection} RETURN {projection}"})
+        assert isinstance(result.get("rows"), list), (procedure, result)
+    h.record("s05-004", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded),
+                                 "gds_procedures": len(procedures)})
+
+def sql_write_cases(h: Harness) -> None:
+    for coll in ("single", "sharded"):
+        h.exec({"op": "sql", "query": f"INSERT INTO {coll} (_id, g, v) VALUES ('sql-row-1', 'sql', 1)"})
+        h.exec({"op": "sql", "query": f"UPDATE {coll} SET v = 2 WHERE _id = 'sql-row-1'"})
+        h.exec({"op": "sql", "query": f"DELETE FROM {coll} WHERE _id = 'sql-row-1'"})
+
+
+def sql_cases(h: Harness) -> None:
+    single = h.exec({"op": "sql", "query": "SELECT * FROM single WHERE _id = 'd0000001'"})["results"]
+    sharded = h.exec({"op": "sql", "query": "SELECT * FROM sharded WHERE _id = 'd0000001'"})["results"]
+    key = lambda row: str(row.get("_id"))
+    assert sorted(single, key=key) == sorted(sharded, key=key), "SQL SELECT differs on sharded"
+    h.record("s03-002", "pass", {"mode": "measured", "op": "sql", "rows": len(sharded),
+                                 "single_sha256": digest(single), "sharded_sha256": digest(sharded)})
+    single_plan = h.exec({"op": "explain_sql", "query": "SELECT * FROM single WHERE _id = 'd0000001'"})
+    plan = h.exec({"op": "explain_sql", "query": "SELECT * FROM sharded WHERE _id = 'd0000001'"})
+    assert plan.get("sharded") is True and plan.get("shards") == 3, plan
+    h.record("s03-003", "pass", {"mode": "measured", "op": "explain_sql",
+                                 "sharded": True, "shards": plan["shards"],
+                                 "single_sha256": digest(single_plan)})
+
+
 def unsupported_cases(h: Harness) -> None:
     metadata_cases(h)
     # Request shapes are intentionally minimal but valid for deserialization.
@@ -723,7 +796,6 @@ def unsupported_cases(h: Harness) -> None:
     # for every feature.
     simple = {
         "s02-003": "explain", "s02-005": "cursor_aggregate", "s02-008": "watch",
-        "s03-002": "sql", "s03-003": "explain_sql",
         "s04-005": "create_text_index", "s04-006": "drop_text_index",
         "s04-007": "list_text_indexes", # removed s04-008: index_status",
         "s04-009": "create_fuzzy_index", "s04-010": "drop_fuzzy_index",
@@ -731,14 +803,14 @@ def unsupported_cases(h: Harness) -> None:
         "s04-013": "drop_vector_index", "s04-014": "list_vector_indexes",
         "s04-015": "vector_search", "s04-016": "search", "s04-017": "search_all",
         "s04-018": "fuzzy", "s04-019": "hybrid_search", "s04-020": "reindex",
-        "s05-001": "get_graph", "s05-002": "traverse", "s05-003": "shortest_path",
-        "s05-004": "cypher", "s05-005": "all_shortest_paths", "s05-006": "graph_match",
-        "s05-007": "graph_algorithm", "s05-008": "start_graph_job",
+        
+        
+        "s05-008": "start_graph_job",
         "s05-009": "graph_job_status", "s05-010": "graph_job_result",
         "s05-011": "cancel_graph_job", "s05-012": "export_graph_job",
-        "s05-013": "neighbors", "s05-014": "set_graph", "s05-015": "drop_graph",
-        "s05-016": "reindex_graph", "s05-017": "graph_rebuild_status",
-        "s05-018": "cancel_graph_rebuild", "s05-019": "cypher",
+        
+         "s05-017": "graph_rebuild_status",
+        "s05-018": "cancel_graph_rebuild",
         "s07-010": "set_collection_events", "s07-011": "get_collection_events",
         "s08-001": "create_stream", "s08-002": "drop_stream", "s08-003": "get_stream",
         "s08-004": "list_streams", "s08-005": "create_stream_group",
@@ -809,6 +881,9 @@ def main() -> int:
     ids = [item["id"] for item in matrix["items"] if item["kind"] == "item"]
     with Harness(args.rows, args.fixture, args.rebuild) as h:
         supported_cases(h)
+        sql_cases(h)
+        sql_write_cases(h)
+        cypher_cases(h)
         admin_cases(h)
         special_error_cases(h)
         http_cases(h)

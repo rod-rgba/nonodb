@@ -15,6 +15,7 @@ use crate::collection::{Collection, FindQuery};
 use crate::error::{Error, Result};
 use crate::heed::{RoTxn, RwTxn};
 use crate::query::path;
+use crate::shard::ShardedCollection;
 
 /// SQL statement category used by authorization and metrics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +135,59 @@ impl PreparedSql {
             return c.explain_in(rtxn, &query);
         }
         parsed.explain_pipeline(params)
+    }
+}
+
+impl PreparedSql {
+    /// Execute a `SELECT` against a sharded logical collection. The sharded
+    /// collection already performs the global merge for find/aggregate, so
+    /// SQL does not create a second merge path.
+    pub fn execute_sharded(&self, c: &ShardedCollection, params: &[Value]) -> Result<Vec<Value>> {
+        let ParsedStatement::Select(parsed) = &self.parsed else {
+            return Err(Error::Sql("statement is not a SELECT".into()));
+        };
+        if let Some(query) = parsed.fast_find(params)? {
+            c.find(&query)
+        } else {
+            c.aggregate(&parsed.pipeline(params)?)
+        }
+    }
+
+    /// Explain a SELECT over a sharded collection. The plan names the shard
+    /// count and the merge strategy rather than pretending there is one LMDB
+    /// environment.
+    pub fn explain_sharded(&self, c: &ShardedCollection, params: &[Value]) -> Result<Value> {
+        let ParsedStatement::Select(parsed) = &self.parsed else {
+            return Err(Error::Sql("only SELECT statements can be explained".into()));
+        };
+        let mut plan = if let Some(query) = parsed.fast_find(params)? {
+            json!({
+                "kind": "find",
+                "filter": query.filter,
+                "sort": query.sort,
+                "skip": query.skip,
+                "limit": query.limit,
+            })
+        } else {
+            parsed.explain_pipeline(params)?
+        };
+        if let Some(object) = plan.as_object_mut() {
+            object.insert("sharded".into(), Value::Bool(true));
+            object.insert("shards".into(), json!(c.shard_count()));
+            object.insert("merge".into(), Value::String("scatter-gather".into()));
+        }
+        Ok(plan)
+    }
+
+    /// Execute INSERT/UPDATE/DELETE against shards. INSERT routes each row by
+    /// its `_id`; UPDATE/DELETE route exact-id predicates and fan out otherwise.
+    pub fn execute_write_sharded(&self, c: &ShardedCollection, params: &[Value]) -> Result<Value> {
+        match &self.parsed {
+            ParsedStatement::Insert(insert) => insert.execute_sharded(c, params),
+            ParsedStatement::Update(update) => update.execute_sharded(c, params),
+            ParsedStatement::Delete(delete) => delete.execute_sharded(c, params),
+            ParsedStatement::Select(_) => Err(Error::Sql("statement is not a write".into())),
+        }
     }
 }
 
@@ -448,6 +502,132 @@ impl DeleteSql {
         }
         Ok(result)
     }
+}
+
+impl InsertSql {
+    fn execute_sharded(&self, c: &ShardedCollection, params: &[Value]) -> Result<Value> {
+        let mut inserted_ids = Vec::with_capacity(self.rows.len());
+        let mut returned = Vec::new();
+        for row in &self.rows {
+            let mut doc = json!({});
+            for (column, value) in self.columns.iter().zip(row) {
+                path::set(&mut doc, column, value.resolve(params)?)?;
+            }
+            if doc.get("_id").is_none() {
+                doc.as_object_mut()
+                    .ok_or_else(|| Error::Query("document must be an object".into()))?
+                    .insert(
+                        "_id".into(),
+                        Value::String(uuid::Uuid::new_v4().to_string()),
+                    );
+            }
+            let id = crate::id::key_from_document(&doc).ok_or(Error::InvalidId)?;
+            let shard = c.route_shard(&id);
+            let collection = c.collection(shard)?;
+            let mut subset = self.clone();
+            subset.rows = vec![row.clone()];
+            let mut wtxn = collection.env().write_txn()?;
+            let result = subset.execute(collection, &mut wtxn, params)?;
+            wtxn.commit()?;
+            inserted_ids.extend(
+                result
+                    .get("inserted_ids")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+            );
+            if let Some(items) = result.get("returned").and_then(Value::as_array) {
+                returned.extend(items.iter().cloned());
+            }
+        }
+        let mut result = json!({
+            "inserted": inserted_ids.len(),
+            "inserted_ids": inserted_ids,
+        });
+        if self.returning.is_some() {
+            result["returned"] = Value::Array(returned);
+        }
+        Ok(result)
+    }
+}
+
+impl UpdateSql {
+    fn execute_sharded(&self, c: &ShardedCollection, params: &[Value]) -> Result<Value> {
+        let filter = match &self.filter {
+            Some(expr) => expr.to_filter(params)?,
+            None => json!({}),
+        };
+        let shards = shards_for_filter(c, &filter);
+        let mut matched = 0usize;
+        let mut modified = 0usize;
+        let mut returned = Vec::new();
+        for shard in shards {
+            let collection = c.collection(shard)?;
+            let mut wtxn = collection.env().write_txn()?;
+            let result = self.execute(collection, &mut wtxn, params)?;
+            wtxn.commit()?;
+            matched += result.get("matched").and_then(Value::as_u64).unwrap_or(0) as usize;
+            modified += result.get("modified").and_then(Value::as_u64).unwrap_or(0) as usize;
+            if let Some(items) = result.get("returned").and_then(Value::as_array) {
+                returned.extend(items.iter().cloned());
+            }
+        }
+        let mut result = json!({"matched": matched, "modified": modified});
+        if self.returning.is_some() {
+            result["returned"] = Value::Array(returned);
+        }
+        Ok(result)
+    }
+}
+
+impl DeleteSql {
+    fn execute_sharded(&self, c: &ShardedCollection, params: &[Value]) -> Result<Value> {
+        let filter = match &self.filter {
+            Some(expr) => expr.to_filter(params)?,
+            None => json!({}),
+        };
+        let shards = shards_for_filter(c, &filter);
+        let mut deleted = 0usize;
+        let mut returned = Vec::new();
+        for shard in shards {
+            let collection = c.collection(shard)?;
+            let mut wtxn = collection.env().write_txn()?;
+            let result = self.execute(collection, &mut wtxn, params)?;
+            wtxn.commit()?;
+            deleted += result.get("deleted").and_then(Value::as_u64).unwrap_or(0) as usize;
+            if let Some(items) = result.get("returned").and_then(Value::as_array) {
+                returned.extend(items.iter().cloned());
+            }
+        }
+        let mut result = json!({"deleted": deleted});
+        if self.returning.is_some() {
+            result["returned"] = Value::Array(returned);
+        }
+        Ok(result)
+    }
+}
+
+fn shards_for_filter(c: &ShardedCollection, filter: &Value) -> Vec<usize> {
+    if let Some(id) = filter.get("_id").and_then(Value::as_str) {
+        return vec![c.route_shard(id)];
+    }
+    if let Some(ids) = filter
+        .get("_id")
+        .and_then(|value| value.get("$in"))
+        .and_then(Value::as_array)
+    {
+        let mut shards: Vec<usize> = ids
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|id| c.route_shard(id))
+            .collect();
+        shards.sort_unstable();
+        shards.dedup();
+        if !shards.is_empty() {
+            return shards;
+        }
+    }
+    (0..c.shard_count()).collect()
 }
 
 fn returning_row(items: &[SelectItem], doc: &Value, params: &[Value]) -> Result<Value> {
