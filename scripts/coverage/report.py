@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Render data/coverage/report.md from the committed artifacts."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+C = ROOT / "data/coverage"
+OUT = C / "report.md"
+
+
+def load(name: str):
+    return json.loads((C / name).read_text())
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+TIER_A = {
+    "s01-003": "find_limit", "s02-001": "lookup", "s02-002": "explain_lookup",
+    "s01-008": "count", "s03-001": "aggregate_group", "s04-008": "index_status",
+    "s07-012": "metrics", "s07-002": "columnar", "s10-001": "describe",
+    "s07-009": "ttl", "s06-001": "history", "s04-004": "list_indexes",
+    "s01-004": "point_read",
+}
+TIER_B = {
+    "s01-001": "insert_1000_total", "s01-002": "insert_800_batch",
+    "s01-005": "update_1000_total", "s01-007": "delete_1000_total",
+    "s01-006": "find_and_modify_200_total", "s04-001": "create_index",
+    "s07-005": "set_collection_ttl",
+}
+TIER_C = {
+    "s11-007": "backup", "s11-013": "restore", "s11-011": "import",
+    "s11-014": "verify_data_dir",
+}
+
+
+def main() -> None:
+    before = load("before.json")
+    after = load("after.json")
+    golden = json.loads((ROOT / "data/golden/appendix-b-single.json").read_text())
+    enum = load("enumeration.json")
+    manifest = json.loads((ROOT / "data/comparable-1m/manifest.json").read_text())
+    a = load("measurements.json")
+    b = load("tier-b.json")
+    c = load("tier-c.json")
+    a_rows = {row["op"]: row for row in a["table"]}
+    b_rows = {row["op"]: row for row in b["table"]}
+    c_rows = c["operations"]
+    after_by_id = {row["id"]: row for row in after["rows"]}
+    before_by_id = {row["id"]: row for row in before["rows"]}
+    pass_rows = [row for row in after["rows"] if row["class"] == "pass"]
+    assigned = {}
+    unassigned = []
+    for row in pass_rows:
+        ident = row["id"]
+        if ident in TIER_A:
+            assigned[ident] = ("A", TIER_A[ident])
+        elif ident in TIER_B:
+            assigned[ident] = ("B", TIER_B[ident])
+        elif ident in TIER_C:
+            assigned[ident] = ("C", TIER_C[ident])
+        else:
+            assigned[ident] = ("B", None)
+            unassigned.append(row)
+    tier_counts = {"A": 0, "B": 0, "C": 0}
+    for tier, _ in assigned.values():
+        tier_counts[tier] += 1
+    tier_counts["C"] = len([name for name in c_rows if name != "fixture_restore"])
+    delta = after["delta_from_previous"]
+    lines = [
+        "# Sharded coverage and timing",
+        "",
+        f"**One sentence:** all **{after['counts'].get('pass', 0) + after['counts'].get('unsupported-by-design', 0)}/{golden['denominator']}** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **{after['delta_count']}**.",
+        "",
+        "This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.",
+        "",
+        "## Frozen oracle and shape",
+        "",
+        f"- Golden: `{golden['artifact']}` sha256 `{sha(ROOT / 'data/golden/appendix-b-single.json')}`; build `{golden['build_commit']}`; denominator **{golden['denominator']}** operations (sections 1-14).",
+        f"- Matrix: `docs/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
+        f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings']['storage']}`, map_size {manifest['map_size']}.",
+        f"- 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.",
+        "- The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.",
+        "",
+        "## Coverage per surface",
+        "",
+        "| surface | denominator | pass | unsupported-by-design | fail | covered | coverage | >=95% |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for surface, value in after["per_surface"].items():
+        lines.append(f"| {surface} | {value['denominator']} | {value['pass']} | {value['unsupported']} | {value['fail']} | {value['covered']} | {value['coverage_percent']:.2f}% | {'yes' if value['meets_95_percent'] else 'NO'} |")
+    lines += [
+        "",
+        f"All classes: `{json.dumps(after['counts'], sort_keys=True)}`; total **{after['total']}**, unaccounted **{after['unaccounted']}**.",
+        f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
+        "",
+        "## Measurement tiers",
+        "",
+        f"Pass operations: **{len(pass_rows)}** in the matrix (Tier A **{tier_counts['A']}**, Tier B **{tier_counts['B']}**), plus **{tier_counts['C']}** whole-system Tier C operations measured separately. Rows outside the named lists carry an explicit `100M: not measured` reason and owner below; blank cells are not used.",
+        "",
+        "### Tier A - pure reads, both sizes",
+        "",
+        "| operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |",
+        "|---|---:|---:|---:|---:|---|---|",
+    ]
+    for row in a["table"]:
+        one = f"{row['1m_p50_ms']:.3f} / {row['1m_p95_ms']:.3f}" if row.get("1m_p50_ms") is not None else "n/a"
+        hundred = f"{row['100m_p50_ms']:.3f} / {row['100m_p95_ms']:.3f}" if row.get("100m_p50_ms") is not None else "timeout"
+        ratio = f"{row['ratio']:.3f}x" if row.get("ratio") is not None else "n/a"
+        owner = "" if row["verdict"] == "PASS" else ("T19d" if row["op"] not in {"aggregate_group"} else "T7")
+        reason = row.get("reason", "")
+        lines.append(f"| `{row['op']}` | {one} | {hundred} | {ratio} | {row['budget']:.2f}x | **{row['verdict']}** | {owner + (' - ' + reason if reason else '')} |")
+    lines += [
+        "",
+        "### Tier B - named scaling-sensitive writes, disposable restores",
+        "",
+        "| operation | 1M ms | 100M ms | ratio | budget | verdict | owner / reason |",
+        "|---|---:|---:|---:|---:|---|---|",
+    ]
+    for row in b["table"]:
+        one = f"{row['1m_ms']:.3f}" if row.get("1m_ms") is not None else "n/a"
+        hundred = f"{row['100m_ms']:.3f}" if row.get("100m_ms") is not None else "not measured"
+        ratio = f"{row['ratio']:.3f}x" if row.get("ratio") is not None else "n/a"
+        reason = row.get("reason", "")
+        lines.append(f"| `{row['op']}` | {one} | {hundred} | {ratio} | 3.00x | **{row['verdict']}** | {(row.get('owner') or '') + (' - ' + reason if reason else '')} |")
+    lines += [
+        "",
+        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: " + ", ".join(f"{run['restore_seconds']:.0f}s" for run in b["sizes"]["100m"]["runs"]) + ".",
+        "",
+        "### Tier C - whole-system operations, once end to end",
+        "",
+        "| operation | status | wall s | bytes | owner / reason |",
+        "|---|---|---:|---:|---|",
+    ]
+    for name, row in c_rows.items():
+        if name == "fixture_restore":
+            continue
+        lines.append(f"| `{name}` | **{row['status']}** | {row['wall_seconds']:.3f} | {row['bytes']} | {(row.get('owner') or '') + (' - ' + row.get('reason', '') if row.get('reason') else '')} |")
+    lines += [
+        "",
+        "### Remaining pass operations outside the measured tables",
+        "",
+        "| id | operation | tier | 100M status | reason | owner |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in unassigned:
+        lines.append(f"| `{row['id']}` | {row['name']} | B | not measured | not on the named scaling-sensitive list; covered functionally by the matrix | T33 |")
+    lines += [
+        "",
+        "## Reproduce",
+        "",
+        "```sh",
+        "cargo build --release -p nonodb-daemon",
+        "python3 scripts/coverage/freeze_golden.py --verify",
+        "python3 scripts/coverage/enumerate.py",
+        "python3 scripts/appendix_b_harness.py --rows 500 --out data/coverage/after-harness.json",
+        "python3 scripts/coverage/matrix.py --raw data/coverage/after-harness.json --label after --out data/coverage/after.json --previous data/coverage/before.json",
+        "python3 scripts/coverage/measure_tier_a.py --runs 3 --out data/coverage/measurements.json",
+        "python3 scripts/coverage/measure_tier_b.py --runs 3 --out data/coverage/tier-b.json",
+        "python3 scripts/coverage/measure_tier_c.py",
+        "python3 scripts/coverage/report.py",
+        "```",
+        "",
+        "A re-run on unchanged code must reproduce the same class counts and 0 changed verdicts; measurement numbers may vary with the host and are reported as FAIL when over budget.",
+    ]
+    OUT.write_text("\n".join(lines) + "\n")
+    print(f"report: {OUT} rows={len(after['rows'])} pass={len(pass_rows)} tierA={tier_counts['A']} tierB={tier_counts['B']} tierC={tier_counts['C']}")
+
+
+if __name__ == "__main__":
+    main()

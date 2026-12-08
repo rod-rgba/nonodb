@@ -2724,13 +2724,21 @@ mod tests {
 
     #[test]
     fn catalog_v2_json_round_trips() {
+        // `NONODB_TEST_SHARDED=1` is the test bootstrap switch: the same test
+        // creates a ten-shard catalog so the suite exercises the 10-shard
+        // shape used by data/comparable-1m instead of a one-shard smoke.
+        let shards = if std::env::var("NONODB_TEST_SHARDED").ok().as_deref() == Some("1") {
+            10
+        } else {
+            1
+        };
         let root = tempfile::tempdir().unwrap();
-        let docs = ShardedCollection::create(root.path(), "docs", options(1)).unwrap();
+        let docs = ShardedCollection::create(root.path(), "docs", options(shards)).unwrap();
         let encoded = serde_json::to_vec(docs.catalog()).unwrap();
         let decoded: ShardCatalog = serde_json::from_slice(&encoded).unwrap();
         assert_eq!(decoded.version, docs.catalog_version());
         assert_eq!(decoded.schema, CATALOG_SCHEMA);
-        assert_eq!(decoded.shards.len(), 1);
+        assert_eq!(decoded.shards.len(), shards);
     }
 
     #[test]

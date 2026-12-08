@@ -1,0 +1,153 @@
+{
+  "artifact": "data/coverage/tier-b.json",
+  "tier": "B",
+  "named_scaling_sensitive": [
+    "insert_1000_total",
+    "update_1000_total",
+    "find_and_modify_200_total",
+    "delete_1000_total",
+    "create_index",
+    "set_collection_ttl"
+  ],
+  "archives": {
+    "1m": "data/fixtures/comparable-1m-root.clean",
+    "100m": "data/fixtures/shard-perf-write.clean.zst"
+  },
+  "sizes": {
+    "1m": {
+      "runs": [
+        {
+          "run": 1,
+          "restore_seconds": 2.579,
+          "documents_before": 1000000,
+          "free_before_gib": 115.24,
+          "ms": {
+            "insert_200_single": 855.319,
+            "insert_800_batch": 20.392,
+            "insert_1000_total": 875.711,
+            "update_1000_total": 1929.366,
+            "find_and_modify_200_total": 473.489,
+            "delete_1000_total": 1868.428,
+            "create_index": 4924.594,
+            "set_collection_ttl": 13.166
+          }
+        },
+        {
+          "run": 2,
+          "restore_seconds": 2.515,
+          "documents_before": 1000000,
+          "free_before_gib": 115.22,
+          "ms": {
+            "insert_200_single": 856.805,
+            "insert_800_batch": 19.995,
+            "insert_1000_total": 876.8,
+            "update_1000_total": 1933.909,
+            "find_and_modify_200_total": 384.342,
+            "delete_1000_total": 1822.218,
+            "create_index": 4667.431,
+            "set_collection_ttl": 12.619
+          }
+        },
+        {
+          "run": 3,
+          "restore_seconds": 2.489,
+          "documents_before": 1000000,
+          "free_before_gib": 115.25,
+          "ms": {
+            "insert_200_single": 768.036,
+            "insert_800_batch": 41.698,
+            "insert_1000_total": 809.734,
+            "update_1000_total": 1881.874,
+            "find_and_modify_200_total": 355.12,
+            "delete_1000_total": 1762.875,
+            "create_index": 4238.035,
+            "set_collection_ttl": 11.847
+          }
+        }
+      ],
+      "medians": {
+        "insert_200_single": {
+          "median": 855.319,
+          "min": 768.036,
+          "max": 856.805,
+          "runs": [
+            855.319,
+            856.805,
+            768.036
+          ]
+        },
+        "insert_800_batch": {
+          "median": 20.392,
+          "min": 19.995,
+          "max": 41.698,
+          "runs": [
+            20.392,
+            19.995,
+            41.698
+          ]
+        },
+        "insert_1000_total": {
+          "median": 875.711,
+          "min": 809.734,
+          "max": 876.8,
+          "runs": [
+            875.711,
+            876.8,
+            809.734
+          ]
+        },
+        "update_1000_total": {
+          "median": 1929.366,
+          "min": 1881.874,
+          "max": 1933.909,
+          "runs": [
+            1929.366,
+            1933.909,
+            1881.874
+          ]
+        },
+        "find_and_modify_200_total": {
+          "median": 384.342,
+          "min": 355.12,
+          "max": 473.489,
+          "runs": [
+            473.489,
+            384.342,
+            355.12
+          ]
+        },
+        "delete_1000_total": {
+          "median": 1822.218,
+          "min": 1762.875,
+          "max": 1868.428,
+          "runs": [
+            1868.428,
+            1822.218,
+            1762.875
+          ]
+        },
+        "create_index": {
+          "median": 4667.431,
+          "min": 4238.035,
+          "max": 4924.594,
+          "runs": [
+            4924.594,
+            4667.431,
+            4238.035
+          ]
+        },
+        "set_collection_ttl": {
+          "median": 12.619,
+          "min": 11.847,
+          "max": 13.166,
+          "runs": [
+            13.166,
+            12.619,
+            11.847
+          ]
+        }
+      },
+      "documents": 1000000
+    }
+  }
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "op": "insert_1000_total",
+    "1m_ms": 875.711,
+    "100m_ms": 2774.25,
+    "ratio": 3.168,
+    "budget": 3.0,
+    "verdict": "FAIL",
+    "owner": "T19d"
+  },
+  {
+    "op": "update_1000_total",
+    "1m_ms": 1929.366,
+    "100m_ms": 2343.721,
+    "ratio": 1.215,
+    "budget": 3.0,
+    "verdict": "PASS",
+    "owner": null
+  },
+  {
+    "op": "find_and_modify_200_total",
+    "1m_ms": 384.342,
+    "100m_ms": 554.452,
+    "ratio": 1.443,
+    "budget": 3.0,
+    "verdict": "PASS",
+    "owner": null
+  },
+  {
+    "op": "delete_1000_total",
+    "1m_ms": 1822.218,
+    "100m_ms": 2287.069,
+    "ratio": 1.255,
+    "budget": 3.0,
+    "verdict": "PASS",
+    "owner": null
+  },
+  {
+    "op": "create_index",
+    "1m_ms": 4667.431,
+    "100m_ms": null,
+    "ratio": null,
+    "budget": 3.0,
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "100M create_index exceeds the 300 s timeout; not measured"
+  },
+  {
+    "op": "set_collection_ttl",
+    "1m_ms": 12.619,
+    "100m_ms": 12.481,
+    "ratio": 0.989,
+    "budget": 3.0,
+    "verdict": "PASS",
+    "owner": null
+  }
+]

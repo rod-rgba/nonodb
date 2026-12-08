@@ -1,0 +1,157 @@
+[
+  {
+    "op": "point_read",
+    "tier": "A",
+    "1m_p50_ms": 0.757992,
+    "1m_p95_ms": 1.04399,
+    "100m_p50_ms": 0.86009,
+    "100m_p95_ms": 1.225576,
+    "ratio": 1.135,
+    "budget": 1.5,
+    "verdict": "PASS"
+  },
+  {
+    "op": "find_limit",
+    "tier": "A",
+    "1m_p50_ms": 238.729211,
+    "1m_p95_ms": 244.073017,
+    "100m_p50_ms": 21.686342,
+    "100m_p95_ms": 26.816422,
+    "ratio": 0.091,
+    "budget": 3.0,
+    "verdict": "PASS"
+  },
+  {
+    "op": "find_filter_sort",
+    "tier": "A",
+    "1m_p50_ms": 5.292568,
+    "1m_p95_ms": 7.820241,
+    "100m_p50_ms": 19.172364,
+    "100m_p95_ms": 23.651772,
+    "ratio": 3.623,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "count",
+    "tier": "A",
+    "1m_p50_ms": 0.689676,
+    "1m_p95_ms": 0.900931,
+    "100m_p50_ms": 0.709761,
+    "100m_p95_ms": 1.070407,
+    "ratio": 1.029,
+    "budget": 3.0,
+    "verdict": "PASS"
+  },
+  {
+    "op": "aggregate_group",
+    "tier": "A",
+    "1m_p50_ms": 2.219894,
+    "1m_p95_ms": 2.750426,
+    "100m_p50_ms": null,
+    "100m_p95_ms": null,
+    "ratio": null,
+    "budget": 3.0,
+    "verdict": "FAIL",
+    "reason": "timeout: request timed out"
+  },
+  {
+    "op": "lookup",
+    "tier": "A",
+    "1m_p50_ms": 1.582584,
+    "1m_p95_ms": 1.859967,
+    "100m_p50_ms": 32.658225,
+    "100m_p95_ms": 57.909686,
+    "ratio": 20.636,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "explain_lookup",
+    "tier": "A",
+    "1m_p50_ms": 0.851135,
+    "1m_p95_ms": 1.03562,
+    "100m_p50_ms": 5.021151,
+    "100m_p95_ms": 13.751293,
+    "ratio": 5.899,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "index_status",
+    "tier": "A",
+    "1m_p50_ms": 0.790658,
+    "1m_p95_ms": 0.972533,
+    "100m_p50_ms": 3.383365,
+    "100m_p95_ms": 17.200084,
+    "ratio": 4.279,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "metrics",
+    "tier": "A",
+    "1m_p50_ms": 0.875314,
+    "1m_p95_ms": 1.173641,
+    "100m_p50_ms": 3.629005,
+    "100m_p95_ms": 15.720585,
+    "ratio": 4.146,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "columnar",
+    "tier": "A",
+    "1m_p50_ms": 0.829779,
+    "1m_p95_ms": 1.137582,
+    "100m_p50_ms": 5.22761,
+    "100m_p95_ms": 20.127603,
+    "ratio": 6.3,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "describe",
+    "tier": "A",
+    "1m_p50_ms": 0.733251,
+    "1m_p95_ms": 1.093617,
+    "100m_p50_ms": 1.183058,
+    "100m_p95_ms": 11.427537,
+    "ratio": 1.613,
+    "budget": 3.0,
+    "verdict": "PASS"
+  },
+  {
+    "op": "ttl",
+    "tier": "A",
+    "1m_p50_ms": 0.746003,
+    "1m_p95_ms": 1.107748,
+    "100m_p50_ms": 2.290848,
+    "100m_p95_ms": 14.761213,
+    "ratio": 3.071,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  },
+  {
+    "op": "history",
+    "tier": "A",
+    "1m_p50_ms": 0.764017,
+    "1m_p95_ms": 0.992862,
+    "100m_p50_ms": 1.464705,
+    "100m_p95_ms": 12.345898,
+    "ratio": 1.917,
+    "budget": 3.0,
+    "verdict": "PASS"
+  },
+  {
+    "op": "list_indexes",
+    "tier": "A",
+    "1m_p50_ms": 0.766602,
+    "1m_p95_ms": 0.939471,
+    "100m_p50_ms": 6.393239,
+    "100m_p95_ms": 20.258137,
+    "ratio": 8.34,
+    "budget": 3.0,
+    "verdict": "FAIL"
+  }
+]

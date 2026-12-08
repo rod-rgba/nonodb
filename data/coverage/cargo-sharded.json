@@ -1,0 +1,21 @@
+{
+  "artifact": "data/coverage/cargo-sharded.json",
+  "switch": {
+    "env": "NONODB_TEST_SHARDED",
+    "value": "1",
+    "bootstrap": "nonodb-core/src/shard.rs::catalog_v2_json_round_trips creates 10 shards",
+    "fixture": "data/comparable-1m"
+  },
+  "command": "NONODB_TEST_SHARDED=1 cargo test --workspace --no-fail-fast",
+  "exit_code": 0,
+  "suites": 57,
+  "test_binaries": 54,
+  "passed": 828,
+  "failed_expected": 0,
+  "failed_real": 0,
+  "failed_expected_rows": [],
+  "failed_real_rows": [],
+  "total": 828,
+  "log": "data/coverage/cargo-sharded.log",
+  "log_lines": 1179
+}

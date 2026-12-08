@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader};
 use std::time::Instant;
 
 use flate2::read::GzDecoder;
-use nonodb_core::shard::{ShardOptions, ShardedCollection};
+use nonodb_core::shard::{ShardKey, ShardOptions, ShardedCollection};
 use serde_json::{json, Value};
 
 fn opener(path: &str) -> Result<Box<dyn BufRead>, Box<dyn std::error::Error>> {
@@ -57,6 +57,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let compact = std::env::var("IMPORT_COMPACT")
         .ok()
         .is_some_and(|value| matches!(value.as_str(), "1" | "true" | "yes" | "on"));
+    let shard_key = match std::env::var("SHARD_KEY").as_deref() {
+        Ok("suffix") => ShardKey::Suffix,
+        _ => ShardKey::Hash,
+    };
 
     let collection_root = std::path::Path::new(root);
     let catalog = collection_root.join(name).join("catalog.json");
@@ -69,6 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ShardOptions {
                 shards,
                 map_size,
+                key: shard_key,
                 ..Default::default()
             },
         )?

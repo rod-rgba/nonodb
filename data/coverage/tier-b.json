@@ -1,0 +1,351 @@
+{
+  "artifact": "data/coverage/tier-b.json",
+  "tier": "B",
+  "named_scaling_sensitive": [
+    "insert_1000_total",
+    "update_1000_total",
+    "find_and_modify_200_total",
+    "delete_1000_total",
+    "create_index",
+    "set_collection_ttl"
+  ],
+  "archives": {
+    "1m": "data/fixtures/comparable-1m-root.clean",
+    "100m": "data/fixtures/shard-perf-write.clean.zst"
+  },
+  "sizes": {
+    "1m": {
+      "runs": [
+        {
+          "run": 1,
+          "restore_seconds": 2.579,
+          "documents_before": 1000000,
+          "free_before_gib": 115.24,
+          "ms": {
+            "insert_200_single": 855.319,
+            "insert_800_batch": 20.392,
+            "insert_1000_total": 875.711,
+            "update_1000_total": 1929.366,
+            "find_and_modify_200_total": 473.489,
+            "delete_1000_total": 1868.428,
+            "create_index": 4924.594,
+            "set_collection_ttl": 13.166
+          }
+        },
+        {
+          "run": 2,
+          "restore_seconds": 2.515,
+          "documents_before": 1000000,
+          "free_before_gib": 115.22,
+          "ms": {
+            "insert_200_single": 856.805,
+            "insert_800_batch": 19.995,
+            "insert_1000_total": 876.8,
+            "update_1000_total": 1933.909,
+            "find_and_modify_200_total": 384.342,
+            "delete_1000_total": 1822.218,
+            "create_index": 4667.431,
+            "set_collection_ttl": 12.619
+          }
+        },
+        {
+          "run": 3,
+          "restore_seconds": 2.489,
+          "documents_before": 1000000,
+          "free_before_gib": 115.25,
+          "ms": {
+            "insert_200_single": 768.036,
+            "insert_800_batch": 41.698,
+            "insert_1000_total": 809.734,
+            "update_1000_total": 1881.874,
+            "find_and_modify_200_total": 355.12,
+            "delete_1000_total": 1762.875,
+            "create_index": 4238.035,
+            "set_collection_ttl": 11.847
+          }
+        }
+      ],
+      "medians": {
+        "insert_200_single": {
+          "median": 855.319,
+          "min": 768.036,
+          "max": 856.805,
+          "runs": [
+            855.319,
+            856.805,
+            768.036
+          ]
+        },
+        "insert_800_batch": {
+          "median": 20.392,
+          "min": 19.995,
+          "max": 41.698,
+          "runs": [
+            20.392,
+            19.995,
+            41.698
+          ]
+        },
+        "insert_1000_total": {
+          "median": 875.711,
+          "min": 809.734,
+          "max": 876.8,
+          "runs": [
+            875.711,
+            876.8,
+            809.734
+          ]
+        },
+        "update_1000_total": {
+          "median": 1929.366,
+          "min": 1881.874,
+          "max": 1933.909,
+          "runs": [
+            1929.366,
+            1933.909,
+            1881.874
+          ]
+        },
+        "find_and_modify_200_total": {
+          "median": 384.342,
+          "min": 355.12,
+          "max": 473.489,
+          "runs": [
+            473.489,
+            384.342,
+            355.12
+          ]
+        },
+        "delete_1000_total": {
+          "median": 1822.218,
+          "min": 1762.875,
+          "max": 1868.428,
+          "runs": [
+            1868.428,
+            1822.218,
+            1762.875
+          ]
+        },
+        "create_index": {
+          "median": 4667.431,
+          "min": 4238.035,
+          "max": 4924.594,
+          "runs": [
+            4924.594,
+            4667.431,
+            4238.035
+          ]
+        },
+        "set_collection_ttl": {
+          "median": 12.619,
+          "min": 11.847,
+          "max": 13.166,
+          "runs": [
+            13.166,
+            12.619,
+            11.847
+          ]
+        }
+      },
+      "documents": 1000000
+    },
+    "100m": {
+      "runs": [
+        {
+          "run": 1,
+          "restore_seconds": 686.851,
+          "documents_before": 100000045,
+          "free_before_gib": 55.78,
+          "ms": {
+            "insert_200_single": 678.626,
+            "insert_800_batch": 19.244,
+            "insert_1000_total": 697.87,
+            "update_1000_total": 2343.721,
+            "find_and_modify_200_total": 1053.892,
+            "delete_1000_total": 2337.902,
+            "create_index": null,
+            "set_collection_ttl": 13.161
+          },
+          "not_measured": {
+            "create_index": "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
+          }
+        },
+        {
+          "run": 2,
+          "restore_seconds": 667.171,
+          "documents_before": 100000045,
+          "free_before_gib": 55.78,
+          "ms": {
+            "insert_200_single": 2753.617,
+            "insert_800_batch": 20.633,
+            "insert_1000_total": 2774.25,
+            "update_1000_total": 2145.835,
+            "find_and_modify_200_total": 543.655,
+            "delete_1000_total": 2239.905,
+            "create_index": null,
+            "set_collection_ttl": 12.481
+          },
+          "not_measured": {
+            "create_index": "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
+          }
+        },
+        {
+          "run": 3,
+          "restore_seconds": 637.809,
+          "documents_before": 100000045,
+          "free_before_gib": 55.78,
+          "ms": {
+            "insert_200_single": 3099.961,
+            "insert_800_batch": 18.576,
+            "insert_1000_total": 3118.537,
+            "update_1000_total": 2417.576,
+            "find_and_modify_200_total": 554.452,
+            "delete_1000_total": 2287.069,
+            "create_index": null,
+            "set_collection_ttl": 12.0
+          },
+          "not_measured": {
+            "create_index": "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
+          }
+        }
+      ],
+      "medians": {
+        "insert_200_single": {
+          "median": 2753.617,
+          "min": 678.626,
+          "max": 3099.961,
+          "runs": [
+            678.626,
+            2753.617,
+            3099.961
+          ]
+        },
+        "insert_800_batch": {
+          "median": 19.244,
+          "min": 18.576,
+          "max": 20.633,
+          "runs": [
+            19.244,
+            20.633,
+            18.576
+          ]
+        },
+        "insert_1000_total": {
+          "median": 2774.25,
+          "min": 697.87,
+          "max": 3118.537,
+          "runs": [
+            697.87,
+            2774.25,
+            3118.537
+          ]
+        },
+        "update_1000_total": {
+          "median": 2343.721,
+          "min": 2145.835,
+          "max": 2417.576,
+          "runs": [
+            2343.721,
+            2145.835,
+            2417.576
+          ]
+        },
+        "find_and_modify_200_total": {
+          "median": 554.452,
+          "min": 543.655,
+          "max": 1053.892,
+          "runs": [
+            1053.892,
+            543.655,
+            554.452
+          ]
+        },
+        "delete_1000_total": {
+          "median": 2287.069,
+          "min": 2239.905,
+          "max": 2337.902,
+          "runs": [
+            2337.902,
+            2239.905,
+            2287.069
+          ]
+        },
+        "create_index": {
+          "median": null,
+          "min": null,
+          "max": null,
+          "runs": []
+        },
+        "set_collection_ttl": {
+          "median": 12.481,
+          "min": 12.0,
+          "max": 13.161,
+          "runs": [
+            13.161,
+            12.481,
+            12.0
+          ]
+        }
+      },
+      "documents": 100000045
+    }
+  },
+  "table": [
+    {
+      "op": "insert_1000_total",
+      "1m_ms": 875.711,
+      "100m_ms": 2774.25,
+      "ratio": 3.168,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "owner": "T19d"
+    },
+    {
+      "op": "update_1000_total",
+      "1m_ms": 1929.366,
+      "100m_ms": 2343.721,
+      "ratio": 1.215,
+      "budget": 3.0,
+      "verdict": "PASS",
+      "owner": null
+    },
+    {
+      "op": "find_and_modify_200_total",
+      "1m_ms": 384.342,
+      "100m_ms": 554.452,
+      "ratio": 1.443,
+      "budget": 3.0,
+      "verdict": "PASS",
+      "owner": null
+    },
+    {
+      "op": "delete_1000_total",
+      "1m_ms": 1822.218,
+      "100m_ms": 2287.069,
+      "ratio": 1.255,
+      "budget": 3.0,
+      "verdict": "PASS",
+      "owner": null
+    },
+    {
+      "op": "create_index",
+      "1m_ms": 4667.431,
+      "100m_ms": null,
+      "ratio": null,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "100M create_index exceeds the 300 s timeout; not measured"
+    },
+    {
+      "op": "set_collection_ttl",
+      "1m_ms": 12.619,
+      "100m_ms": 12.481,
+      "ratio": 0.989,
+      "budget": 3.0,
+      "verdict": "PASS",
+      "owner": null
+    }
+  ],
+  "over_budget": 2
+}
