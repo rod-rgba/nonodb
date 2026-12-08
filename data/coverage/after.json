@@ -1,5 +1,5 @@
 {
-  "artifact": "data/coverage/after-now-oracle.json",
+  "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
   "raw_sha256": "afda55da40d1ff69abe37ca685fcdf8ef76a5b58a24f3d7190b808dd9bf6d126",
@@ -177,8 +177,1486 @@
       "fail": 0
     }
   },
-  "delta_from_previous": [],
-  "delta_count": 0,
+  "delta_from_previous": [
+    {
+      "id": "gate-001",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "gate"
+      ]
+    },
+    {
+      "id": "gate-002",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "gate"
+      ]
+    },
+    {
+      "id": "gate-003",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "gate"
+      ]
+    },
+    {
+      "id": "gate-004",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "gate"
+      ]
+    },
+    {
+      "id": "gate-005",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "gate"
+      ]
+    },
+    {
+      "id": "s01-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "client"
+      ]
+    },
+    {
+      "id": "s01-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "client"
+      ]
+    },
+    {
+      "id": "s02-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s03-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s03-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli",
+        "client"
+      ]
+    },
+    {
+      "id": "s04-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-013",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-014",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-015",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-016",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "client"
+      ]
+    },
+    {
+      "id": "s04-017",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-018",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-019",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s04-020",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s04-021",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-001",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-013",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-014",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-015",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-016",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-017",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-018",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s05-019",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s07-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s07-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s08-001",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s08-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s08-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s08-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-013",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-014",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s08-015",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s08-016",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-001",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s09-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s09-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s09-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s09-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s10-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s10-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s10-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s10-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s10-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s10-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s11-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s11-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s11-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s11-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s11-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s11-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s11-013",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s11-014",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-001",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s12-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s12-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s12-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s12-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "cli"
+      ]
+    },
+    {
+      "id": "s12-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s12-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api"
+      ]
+    },
+    {
+      "id": "s13-001",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s13-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "wire"
+      ]
+    },
+    {
+      "id": "s14-002",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-003",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-004",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-006",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-007",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-008",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-009",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-010",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-011",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-012",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-013",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-014",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-021",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-022",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-029",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s14-030",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "http",
+        "gui"
+      ]
+    },
+    {
+      "id": "s15-001",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-002",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-003",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-004",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-005",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-006",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-007",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s15-008",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-001",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-002",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-003",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-004",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-005",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-006",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-007",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-008",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-009",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s16-010",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "regression"
+      ]
+    },
+    {
+      "id": "s17-001",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-002",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-003",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-004",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-005",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-006",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-007",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-008",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-009",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-010",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-011",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-012",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "s17-013",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
+      "id": "x-cypher-allshortestpaths",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-call",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-distinct",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-connectedcomponents-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-degree-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-degreedistribution-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-kcore-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-labelpropagation-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-nodesimilarity-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-gds-pagerank-stream",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-limit",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-match",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-optional-match",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-order-by",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-return",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-shortestpath",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-skip",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-unwind",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-where",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-cypher-with",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "cypher"
+      ]
+    },
+    {
+      "id": "x-sql-delete",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "sql"
+      ]
+    },
+    {
+      "id": "x-sql-explain",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "sql"
+      ]
+    },
+    {
+      "id": "x-sql-insert",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "sql"
+      ]
+    },
+    {
+      "id": "x-sql-select",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "sql"
+      ]
+    },
+    {
+      "id": "x-sql-update",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "sql"
+      ]
+    }
+  ],
+  "delta_count": 179,
   "rows": [
     {
       "id": "gate-001",

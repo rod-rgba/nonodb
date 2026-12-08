@@ -195,7 +195,7 @@ def main() -> None:
         reason = (
             "collection/database create or drop is outside the named scaling-sensitive write list"
             if owner == "T5"
-            else "the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured"
+            else "not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive"
         )
         lines.append(f"| `{row['id']}` | {row['name']} | B | not measured | {reason} | {owner} |")
     lines += [
