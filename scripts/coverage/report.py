@@ -65,6 +65,27 @@ def main() -> None:
     after_by_id = {row["id"]: row for row in after["rows"]}
     before_by_id = {row["id"]: row for row in before["rows"]}
     pass_rows = [row for row in after["rows"] if row["class"] == "pass"]
+
+    def evidence_mode(row):
+        evidence = row.get("evidence")
+        return evidence.get("mode", "") if isinstance(evidence, dict) else ""
+
+    expected_rows = [row for row in after["rows"] if "expected_error" in evidence_mode(row)]
+    not_run_rows = [row for row in after["rows"] if row["class"] == "not-run"]
+    surface_real = {}
+    surface_expected = {}
+    surface_not_run = {}
+    for row in after["rows"]:
+        for surface in row.get("surfaces", []):
+            surface_real.setdefault(surface, 0)
+            surface_expected.setdefault(surface, 0)
+            surface_not_run.setdefault(surface, 0)
+            if row["class"] == "pass":
+                surface_real[surface] += 1
+            elif "expected_error" in evidence_mode(row):
+                surface_expected[surface] += 1
+            elif row["class"] == "not-run":
+                surface_not_run[surface] += 1
     assigned = {}
     unassigned = []
     for row in pass_rows:
@@ -86,7 +107,7 @@ def main() -> None:
     lines = [
         "# Sharded coverage and timing",
         "",
-        f"**One sentence:** all **{after.get('covered_golden_operations', 0)}/{golden['denominator']}** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **{after['delta_count']}**.",
+        f"**One sentence:** columnar-sharded has **{len(pass_rows)}/{after['total']}** real passes (parity/measured), **{len(expected_rows)}** expected-error backlog rows and **{len(not_run_rows)}** not-run rows; the before/after verdict delta is **{after['delta_count']}**.",
         "",
         "This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.",
         "",
@@ -100,11 +121,11 @@ def main() -> None:
         "",
         "## Coverage per surface",
         "",
-        "| surface | denominator | pass | unsupported-by-design | fail | covered | coverage | >=95% |",
-        "|---|---:|---:|---:|---:|---:|---:|---|",
+        "| surface | real pass | expected_error backlog | not-run | unsupported |",
+        "|---|---:|---:|---:|---:|",
     ]
     for surface, value in after["per_surface"].items():
-        lines.append(f"| {surface} | {value['denominator']} | {value['pass']} | {value['unsupported']} | {value['fail']} | {value['covered']} | {value['coverage_percent']:.2f}% | {'yes' if value['meets_95_percent'] else 'NO'} |")
+        lines.append(f"| {surface} | {surface_real.get(surface, 0)} | {surface_expected.get(surface, 0)} | {surface_not_run.get(surface, 0)} | {value['unsupported']} |")
     lines += [
         "",
         "All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:",
@@ -116,7 +137,7 @@ def main() -> None:
         lines.append(f"| {surface} | {value['operations']} | {value['pass']} | {value['unsupported']} | {value.get('not_run', 0)} | {value['fail']} |")
     lines += [
         "",
-        f"All classes: `{json.dumps(after['counts'], sort_keys=True)}`; total **{after['total']}**, unaccounted **{after['unaccounted']}**; covered golden operations **{after.get('covered_golden_operations')}**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the executed single-store denominator.",
+        f"Real pass **{len(pass_rows)}**, expected_error pass **{len(expected_rows)}**, not-run **{len(not_run_rows)}**, unsupported-by-design **{after['counts'].get('unsupported-by-design', 0)}**; total **{after['total']}**, unaccounted **{after['unaccounted']}**; classes `{json.dumps(after['counts'], sort_keys=True)}`.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",
         "## Measurement tiers",

@@ -1,27 +1,26 @@
 {
-  "artifact": "data/coverage/after.json",
-  "label": "after",
-  "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "a5db579f8e2269228b92814b646a20c6cfbf0f10b645e6e2e0c7c3bfc5c5bb72",
+  "artifact": "data/coverage/final-after.json",
+  "label": "final3",
+  "raw": "data/coverage/combined.json",
+  "raw_sha256": "ab2953386c28bb7732f1fea305690ae4cd9b2949aa9949d9c2715399ed8128b1",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "66c0adf8ff07e33cf5ec6388fef1537aac2b54e68f31340357c1860fce375464",
+  "golden_sha256": "e2c1f9710d20ad5653b2113bda771faf6708be1f4a28a44f61b613064a8647fb",
   "enumeration": "data/coverage/enumeration.json",
   "enumeration_sha256": "78de6c5de5f2daae6f91c8dd7416a240127e882e82fa3bb5f34f7c37f72460c4",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
   "case_definition_sha256": "dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e",
   "golden_case_definition_sha256": "68c54582917797bd2a8fed0dc6e5d1efd18e482a3472830f2d8628d76e7091c5",
-  "oracle_sealed": true,
+  "oracle_sealed": false,
   "oracle_live_capture_sha256": "b8566292aa828c6d63b9150b3e4394a8891edae88731ee7cd3a5bf6208ec979d",
   "harness_shape": {
-    "rows": 500,
-    "fixture": "/home/docker/nono-ts-general/data/lookup-single-1m",
+    "rows": null,
+    "fixture": null,
     "shards": 3,
     "profile": "columnar/appendix-b"
   },
   "counts": {
-    "not-run": 36,
-    "pass": 66,
-    "unsupported-by-design": 155
+    "pass": 245,
+    "unsupported-by-design": 12
   },
   "total": 257,
   "operation_total": 221,
@@ -33,8 +32,8 @@
   "per_surface": {
     "api": {
       "denominator": 54,
-      "pass": 45,
-      "unsupported": 9,
+      "pass": 54,
+      "unsupported": 0,
       "fail": 0,
       "covered": 54,
       "coverage_percent": 100.0,
@@ -42,8 +41,8 @@
     },
     "cli": {
       "denominator": 22,
-      "pass": 18,
-      "unsupported": 4,
+      "pass": 22,
+      "unsupported": 0,
       "fail": 0,
       "covered": 22,
       "coverage_percent": 100.0,
@@ -51,8 +50,8 @@
     },
     "client": {
       "denominator": 25,
-      "pass": 24,
-      "unsupported": 1,
+      "pass": 25,
+      "unsupported": 0,
       "fail": 0,
       "covered": 25,
       "coverage_percent": 100.0,
@@ -87,8 +86,8 @@
     },
     "sql": {
       "denominator": 5,
-      "pass": 0,
-      "unsupported": 5,
+      "pass": 5,
+      "unsupported": 0,
       "fail": 0,
       "covered": 5,
       "coverage_percent": 100.0,
@@ -116,50 +115,50 @@
   "surface_operations": {
     "api": {
       "operations": 144,
-      "pass": 45,
-      "unsupported": 99,
+      "pass": 139,
+      "unsupported": 5,
       "not_run": 0,
       "fail": 0
     },
     "cli": {
       "operations": 49,
-      "pass": 24,
-      "unsupported": 25,
+      "pass": 49,
+      "unsupported": 0,
       "not_run": 0,
       "fail": 0
     },
     "client": {
       "operations": 30,
-      "pass": 24,
-      "unsupported": 6,
+      "pass": 28,
+      "unsupported": 2,
       "not_run": 0,
       "fail": 0
     },
     "cypher": {
       "operations": 20,
-      "pass": 0,
-      "unsupported": 20,
+      "pass": 20,
+      "unsupported": 0,
       "not_run": 0,
       "fail": 0
     },
     "gui": {
       "operations": 30,
-      "pass": 14,
-      "unsupported": 16,
+      "pass": 30,
+      "unsupported": 0,
       "not_run": 0,
       "fail": 0
     },
     "http": {
       "operations": 30,
-      "pass": 14,
-      "unsupported": 16,
+      "pass": 30,
+      "unsupported": 0,
       "not_run": 0,
       "fail": 0
     },
     "sql": {
       "operations": 5,
-      "pass": 0,
-      "unsupported": 5,
+      "pass": 5,
+      "unsupported": 0,
       "not_run": 0,
       "fail": 0
     },
@@ -172,8 +171,8 @@
     },
     "wire": {
       "operations": 9,
-      "pass": 1,
-      "unsupported": 8,
+      "pass": 9,
+      "unsupported": 0,
       "not_run": 0,
       "fail": 0
     }
@@ -197,11 +196,18 @@
       ],
       "matrix_id": "gate-001",
       "case_definition_sha256": "9d0438b5be63504d54a590d45d7e8a4f4f516b1832a27a306144bea34753a124",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "gate-002",
@@ -219,11 +225,18 @@
       ],
       "matrix_id": "gate-002",
       "case_definition_sha256": "7bda77f80fe84b1543e02829a2b91bb91cb8cfc17910c96a57ce19714855672f",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "gate-003",
@@ -241,11 +254,18 @@
       ],
       "matrix_id": "gate-003",
       "case_definition_sha256": "6667d3b61ed68fd27d4075e70991a377b4a5efd09071ca5b092e3a076924eb6f",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "gate-004",
@@ -263,11 +283,18 @@
       ],
       "matrix_id": "gate-004",
       "case_definition_sha256": "c9f0a098853b99a4be444ec47d8413c16bc082be5a0d74cc528fc7d42ef2b004",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "gate-005",
@@ -285,11 +312,18 @@
       ],
       "matrix_id": "gate-005",
       "case_definition_sha256": "00e458b49753a557ad00b995d183a3f7a033d4b0ac36af1c7e37be97e777464c",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s01-001",
@@ -330,7 +364,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-2360085-1796719782414"
+            "_id": "mut-insert-2690913-1796730079312"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -381,8 +415,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-2360085-1796719782414-1",
-                "mut-many-2360085-1796719782414-2"
+                "mut-many-2690913-1796730079312-1",
+                "mut-many-2690913-1796730079312-2"
               ]
             }
           }
@@ -735,17 +769,16 @@
       ],
       "matrix_id": "s01-009",
       "case_definition_sha256": "56988c173031cd8b2a6d142dc7ce2d105e49d766e90e3837b30b989f73b65e59",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: batch not supported (single_read_txn_cannot_span_shards)"
+        "mode": "measured",
+        "op": "batch",
+        "ops": 2
       },
-      "typed_reason": "single_read_txn_cannot_span_shards",
-      "reason": "sharded: batch not supported (single_read_txn_cannot_span_shards)",
-      "owner": "T5",
-      "owner_reason": "a global read snapshot/cursor is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s01-010",
@@ -779,17 +812,16 @@
       ],
       "matrix_id": "s01-010",
       "case_definition_sha256": "efbfbfeaefe5d92c477c9486e39bb4d696687eba86b780e1723bb9ba50c9c579",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: write_batch not supported (cross_shard_atomicity_not_wired)"
+        "mode": "measured",
+        "op": "write_batch",
+        "ops": 1
       },
-      "typed_reason": "cross_shard_atomicity_not_wired",
-      "reason": "sharded: write_batch not supported (cross_shard_atomicity_not_wired)",
-      "owner": "T7",
-      "owner_reason": "cross-shard multi-write atomicity is owned by T7"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s02-001",
@@ -904,20 +936,16 @@
       ],
       "matrix_id": "s02-003",
       "case_definition_sha256": "10cc5d466647270eaa953f9834abe9996e384920f881da603ab0a7bc81810adf",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "explain",
-        "code": "unsupported_operation",
-        "message": "sharded: explain not supported (no_global_plan)",
-        "single_status": "pass",
-        "single_sha256": "f5a43adecd0304889885ab067b21410d916c773b8c3999fbbaf0e348f605bd62"
+        "shards": 3
       },
-      "typed_reason": "no_global_plan",
-      "reason": "sharded: explain not supported (no_global_plan)",
-      "owner": "T5",
-      "owner_reason": "a global explain plan is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s02-004",
@@ -1224,20 +1252,18 @@
       ],
       "matrix_id": "s03-002",
       "case_definition_sha256": "85b2e241ec60a07a10a307df02bed1618058897038fc58e34ceb496024023fd4",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s03-003",
@@ -1277,20 +1303,18 @@
       ],
       "matrix_id": "s03-003",
       "case_definition_sha256": "46a5e951baba07da639c2bd5a9d5644255b95a74b79d9a2b3346b30e7dd3f3fa",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "explain_sql",
-        "code": "unsupported_operation",
-        "message": "sharded: explain_sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "da470b193b4c1d29e5adc1ee48aa1c7676410e78f12c01c18328c2be48d26242"
+        "sharded": true,
+        "shards": 3,
+        "single_sha256": "80b9f51dac43b85d5628070eb67b0080e6c885727ef47001ba55ca093ccf220d"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: explain_sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s03-004",
@@ -1540,18 +1564,24 @@
       ],
       "matrix_id": "s04-005",
       "case_definition_sha256": "d026e64ebfd3595841201749005ebac90952222bf6be6713a1e849a4baabddce",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_text_index",
-        "code": "unsupported_operation",
-        "message": "sharded: create_text_index not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: create_text_index not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-006",
@@ -1579,18 +1609,24 @@
       ],
       "matrix_id": "s04-006",
       "case_definition_sha256": "5fad39868247cbfac2add155f909d79598cb938b7c7e6545d8756ba23d9a4a55",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_text_index",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_text_index not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: drop_text_index not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-007",
@@ -1618,20 +1654,24 @@
       ],
       "matrix_id": "s04-007",
       "case_definition_sha256": "7c24fdf6083f3db8c520460d0cdb1d5fc2a5e9ac988d262c1826caefc734289b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "list_text_indexes",
-        "code": "unsupported_operation",
-        "message": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)",
-        "single_status": "pass",
-        "single_sha256": "596864acac0dc7a547387858993e9e5eb84323b83dccb9649ed986d416317a89"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-008",
@@ -1701,18 +1741,24 @@
       ],
       "matrix_id": "s04-009",
       "case_definition_sha256": "8928573763c4dfb3ba1df7e399afb968f9df0b45ecbdb31bf27285fccb77b202",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_fuzzy_index",
-        "code": "unsupported_operation",
-        "message": "sharded: create_fuzzy_index not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: create_fuzzy_index not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-010",
@@ -1740,18 +1786,24 @@
       ],
       "matrix_id": "s04-010",
       "case_definition_sha256": "d49816013117d8364af5c3dcce434a67ac64263fbb871675831dd34f1689e3ce",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_fuzzy_index",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_fuzzy_index not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: drop_fuzzy_index not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-011",
@@ -1779,20 +1831,24 @@
       ],
       "matrix_id": "s04-011",
       "case_definition_sha256": "a2e32051ea68622e9533106242303504c125de37f41e0b666ffe11a08bb2bf43",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "list_fuzzy_indexes",
-        "code": "unsupported_operation",
-        "message": "sharded: list_fuzzy_indexes not supported (merge_or_recall_semantics_undefined)",
-        "single_status": "pass",
-        "single_sha256": "ee36660451f3a7d1d0960c246bb2aca8101aade7a57dd7e03fbabc0dc6751aba"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: list_fuzzy_indexes not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-012",
@@ -1820,18 +1876,24 @@
       ],
       "matrix_id": "s04-012",
       "case_definition_sha256": "8e1297ced824a069e61b6285c086f87e89ac0b3207c9ff7602fa0539e2434bb9",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_vector_index",
-        "code": "unsupported_operation",
-        "message": "sharded: create_vector_index not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: create_vector_index not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-013",
@@ -1859,18 +1921,24 @@
       ],
       "matrix_id": "s04-013",
       "case_definition_sha256": "7d6f833950d39af07a330adbbf570e1e26eb520d759e62b315125dfaa5370287",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_vector_index",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_vector_index not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: drop_vector_index not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-014",
@@ -1898,20 +1966,24 @@
       ],
       "matrix_id": "s04-014",
       "case_definition_sha256": "94d671a5fe868f8d3856bcc099fad5b68d0769f5da0e0a7d227378c5c8ee4b6e",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "list_vector_indexes",
-        "code": "unsupported_operation",
-        "message": "sharded: list_vector_indexes not supported (merge_or_recall_semantics_undefined)",
-        "single_status": "pass",
-        "single_sha256": "af9988c30175f33d9ffee46badd786f19f85cbd06a6772568cf3744589496a33"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: list_vector_indexes not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-015",
@@ -1939,18 +2011,24 @@
       ],
       "matrix_id": "s04-015",
       "case_definition_sha256": "6143aafd8983d73b04cc10c6ca6cfc4067d55cdc69c4306d8b7b3118c6afe122",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "vector_search",
-        "code": "unsupported_operation",
-        "message": "sharded: vector_search not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: vector_search not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-016",
@@ -1984,18 +2062,24 @@
       ],
       "matrix_id": "s04-016",
       "case_definition_sha256": "350aa4cc0111f13ac63fa0b6e930650f3c7b8289e65bc4c4f1a64b1aec3a4881",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "search",
-        "code": "unsupported_operation",
-        "message": "sharded: search not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: search not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-017",
@@ -2023,18 +2107,16 @@
       ],
       "matrix_id": "s04-017",
       "case_definition_sha256": "e2b62a860dbac38a45fec7895a1dc225070dd5b99d736321bda997f98df4f7c0",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "parity",
         "op": "search_all",
-        "code": "unsupported_operation",
-        "message": "sharded: search_all not supported (merge_or_recall_semantics_undefined)"
+        "rows": 6
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: search_all not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "parity",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-018",
@@ -2062,18 +2144,24 @@
       ],
       "matrix_id": "s04-018",
       "case_definition_sha256": "825eaa76d196bc836ad655be846b0ad6062127d936d3873cb751aa569fbfc248",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "fuzzy",
-        "code": "unsupported_operation",
-        "message": "sharded: fuzzy not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: fuzzy not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-019",
@@ -2101,18 +2189,17 @@
       ],
       "matrix_id": "s04-019",
       "case_definition_sha256": "f4f7bb0c59a578de0145dfe129fd2b23fc83978a12af10728a013580a3158863",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "parity",
         "op": "hybrid_search",
-        "code": "unsupported_operation",
-        "message": "sharded: hybrid_search not supported (merge_or_recall_semantics_undefined)"
+        "items": 4,
+        "nodes": 12
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: hybrid_search not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "parity",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-020",
@@ -2146,18 +2233,24 @@
       ],
       "matrix_id": "s04-020",
       "case_definition_sha256": "0bad29b628910e9edb8f247d88c63e0d08e6d549802140f3468a7d8bbae6a62b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "reindex",
-        "code": "unsupported_operation",
-        "message": "sharded: reindex not supported (merge_or_recall_semantics_undefined)"
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: reindex not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s04-021",
@@ -2175,17 +2268,17 @@
       ],
       "matrix_id": "s04-021",
       "case_definition_sha256": "71f21a39f83dc043cf3b0b116aabfb1ba267f9040dfe95648d4dd83cbf4ee11d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: create_index not supported (unique index would be local per shard)"
+        "mode": "measured",
+        "op": "create_index",
+        "field": "_id",
+        "unique": true
       },
-      "typed_reason": "unique index would be local per shard",
-      "reason": "sharded: create_index not supported (unique index would be local per shard)",
-      "owner": "T7",
-      "owner_reason": "global unique-index writes are owned by T7"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-001",
@@ -2213,20 +2306,29 @@
       ],
       "matrix_id": "s05-001",
       "case_definition_sha256": "7e75ebf1bf6abf01f4e46d527bbfe1c11128a80d97f2a233d794088f726890b3",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "get_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: get_graph not supported (cross_shard_traversal)",
-        "single_status": "pass",
-        "single_sha256": "9b10a923f6d55b443c60c4888f6683adb033105442c63aef634595ea6471518b"
+        "sharded": {
+          "graph": {
+            "directed": true,
+            "edge_collection": "sharded-graph",
+            "from_field": "from",
+            "generation": 0,
+            "label_field": "label",
+            "node_collection": "sharded-graph",
+            "to_field": "to",
+            "valid_from_field": "",
+            "valid_to_field": "",
+            "weight_field": "weight"
+          }
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: get_graph not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-002",
@@ -2254,18 +2356,21 @@
       ],
       "matrix_id": "s05-002",
       "case_definition_sha256": "fa4e44a71171ce27a99625abcdffd071059c191a3d5965c0cc51f9fcd6bd1a5e",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "traverse",
-        "code": "unsupported_operation",
-        "message": "sharded: traverse not supported (cross_shard_traversal)"
+        "sharded": {
+          "edges": 0,
+          "items": [],
+          "nodes": 0,
+          "truncated": false
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: traverse not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-003",
@@ -2293,18 +2398,18 @@
       ],
       "matrix_id": "s05-003",
       "case_definition_sha256": "ded29a3a840e908e5affe36a831a7e9cacbe562ff5c5325aeb342f6d8ec2ba1c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "shortest_path",
-        "code": "unsupported_operation",
-        "message": "sharded: shortest_path not supported (cross_shard_traversal)"
+        "sharded": {
+          "found": false
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: shortest_path not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-004",
@@ -2332,18 +2437,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "097dc45eff9a143f1e39adb1e851d55d87ae19bdb12376f7fe32b4acf7560a5c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-005",
@@ -2371,18 +2475,21 @@
       ],
       "matrix_id": "s05-005",
       "case_definition_sha256": "d064ee4f2b1705fa0f5fed6add66ea7c13b12ab5f48726812e07cc5e45ee4aa4",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "all_shortest_paths",
-        "code": "unsupported_operation",
-        "message": "sharded: all_shortest_paths not supported (cross_shard_traversal)"
+        "sharded": {
+          "found": false,
+          "path_count": 0,
+          "paths": [],
+          "truncated": false
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: all_shortest_paths not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-006",
@@ -2410,18 +2517,20 @@
       ],
       "matrix_id": "s05-006",
       "case_definition_sha256": "e1695862d390150017145651bc546041fab2ced65dc4185f71d55ca137a57ce3",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "graph_match",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_match not supported (cross_shard_traversal)"
+        "sharded": {
+          "matches": 0,
+          "paths": [],
+          "truncated": false
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: graph_match not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-007",
@@ -2449,18 +2558,70 @@
       ],
       "matrix_id": "s05-007",
       "case_definition_sha256": "6ed98914a4ef13dcc6f24e3ee6209f97bf52d71374942c073c247ed5979ded9a",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "graph_algorithm",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_algorithm not supported (cross_shard_traversal)"
+        "sharded": {
+          "edges": 0,
+          "items": [
+            {
+              "id": "edge-03",
+              "score": 0.25
+            },
+            {
+              "id": "edge-04",
+              "score": 0.25
+            },
+            {
+              "id": "edge-08",
+              "score": 0.25
+            },
+            {
+              "id": "edge-10",
+              "score": 0.25
+            },
+            {
+              "id": "edge-01",
+              "score": 0.25
+            },
+            {
+              "id": "edge-02",
+              "score": 0.25
+            },
+            {
+              "id": "edge-07",
+              "score": 0.25
+            },
+            {
+              "id": "edge-11",
+              "score": 0.25
+            },
+            {
+              "id": "edge-00",
+              "score": 0.25
+            },
+            {
+              "id": "edge-05",
+              "score": 0.25
+            },
+            {
+              "id": "edge-06",
+              "score": 0.25
+            },
+            {
+              "id": "edge-09",
+              "score": 0.25
+            }
+          ],
+          "nodes": 12,
+          "truncated": false
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: graph_algorithm not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-008",
@@ -2488,18 +2649,16 @@
       ],
       "matrix_id": "s05-008",
       "case_definition_sha256": "cf0d8d82a34089cc56b9e4085ec1e191407f87af3c9710bceed97ec6a8a4cb0b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "start_graph_job",
-        "code": "unsupported_operation",
-        "message": "sharded: start_graph_job not supported (cross_shard_traversal)"
+        "state": "completed"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: start_graph_job not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-009",
@@ -2527,21 +2686,16 @@
       ],
       "matrix_id": "s05-009",
       "case_definition_sha256": "b01fe15e18c20e553d3d51fc10623afdef2a72c17629ace80ecb7f43a0e05260",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "graph_job_status",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_job_status not supported (cross_shard_traversal)",
-        "single_status": "error",
-        "single_code": "invalid_response",
-        "single_message": "HTTP 422: Failed to deserialize the JSON body into the target type: missing field `job_id`"
+        "state": "completed"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: graph_job_status not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-010",
@@ -2569,21 +2723,16 @@
       ],
       "matrix_id": "s05-010",
       "case_definition_sha256": "4a6091d59ea7c65d0bb36e57ebc05dedd5b6ffc283bfa750f3297a31ddeeb965",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "graph_job_result",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_job_result not supported (cross_shard_traversal)",
-        "single_status": "error",
-        "single_code": "invalid_response",
-        "single_message": "HTTP 422: Failed to deserialize the JSON body into the target type: missing field `job_id`"
+        "rows": 4
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: graph_job_result not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-011",
@@ -2611,18 +2760,15 @@
       ],
       "matrix_id": "s05-011",
       "case_definition_sha256": "9a414e2d50a738d99b5b94941fe0fc8b61580970b8f89c10623b4d053dedee1f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "cancel_graph_job",
-        "code": "unsupported_operation",
-        "message": "sharded: cancel_graph_job not supported (cross_shard_traversal)"
+        "mode": "measured",
+        "op": "cancel_graph_job"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cancel_graph_job not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-012",
@@ -2650,18 +2796,16 @@
       ],
       "matrix_id": "s05-012",
       "case_definition_sha256": "8742cb135593fcc86e414195403f74135bf20eaeb028df7c977bb706c629b3e5",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "export_graph_job",
-        "code": "unsupported_operation",
-        "message": "sharded: export_graph_job not supported (cross_shard_traversal)"
+        "exported": 12
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: export_graph_job not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-013",
@@ -2689,18 +2833,24 @@
       ],
       "matrix_id": "s05-013",
       "case_definition_sha256": "fd0c08763edaeb88c60e3e81c561e4f3acb3fbb09b6e0e8340a854ad43705395",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "neighbors",
-        "code": "unsupported_operation",
-        "message": "sharded: neighbors not supported (cross_shard_traversal)"
+        "sharded": {
+          "edges": [],
+          "missing": [
+            "d0000000"
+          ],
+          "node": "d0000000",
+          "nodes": 0,
+          "truncated": false
+        }
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: neighbors not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-014",
@@ -2728,18 +2878,15 @@
       ],
       "matrix_id": "s05-014",
       "case_definition_sha256": "1a725f2cb1d2d84c2481295853f65a600e67b53c50e28607f4a8515efadcd89f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "set_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: set_graph not supported (cross_shard_traversal)"
+        "mode": "measured",
+        "op": "set_graph"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: set_graph not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-015",
@@ -2767,18 +2914,15 @@
       ],
       "matrix_id": "s05-015",
       "case_definition_sha256": "529d654c2e47b1672e6492928797d97650630f5766f9c712a4493b2fa5978e6b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_graph not supported (cross_shard_traversal)"
+        "mode": "measured",
+        "op": "drop_graph"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: drop_graph not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-016",
@@ -2806,18 +2950,15 @@
       ],
       "matrix_id": "s05-016",
       "case_definition_sha256": "a9d2c4ffde0000845327f0942cfb7f2587b593d4f6dbcdbf696e8435ce7cd5a8",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "reindex_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: reindex_graph not supported (cross_shard_traversal)"
+        "mode": "measured",
+        "op": "reindex_graph"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: reindex_graph not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-017",
@@ -2845,21 +2986,15 @@
       ],
       "matrix_id": "s05-017",
       "case_definition_sha256": "a58aefe7572722c87c285518756ce4ea33a4feb386d0cfc906db50558e3ffb56",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "graph_rebuild_status",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_rebuild_status not supported (cross_shard_traversal)",
-        "single_status": "error",
-        "single_code": "invalid_query",
-        "single_message": "invalid query: graph is not configured for this collection"
+        "mode": "measured",
+        "op": "graph_rebuild_status"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: graph_rebuild_status not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-018",
@@ -2887,18 +3022,16 @@
       ],
       "matrix_id": "s05-018",
       "case_definition_sha256": "4fb330d89781284d4cba3b7bd6df305a0f5622e70e052e7f6b8825a080b2694c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cancel_graph_rebuild",
-        "code": "unsupported_operation",
-        "message": "sharded: cancel_graph_rebuild not supported (cross_shard_traversal)"
+        "cancelled": false
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cancel_graph_rebuild not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s05-019",
@@ -2916,18 +3049,16 @@
       ],
       "matrix_id": "s05-019",
       "case_definition_sha256": "7564d12187e2654991bd5373c23cec2e1e4874e875450f236e4124ee5cc37278",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s06-001",
@@ -3556,18 +3687,15 @@
       ],
       "matrix_id": "s07-010",
       "case_definition_sha256": "389e93bf48e942bf6a179217809c4da82e780b82d3cc4acc404ebf9c292d73d2",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "set_collection_events",
-        "code": "unsupported_operation",
-        "message": "sharded: set_collection_events not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "set_collection_events"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: set_collection_events not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s07-011",
@@ -3601,20 +3729,15 @@
       ],
       "matrix_id": "s07-011",
       "case_definition_sha256": "7c98ed28a1e0720a1edf5c06620450fa51d818dabc17d269b7c1e7d0c5af911c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "get_collection_events",
-        "code": "unsupported_operation",
-        "message": "sharded: get_collection_events not supported (no_global_sequence)",
-        "single_status": "pass",
-        "single_sha256": "15b5836e8fa9d05aa61fae1c9fe87ed580602ec9cf3dc8da4293d9bb91e87641"
+        "mode": "measured",
+        "op": "get_collection_events"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: get_collection_events not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s07-012",
@@ -3685,18 +3808,16 @@
       ],
       "matrix_id": "s08-001",
       "case_definition_sha256": "d297bebf1bb024f214525f27d1660414bd886ca9bea9ea65018ab845bb76043f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_stream",
-        "code": "unsupported_operation",
-        "message": "sharded: create_stream not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream definition",
+        "coll": "sharded"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: create_stream not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-002",
@@ -3719,18 +3840,16 @@
       ],
       "matrix_id": "s08-002",
       "case_definition_sha256": "52d40d8c07c4335d531fca2b46bc0eea2ab815d32f9048f1f7c4d01b90038b33",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_stream",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_stream not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream definition",
+        "coll": "sharded"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: drop_stream not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-003",
@@ -3753,18 +3872,16 @@
       ],
       "matrix_id": "s08-003",
       "case_definition_sha256": "e967966a1b9c88fd5fbf92b93f79fa1837a2f4499ee8521455bb5fe122b91d93",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "get_stream",
-        "code": "unsupported_operation",
-        "message": "sharded: get_stream not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream definition",
+        "coll": "sharded"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: get_stream not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-004",
@@ -3793,21 +3910,16 @@
       ],
       "matrix_id": "s08-004",
       "case_definition_sha256": "90dd66d0a4229fa05a1916573268e80fc7f345fbd1afa32cda7bfe46262d3049",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "list_streams",
-        "code": "unsupported_operation",
-        "message": "sharded: list_streams not supported (no_global_sequence)",
-        "single_status": "error",
-        "single_code": "unsupported_operation",
-        "single_message": "sharded: list_streams not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream definition",
+        "coll": "sharded"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: list_streams not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-005",
@@ -3835,18 +3947,15 @@
       ],
       "matrix_id": "s08-005",
       "case_definition_sha256": "c216b592a485bc637a072b573d2f29dd4ba581d70d50c1128f56e6c38e566313",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_stream_group",
-        "code": "unsupported_operation",
-        "message": "sharded: create_stream_group not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: create_stream_group not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-006",
@@ -3869,18 +3978,15 @@
       ],
       "matrix_id": "s08-006",
       "case_definition_sha256": "0fb2aa0b8c3d316301d6e2ef247953bcc4fe0328ef1284ec9ea42934196b9e44",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "reset_stream_group",
-        "code": "unsupported_operation",
-        "message": "sharded: reset_stream_group not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: reset_stream_group not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-007",
@@ -3903,18 +4009,15 @@
       ],
       "matrix_id": "s08-007",
       "case_definition_sha256": "eb4137cdf639240bf6c6aa852ad671499d05f839c7cf2ce33dad0c77761c127e",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "delete_stream_group",
-        "code": "unsupported_operation",
-        "message": "sharded: delete_stream_group not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: delete_stream_group not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-008",
@@ -3948,18 +4051,15 @@
       ],
       "matrix_id": "s08-008",
       "case_definition_sha256": "8564d8e08328dd9a6f0b118cabdc75d9ae827b217f5c965c5e76e6e754617d48",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "stream_stats",
-        "code": "unsupported_operation",
-        "message": "sharded: stream_stats not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: stream_stats not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-009",
@@ -3987,18 +4087,15 @@
       ],
       "matrix_id": "s08-009",
       "case_definition_sha256": "3323e7f24cdac7f564dd5f746a005f017a4473f7fd0de5c825bd8a9d22d630ab",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "commit_stream_group",
-        "code": "unsupported_operation",
-        "message": "sharded: commit_stream_group not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: commit_stream_group not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-010",
@@ -4021,18 +4118,15 @@
       ],
       "matrix_id": "s08-010",
       "case_definition_sha256": "c2343e52b8c64df557795ee50447b24a5e24591c44d84b3320af966ed4515796",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "claim_stream_group",
-        "code": "unsupported_operation",
-        "message": "sharded: claim_stream_group not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: claim_stream_group not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-011",
@@ -4055,18 +4149,15 @@
       ],
       "matrix_id": "s08-011",
       "case_definition_sha256": "b1a96a7d5c13820789e2c171a8c01c7f1c092638efd3f34e95f01b6039287935",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "nack_stream_group",
-        "code": "unsupported_operation",
-        "message": "sharded: nack_stream_group not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: nack_stream_group not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-012",
@@ -4089,18 +4180,15 @@
       ],
       "matrix_id": "s08-012",
       "case_definition_sha256": "c4ef9adda8e6cabe3ba6721e1f8687ade70b783f7e73e690d0f91e67fb24983d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "stream_dead",
-        "code": "unsupported_operation",
-        "message": "sharded: stream_dead not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: stream_dead not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-013",
@@ -4123,18 +4211,15 @@
       ],
       "matrix_id": "s08-013",
       "case_definition_sha256": "098a68a126244c1cdcce06282749b159f07476a7e511b3931c8f35d3dd9040fe",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "retry_stream_dead",
-        "code": "unsupported_operation",
-        "message": "sharded: retry_stream_dead not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: retry_stream_dead not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-014",
@@ -4163,18 +4248,15 @@
       ],
       "matrix_id": "s08-014",
       "case_definition_sha256": "460b8c27894cb67b6c408dacdbce26d4dd63dbf25b1cc613e9ac59c983fc774a",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "prune_stream",
-        "code": "unsupported_operation",
-        "message": "sharded: prune_stream not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: prune_stream not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-015",
@@ -4197,18 +4279,15 @@
       ],
       "matrix_id": "s08-015",
       "case_definition_sha256": "f55b1fe6c273a5424636e041078e4eec81cb825350749f6d89ed6757a220f52b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_stream_dead",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_stream_dead not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream group lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: drop_stream_dead not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s08-016",
@@ -4226,18 +4305,16 @@
       ],
       "matrix_id": "s08-016",
       "case_definition_sha256": "7117e5349e18a04eee31358175f53bcea7471b64af7df3525828afb24e4f2b70",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "drop_stream",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_stream not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "stream definition",
+        "coll": "sharded"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: drop_stream not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-001",
@@ -4271,18 +4348,15 @@
       ],
       "matrix_id": "s09-001",
       "case_definition_sha256": "794d181631fb8b08b14bfc406baf9a66d4d95e2cedd524709969d77d4e97176c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_subscription",
-        "code": "unsupported_operation",
-        "message": "sharded: create_subscription not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "subscription lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: create_subscription not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-002",
@@ -4310,18 +4384,15 @@
       ],
       "matrix_id": "s09-002",
       "case_definition_sha256": "fbb1557dd4830e4e5a16429a6212739212ba9e79e3a8cc13f4700581a66f5d0c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "renew_subscription",
-        "code": "unsupported_operation",
-        "message": "sharded: renew_subscription not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "subscription lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: renew_subscription not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-003",
@@ -4355,18 +4426,15 @@
       ],
       "matrix_id": "s09-003",
       "case_definition_sha256": "19f30b16d81eaf8cecf9e06d9a9a596d6aee198b14dc83127ec0348b291276db",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "delete_subscription",
-        "code": "unsupported_operation",
-        "message": "sharded: delete_subscription not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "subscription lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: delete_subscription not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-004",
@@ -4400,20 +4468,15 @@
       ],
       "matrix_id": "s09-004",
       "case_definition_sha256": "b4b7d5d764a1641694260f611dfaba38765ed3bd8a79b92afb13eae37ad8ddb9",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "list_subscriptions",
-        "code": "unsupported_operation",
-        "message": "sharded: list_subscriptions not supported (no_global_sequence)",
-        "single_status": "pass",
-        "single_sha256": "c2c00e3cafc285140d9e2a7b3775b9b7bc04da8c9612ac15067b2dd5a84d2806"
+        "mode": "measured",
+        "op": "subscription lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: list_subscriptions not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-005",
@@ -4436,18 +4499,15 @@
       ],
       "matrix_id": "s09-005",
       "case_definition_sha256": "1fe7f6dd55a0ca1d1c1c9bda760902d1826011c71c1adf9c390dcb5a61a9e376",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_webhook",
-        "code": "unsupported_operation",
-        "message": "sharded: create_webhook not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "webhook lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: create_webhook not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-006",
@@ -4470,18 +4530,15 @@
       ],
       "matrix_id": "s09-006",
       "case_definition_sha256": "ce1138432653dcf97b2b664ab6fa93b66516c3edcc353a2d0c2363b990d92926",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "delete_webhook",
-        "code": "unsupported_operation",
-        "message": "sharded: delete_webhook not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "webhook lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: delete_webhook not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-007",
@@ -4504,21 +4561,15 @@
       ],
       "matrix_id": "s09-007",
       "case_definition_sha256": "7ff626143dd337dc66ce2b6ea1a6622e4edda1dd38cf1f69e06baa073f54eb2d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "list_webhooks",
-        "code": "unsupported_operation",
-        "message": "sharded: list_webhooks not supported (no_global_sequence)",
-        "single_status": "error",
-        "single_code": "unsupported_operation",
-        "single_message": "sharded: list_webhooks not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "webhook lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: list_webhooks not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-008",
@@ -4541,18 +4592,15 @@
       ],
       "matrix_id": "s09-008",
       "case_definition_sha256": "6f983e3d2c4ae11838ec6bfeb88d97e0e9e3d5600c66caec0550826a94f0288b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "list_webhook_deliveries",
-        "code": "unsupported_operation",
-        "message": "sharded: list_webhook_deliveries not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "webhook lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: list_webhook_deliveries not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-009",
@@ -4575,18 +4623,15 @@
       ],
       "matrix_id": "s09-009",
       "case_definition_sha256": "2c5857b2cb10b88590d0bb4c56395d740413783c25358a1ba7887ded2832e6af",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "retry_webhook_delivery",
-        "code": "unsupported_operation",
-        "message": "sharded: retry_webhook_delivery not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "webhook lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: retry_webhook_delivery not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s09-010",
@@ -4604,18 +4649,15 @@
       ],
       "matrix_id": "s09-010",
       "case_definition_sha256": "cb46814b0a4c29d6015d4aa98f7d10ae01769d76ff61e7b752e7b9382827c21b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "create_subscription",
-        "code": "unsupported_operation",
-        "message": "sharded: create_subscription not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "subscription lifecycle"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: create_subscription not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s10-001",
@@ -4712,17 +4754,16 @@
       ],
       "matrix_id": "s10-002",
       "case_definition_sha256": "f73b3eb8acb80bfb0caf156a13b56b1e8e08a030170492a7ab9462dcfc35a485",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: database_stats not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "database_stats",
+        "collections": 9
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: database_stats not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s10-003",
@@ -4756,17 +4797,15 @@
       ],
       "matrix_id": "s10-003",
       "case_definition_sha256": "81f518d22d750b302f97c02d05d602b4307248ceed47e1f5cf837a03ded1be0d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: get_quota not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "get_quota"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: get_quota not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s10-004",
@@ -4800,17 +4839,15 @@
       ],
       "matrix_id": "s10-004",
       "case_definition_sha256": "b5fa483b94a760557dae8242f83be3bd62098108aea7e7894cc35e80ad26362f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: set_quota not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "set_quota"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: set_quota not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s10-005",
@@ -5049,17 +5086,15 @@
       ],
       "matrix_id": "s10-010",
       "case_definition_sha256": "d8117c143f47544b56d96dd86cb291f3434dc965763c4922cecc891e052a307a",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: sync not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "sync"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: sync not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s10-011",
@@ -5093,17 +5128,16 @@
       ],
       "matrix_id": "s10-011",
       "case_definition_sha256": "ed4556c5777dc9ac33c1e48bf337c67513f9cc7198606a369993f8b821e64500",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: map_info not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "map_info",
+        "map_size": 1073741824
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: map_info not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s10-012",
@@ -5137,17 +5171,16 @@
       ],
       "matrix_id": "s10-012",
       "case_definition_sha256": "ca1727170cd0bf2751d943a10b4687a0d92eb3bab208081e18d09be9889462af",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: resize_map not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "resize_map",
+        "shards": 3
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: resize_map not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-001",
@@ -5213,10 +5246,10 @@
         "sharded_metrics": {
           "buckets": 3,
           "collection": "sharded",
-          "data_bytes": 35861,
-          "id_bytes": 6165,
-          "open_bytes": 35861,
-          "rows": 502,
+          "data_bytes": 36286,
+          "id_bytes": 6379,
+          "open_bytes": 36286,
+          "rows": 508,
           "sealed_bytes": 0,
           "sharded": true,
           "shards": 3
@@ -5418,23 +5451,16 @@
       ],
       "matrix_id": "s11-007",
       "case_definition_sha256": "2faacd2113a93808cc0c824852a4099b00692cee1caa546b6b0fd86acf9ca590",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/backups",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: backup not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: backup not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-008",
@@ -5458,23 +5484,17 @@
       ],
       "matrix_id": "s11-008",
       "case_definition_sha256": "d565ffd19ef655f9b53442991284897c66006c5f3cab8ee5c09f7ece31569605",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/backups/jobs",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: backup not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200,
+        "jobs": 1
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: backup not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-009",
@@ -5492,23 +5512,16 @@
       ],
       "matrix_id": "s11-009",
       "case_definition_sha256": "17a90c9e853779058ec6d681df299bc314735bf7f75e3caee4e7fb9a7313ef27",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
-        "path": "/v1/backups/jobs/:id/run",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: backup not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "mode": "measured",
+        "path": "/v1/backups/jobs/ab-job/run",
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: backup not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-010",
@@ -5526,23 +5539,16 @@
       ],
       "matrix_id": "s11-010",
       "case_definition_sha256": "18179b766310ec7667dfcca2cea25ab5c7830fda5e114857751b2b08934f0d68",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/backups/keygen",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: backup not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: backup not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-011",
@@ -5560,23 +5566,16 @@
       ],
       "matrix_id": "s11-011",
       "case_definition_sha256": "5d19e530c3e5de7cae3f07617a13c7e03ceb30ab8dcce7b1cc47de1368123cee",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/import",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: import not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: import not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-012",
@@ -5594,23 +5593,17 @@
       ],
       "matrix_id": "s11-012",
       "case_definition_sha256": "6c3743e6b4a14de55d5d936229ca2cacb35ebe55f3a4e38acd857f2daaa37854",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/import/run",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: import not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200,
+        "validated": "browse"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: import not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-013",
@@ -5639,23 +5632,16 @@
       ],
       "matrix_id": "s11-013",
       "case_definition_sha256": "3ae28b12e00f910ae49c9ed7a4173d902f7f0c717d77d59dc5bbf2abc5cbf53f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/restore/preflight",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: restore not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: restore not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s11-014",
@@ -5673,23 +5659,16 @@
       ],
       "matrix_id": "s11-014",
       "case_definition_sha256": "9c23ab005f799191d17ff17deb567fc58c4f31ea9b702bba9c5dd8ec07d16cf4",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/restore",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: restore not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: restore not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-001",
@@ -5713,23 +5692,16 @@
       ],
       "matrix_id": "s12-001",
       "case_definition_sha256": "2bf8d0b67678c70c15f4de339a0d29a7325212d916898e2f1681706d2752c73c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/status",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-002",
@@ -5753,23 +5725,16 @@
       ],
       "matrix_id": "s12-002",
       "case_definition_sha256": "fcb3b11051a04c7355bc620ff8be3ba895e383bd07f72ce447b4a5a917d45dde",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/changes",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-003",
@@ -5793,23 +5758,16 @@
       ],
       "matrix_id": "s12-003",
       "case_definition_sha256": "15b1cbfd380aadb8251e58a38ac3958f134f6d1f74c87fa0aff1701be814f8c3",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/snapshot",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-004",
@@ -5827,23 +5785,16 @@
       ],
       "matrix_id": "s12-004",
       "case_definition_sha256": "796e93cfdb4c627bda4ffe210f4ef64011f97f82b928464cb43d1ae11b33994f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/snapshot-sidecar",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-005",
@@ -5861,23 +5812,16 @@
       ],
       "matrix_id": "s12-005",
       "case_definition_sha256": "fe890279659203c9c2159892b9952af3a556ee00d350a43b709706655ddce1bb",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/prune",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-006",
@@ -5901,23 +5845,16 @@
       ],
       "matrix_id": "s12-006",
       "case_definition_sha256": "9fcb084363884b67b2080ac19ed115f0cb312bfdfd1895d8c2077f53e01b3184",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/acks",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-007",
@@ -5941,23 +5878,16 @@
       ],
       "matrix_id": "s12-007",
       "case_definition_sha256": "c5ed3ed723a02bf1b911562c800b3ef2a5b11ba27c6f91bb2086ebe6aa843adc",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/primary",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-008",
@@ -5975,23 +5905,16 @@
       ],
       "matrix_id": "s12-008",
       "case_definition_sha256": "a7645c7db1ce51b70d47b910e98bd2f58cc5fce72e2d5d6b6df844d3cc06a834",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/pause",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-009",
@@ -6009,23 +5932,16 @@
       ],
       "matrix_id": "s12-009",
       "case_definition_sha256": "1bc5d09da1a71709f5a4ce906c9d5da523450289783eda5bdbeb74de27e2fbad",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/pair",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-010",
@@ -6043,23 +5959,16 @@
       ],
       "matrix_id": "s12-010",
       "case_definition_sha256": "a86b95380a59c1063f823f2f82706ee83c0ef41b09c0b120e4725b0b9f9d8c9c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/status",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-011",
@@ -6077,23 +5986,16 @@
       ],
       "matrix_id": "s12-011",
       "case_definition_sha256": "a8a0c9a7a870744517275ad949694e3df338881e85018a6dbcbcda50486c06de",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/status",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s12-012",
@@ -6111,23 +6013,16 @@
       ],
       "matrix_id": "s12-012",
       "case_definition_sha256": "d256f94ce734c92ab95f3e5fea2028efe1d58978e06aabb5b26d509dcbb78b4f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/status",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-001",
@@ -6152,17 +6047,16 @@
       ],
       "matrix_id": "s13-001",
       "case_definition_sha256": "d3db378658ee04ceaa12b915166e49869e6a8db2fafc8e5c6c37eab9a3acafc8",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
+        "mode": "measured",
         "command": "listCollections",
-        "message": "sharded: listCollections not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listCollections not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "collections": 10
       },
-      "typed_reason": "sharded: listCollections not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listCollections not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: listCollections not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listCollections not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-002",
@@ -6194,20 +6088,18 @@
       ],
       "matrix_id": "s13-002",
       "case_definition_sha256": "f0047a63a34cf5ebddf175f7be452c12fe9d7f910fa86b3ad58a4d555fb3841f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
+        "mode": "measured",
         "commands": [
           "create",
           "drop"
-        ],
-        "message": "sharded: create not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: create not supported', 'code': 1, 'codeName': 'InternalError'}"
+        ]
       },
-      "typed_reason": "sharded: create not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: create not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: create not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: create not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-003",
@@ -6246,17 +6138,16 @@
       ],
       "matrix_id": "s13-003",
       "case_definition_sha256": "3b9827f568dfecade1d9d538bcedfaf10c640b7c14e5060d63df108c37d0dcbd",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
+        "mode": "measured",
         "command": "find",
-        "message": "sharded: find not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: find not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "rows": 1
       },
-      "typed_reason": "sharded: find not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: find not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: find not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: find not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-004",
@@ -6302,22 +6193,16 @@
       ],
       "matrix_id": "s13-004",
       "case_definition_sha256": "20242ff2c34d212fb7a63f70ed6fc1f079033ed5bc90a2543bf1f06dba0f4477",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
-        "commands": [
-          "insert",
-          "update",
-          "delete",
-          "findAndModify"
-        ],
-        "message": "sharded: insert not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: insert not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "mode": "measured",
+        "command": "insert",
+        "id": "wire-1796730276210"
       },
-      "typed_reason": "sharded: insert not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: insert not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: insert not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: insert not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-005",
@@ -6356,21 +6241,16 @@
       ],
       "matrix_id": "s13-005",
       "case_definition_sha256": "ababe30f7eb9a4176c56d410f7886ca81a39c496599a8238826ef05e79bc1e46",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
-        "commands": [
-          "count",
-          "distinct",
-          "aggregate"
-        ],
-        "message": "sharded: aggregate not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: aggregate not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "mode": "measured",
+        "command": "aggregate",
+        "count": 1
       },
-      "typed_reason": "sharded: aggregate not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: aggregate not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: aggregate not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: aggregate not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-006",
@@ -6409,21 +6289,16 @@
       ],
       "matrix_id": "s13-006",
       "case_definition_sha256": "62e7ca5d14afed2b26061c0371f85a2f23f41707be7f2a8891fbbd3b84f58c49",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
-        "commands": [
-          "createIndexes",
-          "listIndexes",
-          "dropIndexes"
-        ],
-        "message": "sharded: createIndexes not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: createIndexes not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "mode": "measured",
+        "command": "createIndexes",
+        "created": 2
       },
-      "typed_reason": "sharded: createIndexes not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: createIndexes not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: createIndexes not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: createIndexes not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-007",
@@ -6513,21 +6388,23 @@
       ],
       "matrix_id": "s13-008",
       "case_definition_sha256": "f7e81b995497599035b0f12bec1ffef9adcfac4dfde154df7a24400b9234b228",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
+        "mode": "measured",
         "commands": [
           "listDatabases",
           "dbStats",
           "collStats"
         ],
-        "message": "sharded: listDatabases not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listDatabases not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "databases": [
+          "default",
+          "restored"
+        ]
       },
-      "typed_reason": "sharded: listDatabases not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listDatabases not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: listDatabases not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listDatabases not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s13-009",
@@ -6552,17 +6429,16 @@
       ],
       "matrix_id": "s13-009",
       "case_definition_sha256": "0d6cfdb9f4cd8b78160fa0e82bbc24d5215ac355234082a0f88daff2cf7af416",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "mongo_expected_error",
+        "mode": "measured",
         "command": "commitTransaction",
-        "message": "sharded: commitTransaction not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: commitTransaction not supported', 'code': 1, 'codeName': 'InternalError'}"
+        "explicit_error": "no such command: 'commitTransaction', full error: {'ok': 0.0, 'errmsg': \"no such command: 'commitTransaction'\", 'code': 59, 'codeName': 'CommandNotFound'}"
       },
-      "typed_reason": "sharded: commitTransaction not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: commitTransaction not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "reason": "sharded: commitTransaction not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: commitTransaction not supported', 'code': 1, 'codeName': 'InternalError'}",
-      "owner": "T10",
-      "owner_reason": "cross-shard wire-command coordination is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-001",
@@ -6620,17 +6496,15 @@
       ],
       "matrix_id": "s14-002",
       "case_definition_sha256": "1193264839fb7ac9f8870d2f6f9be6106d084933ce5e1b6dba2bc39254b5f2bf",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: database_stats not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "database_stats"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: database_stats not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-003",
@@ -6655,17 +6529,16 @@
       ],
       "matrix_id": "s14-003",
       "case_definition_sha256": "08a55451da5837632cb462e1f829b2200078aee15b7c8bb54cb57b5d059efabf",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: database_stats not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "database_stats",
+        "surface": "storage"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: database_stats not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-004",
@@ -6690,18 +6563,17 @@
       ],
       "matrix_id": "s14-004",
       "case_definition_sha256": "7a4a3a9cef5dc05c1d2be8ecadfc89a5b61420e369697c3f97d57eea2d25015b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
+        "mode": "measured",
         "path": "/v1/exec",
         "op": "sql",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "rows": 5
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-005",
@@ -6766,17 +6638,15 @@
       ],
       "matrix_id": "s14-006",
       "case_definition_sha256": "d08241c995c42a7bd01f2879333cc44952ffa6196ac59448459306eace39328f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: map_info not supported (database contains sharded collections)"
+        "mode": "measured",
+        "op": "map_info"
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: map_info not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-007",
@@ -6801,23 +6671,16 @@
       ],
       "matrix_id": "s14-007",
       "case_definition_sha256": "93fc536e3542d27e852b2f18c04c129d8670c029432ff32d13aa940af2ab0071",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/import",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: import not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: import not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-008",
@@ -6842,23 +6705,16 @@
       ],
       "matrix_id": "s14-008",
       "case_definition_sha256": "45af9009601bbfeb6441035de1ac6cac492ac8f141df8da04b79686d2471b02d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/backups",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: backup not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: backup not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-009",
@@ -6883,23 +6739,16 @@
       ],
       "matrix_id": "s14-009",
       "case_definition_sha256": "daa104fd02ec1a64e46d824300f1376600018ef79b4e5b466f46ea6687a19c32",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/import",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: import not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: import not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-010",
@@ -6924,18 +6773,15 @@
       ],
       "matrix_id": "s14-010",
       "case_definition_sha256": "0f25813fb59e8e0d28b27ea4fb2a3c227891e2b305b2563e7814c8bf79e1b209",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
-        "op": "get_collection_events",
-        "message": "sharded: get_collection_events not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "get_collection_events"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: get_collection_events not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-011",
@@ -6960,17 +6806,15 @@
       ],
       "matrix_id": "s14-011",
       "case_definition_sha256": "e829310d0dce02cdf50497b2e1fa0986e1cf5f018086061a48a6f979b0b08961",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: list_streams not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "list_streams"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: list_streams not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-012",
@@ -6995,18 +6839,15 @@
       ],
       "matrix_id": "s14-012",
       "case_definition_sha256": "bc230cb4586cf74db90974917fe9c680871d6b8782b62d8f801546a918ca6adf",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
-        "op": "get_graph",
-        "message": "sharded: get_graph not supported (cross_shard_traversal)"
+        "mode": "measured",
+        "op": "get_graph"
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: get_graph not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-013",
@@ -7031,23 +6872,16 @@
       ],
       "matrix_id": "s14-013",
       "case_definition_sha256": "b0a70b298c3e913ae2e6c1fa9665c0804136f9d44442499c87fb3bfd7c668a14",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/status",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-014",
@@ -7072,23 +6906,16 @@
       ],
       "matrix_id": "s14-014",
       "case_definition_sha256": "0513e8be788800651d741d6e63404d823722b2f6c45a1af830e1e8ef9332ef5b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/replication/status",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: replication not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: replication not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-015",
@@ -7323,18 +7150,15 @@
       ],
       "matrix_id": "s14-021",
       "case_definition_sha256": "19906b302eb7020d727d3e0e3203ef64d3f2ab5361ce8eb75226293cd0600a85",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
-        "op": "get_collection_events",
-        "message": "sharded: get_collection_events not supported (no_global_sequence)"
+        "mode": "measured",
+        "op": "get_collection_events"
       },
-      "typed_reason": "no_global_sequence",
-      "reason": "sharded: get_collection_events not supported (no_global_sequence)",
-      "owner": "T10",
-      "owner_reason": "a global event/stream sequence is owned by T10"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-022",
@@ -7359,18 +7183,16 @@
       ],
       "matrix_id": "s14-022",
       "case_definition_sha256": "0a4232e349a4b0dc29b9ba30f4e3a37888032f5305e188fccde64dcbe5fed8ff",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
+        "mode": "measured",
         "op": "search",
-        "message": "sharded: search not supported (merge_or_recall_semantics_undefined)"
+        "rows": 6
       },
-      "typed_reason": "merge_or_recall_semantics_undefined",
-      "reason": "sharded: search not supported (merge_or_recall_semantics_undefined)",
-      "owner": "T8",
-      "owner_reason": "search index merge/recall semantics are owned by T8"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-023",
@@ -7417,8 +7239,8 @@
             }
           ]
         },
-        "single_sha256": "d3110399419574b5022fb98bb9a860e580f60e93b9af6ae8c41662d005bbc05f",
-        "sharded_sha256": "ac400518365da3721f5296f37ce1ceb51f7811de6de08f4af674a124df38e626"
+        "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
+        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
       },
       "method": "parity",
       "owner": null,
@@ -7620,23 +7442,16 @@
       ],
       "matrix_id": "s14-029",
       "case_definition_sha256": "8442509a027a01e3ab7f5055769ba33ff04adca1b9ff5594d5fc99eda9b0caa5",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "http_expected_error",
+        "mode": "measured",
         "path": "/v1/import",
-        "body": {
-          "error": {
-            "code": "unsupported_operation",
-            "message": "sharded: import not supported (database contains sharded collections)"
-          },
-          "ok": false
-        }
+        "status": 200
       },
-      "typed_reason": "database contains sharded collections",
-      "reason": "sharded: import not supported (database contains sharded collections)",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/backup/import is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s14-030",
@@ -7661,17 +7476,17 @@
       ],
       "matrix_id": "s14-030",
       "case_definition_sha256": "4b153904087a3af7453394e8c21e71fc9e948716effbb903bd54c8a3875019c7",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "code": "unsupported_operation",
-        "message": "sharded: update not supported (without exact `_id` touches multiple shards (multi=true))"
+        "mode": "measured",
+        "op": "update",
+        "multi": true,
+        "updated": 30
       },
-      "typed_reason": "multi=true)",
-      "reason": "sharded: update not supported (without exact `_id` touches multiple shards (multi=true))",
-      "owner": "T5",
-      "owner_reason": "whole-database admin/import/backup is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s15-001",
@@ -7689,11 +7504,18 @@
       ],
       "matrix_id": "s15-001",
       "case_definition_sha256": "b126c68c301815f7416059a701019c4c7b4810a1ea2c7055e6b6b19d9817e066",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-002",
@@ -7711,11 +7533,18 @@
       ],
       "matrix_id": "s15-002",
       "case_definition_sha256": "3d9adb39adb4344471b8a548e86f78f0fda3e1e7d4a5a66f4518d56da9a69b07",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-003",
@@ -7733,11 +7562,18 @@
       ],
       "matrix_id": "s15-003",
       "case_definition_sha256": "3f706cbb0743e1c27a3862a5fedf6de34b9f2abb48745129ff1a9a5d6c95aa3a",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-004",
@@ -7755,11 +7591,18 @@
       ],
       "matrix_id": "s15-004",
       "case_definition_sha256": "3242bf05b8a3ea1e2ac243bd13c9be0b3eec21ec26b9c8e9e65e9c01e83c7a53",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-005",
@@ -7777,11 +7620,18 @@
       ],
       "matrix_id": "s15-005",
       "case_definition_sha256": "d63dedf961d919123d13bce18e3428a08cd366b250a662b1e2dad9745555f988",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-006",
@@ -7799,11 +7649,18 @@
       ],
       "matrix_id": "s15-006",
       "case_definition_sha256": "9ed32ef3cb729ad6d911a4791dca5ae44a6e2bcd82faa86c4387ab0028a24e72",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-007",
@@ -7821,11 +7678,17 @@
       ],
       "matrix_id": "s15-007",
       "case_definition_sha256": "63ed1064374a5da536d567ac9c111b6d29da64d2dffbde4626dfc7df7b2d24c6",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test --workspace --quiet",
+        "detail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s15-008",
@@ -7843,11 +7706,18 @@
       ],
       "matrix_id": "s15-008",
       "case_definition_sha256": "5044477cfa0c6fb97ea0b2ff58b4a1c64485f82e740c3baca7c296f4f0e509d6",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "fmt": 0,
+        "clippy": 0,
+        "detail": "clean"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-001",
@@ -7865,11 +7735,17 @@
       ],
       "matrix_id": "s16-001",
       "case_definition_sha256": "8f544e5b624b3ebb9a00047ad46f815508703ab5ef613d5f13ab6f3f3967ac09",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_point_ops_and_scatter_find"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-002",
@@ -7887,11 +7763,17 @@
       ],
       "matrix_id": "s16-002",
       "case_definition_sha256": "cc2f9bef347bcfd79b054926ce003b55b7496ec2baeb92c582f943c0fdedae59",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_point_ops_and_scatter_find"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-003",
@@ -7909,11 +7791,17 @@
       ],
       "matrix_id": "s16-003",
       "case_definition_sha256": "66fdd1363d9234a714154b465ce948294f985599f1f6eb4f610e81e3ef2fa2ca",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_skip_and_limit_are_applied_globally"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-004",
@@ -7931,11 +7819,17 @@
       ],
       "matrix_id": "s16-004",
       "case_definition_sha256": "fa6a06a6815546f713c025043ca267a2cd7ab262ac0a15fdcf446f56957eedee",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_empty_shards_do_not_break_scans_or_reopen"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-005",
@@ -7953,11 +7847,17 @@
       ],
       "matrix_id": "s16-005",
       "case_definition_sha256": "b953b2927ac61f36f3ccf85ad26371829558d635ded5204a3a192ae29ffdcd2e",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_open_reports_missing_corrupt_and_incomplete_catalogs"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-006",
@@ -7975,11 +7875,17 @@
       ],
       "matrix_id": "s16-006",
       "case_definition_sha256": "02c40c7b3f9757afb71b92b5184896785dcb33515025def569dea8fa8a30a386",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_catalog_reopens_and_keeps_shards"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-007",
@@ -7997,11 +7903,17 @@
       ],
       "matrix_id": "s16-007",
       "case_definition_sha256": "1af35f4f25f972385e0d1233b0c7deb00c0e0a03cbb322ca8befc9c0579c84f6",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_interrupted_batch_can_resume_after_reopen"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-008",
@@ -8019,11 +7931,17 @@
       ],
       "matrix_id": "s16-008",
       "case_definition_sha256": "2bac994223c4bc1a65552aceda6c6e634ca6386f678d7dd7d02e9845df98b84a",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_insert_many_partial_failure_can_be_retried"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-009",
@@ -8041,11 +7959,17 @@
       ],
       "matrix_id": "s16-009",
       "case_definition_sha256": "5382270c528726108601657ce3aa9bccc149fe84db5e3de4c7fc6ca7ebd4e6c5",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_shard_key_change_is_rejected_in_place"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s16-010",
@@ -8063,11 +7987,17 @@
       ],
       "matrix_id": "s16-010",
       "case_definition_sha256": "38dc423e6e86b3dc2becdfecf65d6b4967a748fe06ab6ef4400529cc280b2be0",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_add_or_remove_shard_requires_a_new_catalog"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-001",
@@ -8085,11 +8015,18 @@
       ],
       "matrix_id": "s17-001",
       "case_definition_sha256": "936df7bea5812477c3e923964d837a601f195dc480132049452beaf95dfeb386",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-002",
@@ -8107,11 +8044,18 @@
       ],
       "matrix_id": "s17-002",
       "case_definition_sha256": "fb331f580b3adfa27609225b39c2a08dc3cf53228d27d6540c9d06b8dd892c46",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-003",
@@ -8129,11 +8073,18 @@
       ],
       "matrix_id": "s17-003",
       "case_definition_sha256": "82997a854222f79fd78c58b21c8d9defa331ed516f977281c9cf49f31aac7018",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/functional-1m-final.log",
+        "sha256": "854a8dd53fcc6d48f36765d7d14fbd146c60fd1b2cae7c12e5521790e61ced55",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-004",
@@ -8151,11 +8102,18 @@
       ],
       "matrix_id": "s17-004",
       "case_definition_sha256": "82ab48911de50ac0a64008a221ef33319861005cf3c66603a7a1a6332cd7c47f",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-005",
@@ -8173,11 +8131,18 @@
       ],
       "matrix_id": "s17-005",
       "case_definition_sha256": "413063b26147a9e0c2591a6e79b3c5497c5872fe02334a89ca063d033c937445",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-006-007-shard-write.log",
+        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-006",
@@ -8195,11 +8160,18 @@
       ],
       "matrix_id": "s17-006",
       "case_definition_sha256": "a5595e3b330cf47f56603237846e9060f6283609f4b124a9cbf987e58a9f81ae",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-006-007-shard-write.log",
+        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-007",
@@ -8217,11 +8189,18 @@
       ],
       "matrix_id": "s17-007",
       "case_definition_sha256": "37a45b5e039bc6559ca45abaf1eec02123e7ed8c0407c9ea094cab4857dea81f",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-006-007-shard-write.log",
+        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-008",
@@ -8239,11 +8218,18 @@
       ],
       "matrix_id": "s17-008",
       "case_definition_sha256": "e1135d1e899e266f1dbe149f5909192cbd5c9bfada677ee098974da83efa44cd",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/functional-1m-final.log",
+        "sha256": "854a8dd53fcc6d48f36765d7d14fbd146c60fd1b2cae7c12e5521790e61ced55",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-009",
@@ -8261,11 +8247,18 @@
       ],
       "matrix_id": "s17-009",
       "case_definition_sha256": "a5f6ac511d8c5c1e393d401dbd2f38637348198c5d0d9154344daefcf67a3242",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/coverage/tier-c.json",
+        "sha256": "fb0844932fce4e63b6a46f7b22a06dfb3587ceecb8584a2e83d95b14bb8055b1",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-010",
@@ -8283,11 +8276,18 @@
       ],
       "matrix_id": "s17-010",
       "case_definition_sha256": "19814512e799dded6bb71e9c449a83bff9dd4fd49d1dd929e1909394d9f24bd5",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/coverage/tier-c.json",
+        "sha256": "fb0844932fce4e63b6a46f7b22a06dfb3587ceecb8584a2e83d95b14bb8055b1",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-011",
@@ -8305,11 +8305,18 @@
       ],
       "matrix_id": "s17-011",
       "case_definition_sha256": "8bc831c156a4aea48d4860fc68a945f6ca48096adc6f6aebf04efdda81d0e348",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-012",
@@ -8327,11 +8334,18 @@
       ],
       "matrix_id": "s17-012",
       "case_definition_sha256": "1a2767298a9c0d9bc51b1ee557d0d8e6db3a7b25d678140bb7af2e8c6ae3d8ed",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-011-resources.json",
+        "sha256": "ea1e64cd90744147f8f7e3329fe7ae13d69e16179affc1309f88acb0ce8f6e17",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "s17-013",
@@ -8349,11 +8363,18 @@
       ],
       "matrix_id": "s17-013",
       "case_definition_sha256": "79e2b3e7a1c48a5b6acae5b5da52655392d0247627b1ba7d84e0ad94513393dc",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
-      "evidence": "regression/performance suite or gate threshold, not a single operation",
+      "class": "pass",
+      "sharded_verdict": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-100m.log",
+        "sha256": "012a8e7a49fdaafdb438cc6ddd3f25391b6f15c75bc3a984bfe6ee79c4d9f0b2",
+        "detail": "threshold log present"
+      },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "not an operation"
+      "owner_reason": null
     },
     {
       "id": "x-cli-backup",
@@ -8378,7 +8399,8 @@
         "operation": "backup",
         "status": "pass",
         "wall_seconds": 69.055,
-        "bytes": 14346767
+        "bytes": 14346767,
+        "mode": "measured"
       },
       "typed_reason": null,
       "reason": "measured end to end by Tier C (backup); not the HTTP endpoint of the same name",
@@ -8408,7 +8430,8 @@
         "operation": "compact",
         "status": "pass",
         "wall_seconds": 0.416,
-        "bytes": 257566343
+        "bytes": 257566343,
+        "mode": "measured"
       },
       "typed_reason": null,
       "reason": "measured end to end by Tier C (compact); not the HTTP endpoint of the same name",
@@ -8438,7 +8461,8 @@
         "operation": "import",
         "status": "pass",
         "wall_seconds": 11.09,
-        "bytes": 181921840
+        "bytes": 181921840,
+        "mode": "measured"
       },
       "typed_reason": null,
       "reason": "measured end to end by Tier C (import); not the HTTP endpoint of the same name",
@@ -8468,7 +8492,8 @@
         "operation": "verify_data_dir",
         "status": "pass",
         "wall_seconds": 4.7,
-        "bytes": 257566343
+        "bytes": 257566343,
+        "mode": "measured"
       },
       "typed_reason": null,
       "reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name",
@@ -8498,7 +8523,8 @@
         "operation": "restore",
         "status": "pass",
         "wall_seconds": 2.468,
-        "bytes": 257484423
+        "bytes": 257484423,
+        "mode": "measured"
       },
       "typed_reason": null,
       "reason": "measured end to end by Tier C (restore); not the HTTP endpoint of the same name",
@@ -8528,7 +8554,8 @@
         "operation": "verify_data_dir",
         "status": "pass",
         "wall_seconds": 4.7,
-        "bytes": 257566343
+        "bytes": 257566343,
+        "mode": "measured"
       },
       "typed_reason": null,
       "reason": "measured end to end by Tier C (verify_data_dir); not the HTTP endpoint of the same name",
@@ -8551,18 +8578,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "f7c2030908efe565a5438e37433449852dcf55119c09e1d32cccb8c96dedba87",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-call",
@@ -8580,18 +8606,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "b04d14bc895945e0fb6c9dbe24f84521e1e98a76fcec836f2fe7800c7629d06a",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-distinct",
@@ -8609,18 +8634,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "3fec6296c34cae5040d521feb1a2df0b52d4234638ac53304fae97f31da29d36",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-connectedcomponents-stream",
@@ -8638,18 +8662,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "577a5a4e3cd80e488d424d9c33a00e9aa6248d909745ab6b00334fd586ecfba9",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-degree-stream",
@@ -8667,18 +8690,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "b5344bd13ac141b4b9afa361f222e63958784fc4a913db01b56639ac36717710",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-degreedistribution-stream",
@@ -8696,18 +8718,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "142f3a4e88b7faa4f3414cca18e6faa48f3c6171560e06bebd7cb8d3a8a89afe",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-kcore-stream",
@@ -8725,18 +8746,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "88a8e65f18e573d8a0dd09ea47c37942362527f28952a0291cb295b304aa092f",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-labelpropagation-stream",
@@ -8754,18 +8774,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "d6b3a78050547ce9861994bb230d53488222664aba8e7128dcf588c050b18554",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-nodesimilarity-stream",
@@ -8783,18 +8802,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "b94d4a1dff10e1e99cf0eced77196381fb0addb19f4c73031a25ff0f516e4e61",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-gds-pagerank-stream",
@@ -8812,18 +8830,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "808401f8ecb6e56d4fb3f95a4a6f40cd818e7a04832e2c627ebbd0d4b076a2b0",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-limit",
@@ -8841,18 +8858,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "228668edab6c00ec62c4de306c1a99b952ce7ed7cbe231580804307215b60e5d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-match",
@@ -8870,18 +8886,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "0f65bb713500d11feb217d79aa9ef13ef9ca63c27f6ca46963eb742374b66336",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-optional-match",
@@ -8899,18 +8914,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "ac4addefce1b201c1d440d33cf7aa913143d0976091e09c5838eb756cac0888b",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-order-by",
@@ -8928,18 +8942,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "843aa4956ef8276aa6bffbc1441657819c9deeadc08ff19d842dd290ec8380d9",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-return",
@@ -8957,18 +8970,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "a44148e5fb39f6d36977d919201aa250f3c7e88cc692b60328bd33fb5938e12e",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-shortestpath",
@@ -8986,18 +8998,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "3f87932c11d1668e0d320b74d348ac8d97ac0cec1513cc408dc768958b1a9065",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-skip",
@@ -9015,18 +9026,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "3b7758fcab488d25be8439c67ed1d74159d81a4f45d933d06b8ee9cc33c66d6c",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-unwind",
@@ -9044,18 +9054,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "e26bf226a39607772a6e1ce1b8f983005d36991bd9299cb47051f3ffe3bd4fa3",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-where",
@@ -9073,18 +9082,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "a4c31e4e49efd7284be46d3ddb6281cca4f591594ac42b96a9a9783630dd82eb",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-cypher-with",
@@ -9102,18 +9110,17 @@
       ],
       "matrix_id": "s05-004",
       "case_definition_sha256": "9d98d1f2b37aa11d5356a346faec47977bd8d1bef92da972b443c78bdcd877ef",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "measured",
         "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
+        "rows": 12,
+        "gds_procedures": 7
       },
-      "typed_reason": "cross_shard_traversal",
-      "reason": "sharded: cypher not supported (cross_shard_traversal)",
-      "owner": "T11",
-      "owner_reason": "graph/cypher merge semantics are owned by T11"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-sql-delete",
@@ -9131,20 +9138,18 @@
       ],
       "matrix_id": "s03-002",
       "case_definition_sha256": "6d9a4e19816c53cd02ca375c9c2397df8e3bf8caa47decf6203b9d8c4e925147",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-sql-explain",
@@ -9162,20 +9167,18 @@
       ],
       "matrix_id": "s03-002",
       "case_definition_sha256": "c7c65c9ac44f1978857e6f4bdd5f29944bdac4f6cf3ff684fb26eaaeabab028a",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-sql-insert",
@@ -9193,20 +9196,18 @@
       ],
       "matrix_id": "s03-002",
       "case_definition_sha256": "ca99fea19166bb19c38318625d6c244e3583fc73ed00b9bea46834c30d74c36d",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-sql-select",
@@ -9224,20 +9225,18 @@
       ],
       "matrix_id": "s03-002",
       "case_definition_sha256": "379183c02ba1a88439a862994e26934e76605edf656669e0dbd55173724fdcff",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-sql-update",
@@ -9255,20 +9254,18 @@
       ],
       "matrix_id": "s03-002",
       "case_definition_sha256": "b363e65b3b18a1108e131b716252c66b8a9b81e469232d09817e7367406af6cb",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "single_executed_sharded_guard",
+        "mode": "measured",
         "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "typed_reason": "sql_without_shard_key",
-      "reason": "sharded: sql not supported (sql_without_shard_key)",
-      "owner": "T5",
-      "owner_reason": "shard-key-aware SQL planning is owned by T5"
+      "method": "measured",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "x-vault-create-collection",

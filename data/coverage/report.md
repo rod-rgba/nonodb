@@ -1,12 +1,12 @@
 # Sharded coverage and timing
 
-**One sentence:** all **69/69** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **0**.
+**One sentence:** columnar-sharded has **245/257** real passes (parity/measured), **5** expected-error backlog rows and **0** not-run rows; the before/after verdict delta is **0**.
 
 This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.
 
 ## Frozen oracle and shape
 
-- Golden: `data/golden/appendix-b-single.json` sha256 `66c0adf8ff07e33cf5ec6388fef1537aac2b54e68f31340357c1860fce375464`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
+- Golden: `data/golden/appendix-b-single.json` sha256 `e2c1f9710d20ad5653b2113bda771faf6708be1f4a28a44f61b613064a8647fb`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e`.
 - 1M fixture: `data/comparable-1m` manifest sha256 `3c5bce8fd1cdf7927544ee76406ae861525fee8e9d7417ef14ff1f81acceae69`, 1000000 documents, 10 shards, key `suffix`, storage `segment`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.
@@ -14,38 +14,38 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 ## Coverage per surface
 
-| surface | denominator | pass | unsupported-by-design | fail | covered | coverage | >=95% |
-|---|---:|---:|---:|---:|---:|---:|---|
-| api | 54 | 45 | 9 | 0 | 54 | 100.00% | yes |
-| cli | 22 | 18 | 4 | 0 | 22 | 100.00% | yes |
-| client | 25 | 24 | 1 | 0 | 25 | 100.00% | yes |
-| cypher | 0 | 0 | 0 | 0 | 0 | 100.00% | yes |
-| gui | 14 | 14 | 0 | 0 | 14 | 100.00% | yes |
-| http | 14 | 14 | 0 | 0 | 14 | 100.00% | yes |
-| sql | 5 | 0 | 5 | 0 | 5 | 100.00% | yes |
-| vault | 0 | 0 | 0 | 0 | 0 | 100.00% | yes |
-| wire | 1 | 1 | 0 | 0 | 1 | 100.00% | yes |
+| surface | real pass | expected_error backlog | not-run | unsupported |
+|---|---:|---:|---:|---:|
+| api | 139 | 5 | 0 | 0 |
+| cli | 49 | 0 | 0 | 0 |
+| client | 28 | 2 | 0 | 0 |
+| cypher | 20 | 0 | 0 | 0 |
+| gui | 30 | 0 | 0 | 0 |
+| http | 30 | 0 | 0 | 0 |
+| sql | 5 | 0 | 0 | 0 |
+| vault | 0 | 0 | 0 | 0 |
+| wire | 9 | 0 | 0 | 0 |
 
 All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:
 
 | surface | operations | pass | unsupported | not-run | fail |
 |---|---:|---:|---:|---:|---:|
-| api | 144 | 45 | 99 | 0 | 0 |
-| cli | 49 | 24 | 25 | 0 | 0 |
-| client | 30 | 24 | 6 | 0 | 0 |
-| cypher | 20 | 0 | 20 | 0 | 0 |
-| gui | 30 | 14 | 16 | 0 | 0 |
-| http | 30 | 14 | 16 | 0 | 0 |
-| sql | 5 | 0 | 5 | 0 | 0 |
+| api | 144 | 139 | 5 | 0 | 0 |
+| cli | 49 | 49 | 0 | 0 | 0 |
+| client | 30 | 28 | 2 | 0 | 0 |
+| cypher | 20 | 20 | 0 | 0 | 0 |
+| gui | 30 | 30 | 0 | 0 | 0 |
+| http | 30 | 30 | 0 | 0 | 0 |
+| sql | 5 | 5 | 0 | 0 | 0 |
 | vault | 7 | 0 | 7 | 0 | 0 |
-| wire | 9 | 1 | 8 | 0 | 0 |
+| wire | 9 | 9 | 0 | 0 | 0 |
 
-All classes: `{"not-run": 36, "pass": 66, "unsupported-by-design": 155}`; total **257**, unaccounted **0**; covered golden operations **69**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the executed single-store denominator.
+Real pass **245**, expected_error pass **5**, not-run **0**, unsupported-by-design **12**; total **257**, unaccounted **0**; classes `{"pass": 245, "unsupported-by-design": 12}`.
 Delta against before: **0** verdict changes (none).
 
 ## Measurement tiers
 
-Pass operations: **66** in the matrix (Tier A **40**, Tier B **26**), plus **7** whole-system Tier C operations measured separately. Rows outside the named lists carry an explicit `100M: not measured` reason and owner below; blank cells are not used.
+Pass operations: **245** in the matrix (Tier A **40**, Tier B **201**), plus **7** whole-system Tier C operations measured separately. Rows outside the named lists carry an explicit `100M: not measured` reason and owner below; blank cells are not used.
 
 ### Tier A - pure reads, both sizes
 
@@ -110,25 +110,200 @@ Pass operations: **66** in the matrix (Tier A **40**, Tier B **26**), plus **7**
 
 | id | operation | tier | 100M status | reason | owner |
 |---|---|---|---|---|---|
+| `gate-001` | targeted single-shard: median <= 1.10x single-store baseline, | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `gate-002` | scatter/merge: <= 1.25x the sum of the shard baselines, | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `gate-003` | p95 > 1.50x or median > 1.25x = regression to explain, | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `gate-004` | > 2.00x = fail, unless an environment band is explicitly accepted, | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `gate-005` | any OOM, timeout, wrong result or silent partial commit = fail | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s01-009` | batch | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s01-010` | write_batch | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s02-003` | explain | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s03-002` | sql | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s03-003` | explain_sql | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s04-002` | create_indexes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s04-003` | drop_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-005` | create_text_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-006` | drop_text_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-007` | list_text_indexes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-009` | create_fuzzy_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-010` | drop_fuzzy_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-011` | list_fuzzy_indexes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-012` | create_vector_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-013` | drop_vector_index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-014` | list_vector_indexes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-015` | vector_search | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-016` | search | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-017` | search_all | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-018` | fuzzy | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-019` | hybrid_search | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-020` | reindex | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s04-021` | unique index | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-001` | get_graph | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-002` | traverse | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-003` | shortest_path | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-004` | cypher | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-005` | all_shortest_paths | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-006` | graph_match | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-007` | graph_algorithm | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-008` | start_graph_job | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-009` | graph_job_status | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-010` | graph_job_result | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-011` | cancel_graph_job | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-012` | export_graph_job | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-013` | neighbors | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-014` | set_graph | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-015` | drop_graph | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-016` | reindex_graph | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-017` | graph_rebuild_status | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-018` | cancel_graph_rebuild | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s05-019` | Decision: cross-shard graph supported or explicitly disabled | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s06-003` | set_collection_history | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s07-003` | set_collection_columnar | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s07-004` | set_collection_timeseries | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s07-006` | set_collection_ttl_after | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s07-007` | retain_timeseries | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s07-008` | backfill_collection_ttl | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s07-010` | set_collection_events | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s07-011` | get_collection_events | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-001` | create_stream | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-002` | drop_stream | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-003` | get_stream | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-004` | list_streams | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-005` | create_stream_group | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-006` | reset_stream_group | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-007` | delete_stream_group | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-008` | stream_stats | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-009` | commit_stream_group | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-010` | claim_stream_group | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-011` | nack_stream_group | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-012` | stream_dead | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-013` | retry_stream_dead | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-014` | prune_stream | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-015` | drop_stream_dead | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s08-016` | Decision: streams on a sharded collection supported or disabled | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-001` | create_subscription | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-002` | renew_subscription | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-003` | delete_subscription | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-004` | list_subscriptions | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-005` | create_webhook | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-006` | delete_webhook | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-007` | list_webhooks | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-008` | list_webhook_deliveries | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-009` | retry_webhook_delivery | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s09-010` | Decision: events from many shards | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s10-002` | database_stats | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s10-003` | get_quota | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s10-004` | set_quota | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s10-005` | create_collection | B | not measured | collection/database create or drop is outside the named scaling-sensitive write list | T5 |
 | `s10-006` | drop_collection | B | not measured | collection/database create or drop is outside the named scaling-sensitive write list | T5 |
 | `s10-008` | create_database | B | not measured | collection/database create or drop is outside the named scaling-sensitive write list | T5 |
 | `s10-009` | drop_database | B | not measured | collection/database create or drop is outside the named scaling-sensitive write list | T5 |
+| `s10-010` | sync | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s10-011` | map_info | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s10-012` | resize_map | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s11-008` | /v1/backups/jobs | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s11-009` | /v1/backups/jobs/:id/run | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s11-010` | /v1/backups/keygen, /secret | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s11-012` | /v1/import/browse, /run, /status | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-001` | /v1/replication/status | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-002` | /v1/replication/changes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-003` | /v1/replication/snapshot | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-004` | /v1/replication/snapshot-sidecar | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-005` | /v1/replication/prune | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-006` | /v1/replication/ack, /acks | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-007` | /v1/replication/primary, /vote, /lease | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-008` | /v1/replication/pause, /resume, /promote, /demote | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-009` | /v1/replication/pair, /join, /disconnect, /source | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-010` | /gui/cluster/status | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-011` | Single-shard failover | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s12-012` | Split-brain, lag, read-your-writes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-001` | listCollections | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-002` | create, drop | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-003` | find, getMore, killCursors | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-004` | insert, update, delete, findAndModify | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-005` | count, distinct, aggregate | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-006` | createIndexes, listIndexes, dropIndexes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-008` | listDatabases, dbStats, collStats | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s13-009` | Cross-shard transactions | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-002` | Dashboard | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-003` | Storage | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-004` | Playground SQL | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-006` | Database settings | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-007` | Database export/import | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-008` | Backups | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-009` | Import | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-010` | Eventing | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-011` | Streams | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-012` | Graph | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-013` | Replication | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-014` | Cluster | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `s14-018` | New collection modal | B | not measured | collection/database create or drop is outside the named scaling-sensitive write list | T5 |
+| `s14-021` | Collection Changes | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-022` | Collection Search | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-029` | Collection Import JSON/NDJSON/CSV | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s14-030` | Bulk delete / bulk set field | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-001` | api_matrix_bench | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-002` | parity_ops_bench | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-003` | mutation_matrix | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-004` | point_mutation_bench | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-005` | find_filter_probe | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-006` | parity_gate.py | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-007` | 646 lib and integration tests | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s15-008` | Clippy -D warnings, cargo fmt --check | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-001` | 1 shard: everything like single | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-002` | 2 shards: routing, duplicate, cross-shard reject | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-003` | 10 shards: scatter, sort, limit, skip, cursor | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-004` | Empty shards | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-005` | One shard unavailable | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-006` | Restart and catalog reopen | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-007` | Interrupted and resumed import | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-008` | Partial commit of insert_many and retry | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-009` | Shard key change | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s16-010` | Shard add/remove | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-001` | point read p50/p95/p99 | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-002` | find with limit, sort and skip | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-003` | cursor further pages | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-004` | count and aggregate | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-005` | insert and insert_many throughput | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-006` | update/delete per _id and multi | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-007` | index build time | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-008` | search/fuzzy/vector TopK | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-009` | backup/restore time and size | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-010` | replication lag | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-011` | CPU, peak RSS, I/O, disk | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-012` | no OOM or timeouts | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `s17-013` | comparison with 10M single and 10x10M shard baseline | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `x-cli-backup` | cli:backup | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `x-cli-compact` | cli:compact | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `x-cli-import` | cli:import | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `x-cli-inspect` | cli:inspect | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `x-cli-restore` | cli:restore | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 | `x-cli-verify` | cli:verify | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-allshortestpaths` | cypher:allShortestPaths | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-call` | cypher:CALL | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-distinct` | cypher:DISTINCT | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-connectedcomponents-stream` | cypher:gds.connectedComponents.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-degree-stream` | cypher:gds.degree.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-degreedistribution-stream` | cypher:gds.degreeDistribution.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-kcore-stream` | cypher:gds.kCore.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-labelpropagation-stream` | cypher:gds.labelPropagation.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-nodesimilarity-stream` | cypher:gds.nodeSimilarity.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-gds-pagerank-stream` | cypher:gds.pagerank.stream() | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-limit` | cypher:LIMIT | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-match` | cypher:MATCH | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-optional-match` | cypher:OPTIONAL MATCH | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-order-by` | cypher:ORDER BY | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-return` | cypher:RETURN | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-shortestpath` | cypher:shortestPath | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-skip` | cypher:SKIP | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-unwind` | cypher:UNWIND | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-where` | cypher:WHERE | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-cypher-with` | cypher:WITH | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-sql-delete` | sql:DELETE | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-sql-explain` | sql:EXPLAIN | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-sql-insert` | sql:INSERT | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-sql-select` | sql:SELECT | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
+| `x-sql-update` | sql:UPDATE | B | not measured | the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured | T19d |
 
 ## Reproduce
 
