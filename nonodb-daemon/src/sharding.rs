@@ -463,6 +463,39 @@ pub fn collection_metrics(store: &Store, database: &str, coll: &str) -> Result<V
 /// the unchanged single-environment path can handle it. Only requests that the
 /// preflight matrix allows reach this function; unsupported operations are
 /// rejected before touching a shard.
+/// Adds the stream offset to a document written through a sharded collection.
+///
+/// The stream definition and its counter are global root metadata; the document
+/// itself lives in a shard. The offset is reserved before the shard write so
+/// group claims see a monotonic sequence even though the two LMDB environments
+/// cannot share one transaction.
+fn stamp_stream_seq(store: &Store, coll: &str, doc: &mut Value) -> Result<(), ApiError> {
+    let Some(def) = store.stream(coll).map_err(ApiError::from)? else {
+        return Ok(());
+    };
+    let Some(object) = doc.as_object_mut() else {
+        return Err(ApiError::new(
+            "invalid_document",
+            "document must be an object",
+        ));
+    };
+    if object.contains_key(&def.seq_field) {
+        return Err(ApiError::new(
+            "invalid_document",
+            format!(
+                "`{}` is reserved and managed by the stream writer",
+                def.seq_field
+            ),
+        ));
+    }
+    let mut wtxn = store.write_txn().map_err(ApiError::from)?;
+    let seq = store.allocate_stream_seq_in(&mut wtxn, &def.name)?;
+    wtxn.commit()
+        .map_err(|error| ApiError::from(nonodb_core::Error::from(error)))?;
+    object.insert(def.seq_field, Value::from(seq));
+    Ok(())
+}
+
 pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiError> {
     if let Request::WriteBatch { ops, .. } = req {
         if ops.len() != 1 {
@@ -888,11 +921,17 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
         }
         Request::Insert { doc, .. } => {
             let requested_id = doc.get("_id").cloned();
-            let id = collection.insert_one(doc.clone())?;
+            let mut doc = doc.clone();
+            stamp_stream_seq(store, coll, &mut doc)?;
+            let id = collection.insert_one(doc)?;
             json!({ "inserted_id": requested_id.unwrap_or(Value::String(id)) })
         }
         Request::InsertMany { docs, .. } => {
-            let ids = collection.insert_many(docs)?;
+            let mut docs = docs.clone();
+            for doc in &mut docs {
+                stamp_stream_seq(store, coll, doc)?;
+            }
+            let ids = collection.insert_many(&docs)?;
             json!({
                 "inserted_ids": ids.into_iter().map(Value::String).collect::<Vec<_>>()
             })

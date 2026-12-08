@@ -6,7 +6,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 ## Frozen oracle and shape
 
-- Golden: `data/golden/appendix-b-single.json` sha256 `7890ed111650cb0956ae2c05a14cb11074c45cb71d5ce2ba6af1603560173c8a`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
+- Golden: `data/golden/appendix-b-single.json` sha256 `05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e`.
 - Oracle amendment: 9 rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **69** and no row changed from fail to pass.
 - Classification stability: repeated harness runs produced the same **245** pass / **12** unsupported / **0** not-run classes; no class flaked.
@@ -107,6 +107,192 @@ Pass operations: **245** in the matrix (Tier A **40**, Tier B **201**), plus **7
 | `import` | **pass** | 11.090 | 181921840 |  |
 | `pitr` | **fail** | 0.004 | 0 | T13 - --to/--wal are only supported by the single-database restore command; sharded PITR replay is owned by T13 |
 | `branch` | **fail** | 0.004 | 0 | T13 - branch of a root-level sharded source has no default database; sharded branch is owned by T13 |
+
+### Every newly working operation: 1M and 100M on the same build
+
+Source: `data/coverage/new-op-measurements.json`; daemon sha256 `73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500`; commit `9564c4558cfca49e155a50418d2507f414d9a5aa`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.
+
+| id | operation | 1M ms | 100M ms | ratio |
+|---|---|---:|---:|---:|
+| `s01-009` | batch | 0.808738 | 0.706145 | 0.873x |
+| `s01-010` | write_batch | 1.886674 | 1.732847 | 0.918x |
+| `s02-003` | explain | 0.658997 | 0.787553 | 1.195x |
+| `s03-002` | sql | 1.06756 | 0.960137 | 0.899x |
+| `s03-003` | explain_sql | 0.878993 | 1.085865 | 1.235x |
+| `s04-005` | create_text_index | 0.927758 | 1.076713 | 1.161x |
+| `s04-006` | drop_text_index | 0.835641 | 0.917336 | 1.098x |
+| `s04-007` | list_text_indexes | 0.73636 | 0.988336 | 1.342x |
+| `s04-009` | create_fuzzy_index | 0.780974 | 0.990845 | 1.269x |
+| `s04-010` | drop_fuzzy_index | 0.876737 | 1.011303 | 1.153x |
+| `s04-011` | list_fuzzy_indexes | 0.706139 | 0.89243 | 1.264x |
+| `s04-012` | create_vector_index | 0.870915 | 1.061605 | 1.219x |
+| `s04-013` | drop_vector_index | 0.971364 | 0.869484 | 0.895x |
+| `s04-014` | list_vector_indexes | 0.658787 | 0.663943 | 1.008x |
+| `s04-015` | vector_search | 0.924495 | 1.289591 | 1.395x |
+| `s04-016` | search | 0.934483 | 1.075719 | 1.151x |
+| `s04-017` | search_all | 1.095138 | 0.983773 | 0.898x |
+| `s04-018` | fuzzy | 1.198679 | 1.002871 | 0.837x |
+| `s04-019` | hybrid_search | 1.61546 | 1.389607 | 0.860x |
+| `s04-020` | reindex | 11.42057 | 11.359851 | 0.995x |
+| `s04-021` | unique index | 2.44617 | 2.336346 | 0.955x |
+| `s05-001` | get_graph | 0.804901 | 0.736186 | 0.915x |
+| `s05-002` | traverse | 0.827939 | 0.688068 | 0.831x |
+| `s05-003` | shortest_path | 0.795662 | 0.713066 | 0.896x |
+| `s05-004` | cypher | 1.423438 | 1.410048 | 0.991x |
+| `s05-005` | all_shortest_paths | 0.706506 | 0.851677 | 1.205x |
+| `s05-006` | graph_match | 0.724333 | 0.750464 | 1.036x |
+| `s05-007` | graph_algorithm | 0.820431 | 0.990624 | 1.207x |
+| `s05-008` | start_graph_job | 2.387477 | 2.349055 | 0.984x |
+| `s05-009` | graph_job_status | 2.119044 | 1.992313 | 0.940x |
+| `s05-010` | graph_job_result | 2.165381 | 2.121658 | 0.980x |
+| `s05-011` | cancel_graph_job | 2.689395 | 2.89457 | 1.076x |
+| `s05-012` | export_graph_job | 3.403884 | 3.251023 | 0.955x |
+| `s05-013` | neighbors | 0.677886 | 0.691897 | 1.021x |
+| `s05-014` | set_graph | 4.693531 | 4.962689 | 1.057x |
+| `s05-015` | drop_graph | 1.011678 | 1.303643 | 1.289x |
+| `s05-016` | reindex_graph | 4.476186 | 4.829571 | 1.079x |
+| `s05-017` | graph_rebuild_status | 0.712881 | 0.690093 | 0.968x |
+| `s05-018` | cancel_graph_rebuild | 0.672918 | 0.697412 | 1.036x |
+| `s05-019` | Decision: cross-shard graph supported or explicitly disabled | 1.407046 | 1.320789 | 0.939x |
+| `s07-010` | set_collection_events | 1.916211 | 1.777677 | 0.928x |
+| `s07-011` | get_collection_events | 0.759997 | 0.699997 | 0.921x |
+| `s08-001` | create_stream | 8.067024 | 7.3853 | 0.915x |
+| `s08-002` | drop_stream | 9.539175 | 10.894973 | 1.142x |
+| `s08-003` | get_stream | 8.502434 | 12.782862 | 1.503x |
+| `s08-004` | list_streams | 9.428578 | 8.504436 | 0.902x |
+| `s08-005` | create_stream_group | 9.704256 | 9.597428 | 0.989x |
+| `s08-006` | reset_stream_group | 9.891838 | 9.415163 | 0.952x |
+| `s08-007` | delete_stream_group | 10.595492 | 9.691927 | 0.915x |
+| `s08-008` | stream_stats | 9.623976 | 8.518628 | 0.885x |
+| `s08-009` | commit_stream_group | 13.4208 | 11.275638 | 0.840x |
+| `s08-010` | claim_stream_group | 10.769318 | 9.871622 | 0.917x |
+| `s08-011` | nack_stream_group | 12.086408 | 11.573269 | 0.958x |
+| `s08-012` | stream_dead | 10.710909 | 10.584244 | 0.988x |
+| `s08-013` | retry_stream_dead | 10.071141 | 10.157315 | 1.009x |
+| `s08-014` | prune_stream | 9.987362 | 9.347477 | 0.936x |
+| `s08-015` | drop_stream_dead | 11.003007 | 10.180862 | 0.925x |
+| `s08-016` | Decision: streams on a sharded collection supported or disabled | 10.222402 | 9.276311 | 0.907x |
+| `s09-001` | create_subscription | 1.919371 | 1.770222 | 0.922x |
+| `s09-002` | renew_subscription | 1.95556 | 1.70954 | 0.874x |
+| `s09-003` | delete_subscription | 1.092145 | 0.903975 | 0.828x |
+| `s09-004` | list_subscriptions | 0.623176 | 0.875059 | 1.404x |
+| `s09-005` | create_webhook | 1.948389 | 2.050897 | 1.053x |
+| `s09-006` | delete_webhook | 0.802042 | 1.076607 | 1.342x |
+| `s09-007` | list_webhooks | 0.749618 | 0.922837 | 1.231x |
+| `s09-008` | list_webhook_deliveries | 0.789608 | 0.97433 | 1.234x |
+| `s09-009` | retry_webhook_delivery | 1.056834 | 1.067429 | 1.010x |
+| `s09-010` | Decision: events from many shards | 0.695133 | 0.770709 | 1.109x |
+| `s10-002` | database_stats | 1.038829 | 1.368716 | 1.318x |
+| `s10-003` | get_quota | 0.940603 | 1.173844 | 1.248x |
+| `s10-004` | set_quota | 1.542646 | 1.691239 | 1.096x |
+| `s10-010` | sync | 0.854647 | 1.069914 | 1.252x |
+| `s10-011` | map_info | 0.850885 | 0.631889 | 0.743x |
+| `s10-012` | resize_map | 0.834357 | 0.900285 | 1.079x |
+| `s11-007` | /v1/backups | 0.694623 | 0.922719 | 1.328x |
+| `s11-008` | /v1/backups/jobs | 0.699969 | 0.846283 | 1.209x |
+| `s11-009` | /v1/backups/jobs/:id/run | 0.734779 | 0.738616 | 1.005x |
+| `s11-010` | /v1/backups/keygen, /secret | 0.747378 | 0.844317 | 1.130x |
+| `s11-011` | /v1/import | 0.721025 | 0.754729 | 1.047x |
+| `s11-012` | /v1/import/browse, /run, /status | 0.765071 | 0.740359 | 0.968x |
+| `s11-013` | /v1/restore/preflight, /v1/restore | 0.691576 | 0.861085 | 1.245x |
+| `s11-014` | Backup/restore verification: count, checksum, catalog, missing shards | 0.8298 | 0.631058 | 0.760x |
+| `s12-001` | /v1/replication/status | 0.748638 | 0.677555 | 0.905x |
+| `s12-002` | /v1/replication/changes | 0.814811 | 0.770505 | 0.946x |
+| `s12-003` | /v1/replication/snapshot | 4.217055 | 4.36353 | 1.035x |
+| `s12-004` | /v1/replication/snapshot-sidecar | 0.797606 | 0.724676 | 0.909x |
+| `s12-005` | /v1/replication/prune | 0.583851 | 0.918188 | 1.573x |
+| `s12-006` | /v1/replication/ack, /acks | 0.578943 | 0.907156 | 1.567x |
+| `s12-007` | /v1/replication/primary, /vote, /lease | 0.658293 | 0.608395 | 0.924x |
+| `s12-008` | /v1/replication/pause, /resume, /promote, /demote | 1.727356 | 1.692284 | 0.980x |
+| `s12-009` | /v1/replication/pair, /join, /disconnect, /source | 1.673375 | 1.515613 | 0.906x |
+| `s12-010` | /gui/cluster/status | 0.793351 | 0.502703 | 0.634x |
+| `s12-011` | Single-shard failover | 0.753754 | 0.587135 | 0.779x |
+| `s12-012` | Split-brain, lag, read-your-writes | 0.667564 | 0.553294 | 0.829x |
+| `s13-001` | listCollections | 0.692139 | 0.645099 | 0.932x |
+| `s13-002` | create, drop | 1.937224 | 1.894681 | 0.978x |
+| `s13-003` | find, getMore, killCursors | 0.488505 | 0.489204 | 1.001x |
+| `s13-004` | insert, update, delete, findAndModify | 1.356895 | 1.317487 | 0.971x |
+| `s13-005` | count, distinct, aggregate | 0.552904 | 0.431442 | 0.780x |
+| `s13-006` | createIndexes, listIndexes, dropIndexes | 1.86965 | 1.874797 | 1.003x |
+| `s13-008` | listDatabases, dbStats, collStats | 0.212524 | 0.34372 | 1.617x |
+| `s13-009` | Cross-shard transactions | 0.446383 | 0.497609 | 1.115x |
+| `s14-002` | Dashboard | 0.535178 | 0.694991 | 1.299x |
+| `s14-003` | Storage | 0.522165 | 0.691728 | 1.325x |
+| `s14-004` | Playground SQL | 0.616744 | 0.73145 | 1.186x |
+| `s14-006` | Database settings | 0.543083 | 0.71098 | 1.309x |
+| `s14-007` | Database export/import | 0.59306 | 0.505659 | 0.853x |
+| `s14-008` | Backups | 0.529565 | 0.586459 | 1.107x |
+| `s14-009` | Import | 0.52962 | 0.543469 | 1.026x |
+| `s14-010` | Eventing | 0.491121 | 0.605822 | 1.234x |
+| `s14-011` | Streams | 0.474461 | 0.666797 | 1.405x |
+| `s14-012` | Graph | 0.503842 | 0.582457 | 1.156x |
+| `s14-013` | Replication | 0.644308 | 0.699063 | 1.085x |
+| `s14-014` | Cluster | 0.488934 | 0.546629 | 1.118x |
+| `s14-021` | Collection Changes | 0.472241 | 0.504326 | 1.068x |
+| `s14-022` | Collection Search | 0.588752 | 0.538529 | 0.915x |
+| `s14-029` | Collection Import JSON/NDJSON/CSV | 0.567628 | 0.588574 | 1.037x |
+| `s14-030` | Bulk delete / bulk set field | 0.565355 | 1.388639 | 2.456x |
+| `x-cypher-allshortestpaths` | cypher:allShortestPaths | 1.27657 | 2.224981 | 1.743x |
+| `x-cypher-call` | cypher:CALL | 1.210087 | 1.231261 | 1.017x |
+| `x-cypher-distinct` | cypher:DISTINCT | 1.162299 | 1.131121 | 0.973x |
+| `x-cypher-gds-connectedcomponents-stream` | cypher:gds.connectedComponents.stream() | 1.229633 | 1.42068 | 1.155x |
+| `x-cypher-gds-degree-stream` | cypher:gds.degree.stream() | 1.222572 | 1.444124 | 1.181x |
+| `x-cypher-gds-degreedistribution-stream` | cypher:gds.degreeDistribution.stream() | 1.237568 | 1.267326 | 1.024x |
+| `x-cypher-gds-kcore-stream` | cypher:gds.kCore.stream() | 1.257014 | 1.399707 | 1.114x |
+| `x-cypher-gds-labelpropagation-stream` | cypher:gds.labelPropagation.stream() | 1.255392 | 1.395034 | 1.111x |
+| `x-cypher-gds-nodesimilarity-stream` | cypher:gds.nodeSimilarity.stream() | 1.17034 | 1.298288 | 1.109x |
+| `x-cypher-gds-pagerank-stream` | cypher:gds.pagerank.stream() | 1.205852 | 1.232801 | 1.022x |
+| `x-cypher-limit` | cypher:LIMIT | 1.20799 | 1.316945 | 1.090x |
+| `x-cypher-match` | cypher:MATCH | 1.180219 | 1.258891 | 1.067x |
+| `x-cypher-optional-match` | cypher:OPTIONAL MATCH | 1.762803 | 1.750118 | 0.993x |
+| `x-cypher-order-by` | cypher:ORDER BY | 1.287939 | 1.48158 | 1.150x |
+| `x-cypher-return` | cypher:RETURN | 1.18819 | 1.381432 | 1.163x |
+| `x-cypher-shortestpath` | cypher:shortestPath | 1.359352 | 1.371336 | 1.009x |
+| `x-cypher-skip` | cypher:SKIP | 1.360932 | 1.174445 | 0.863x |
+| `x-cypher-unwind` | cypher:UNWIND | 1.199422 | 1.012412 | 0.844x |
+| `x-cypher-where` | cypher:WHERE | 1.544118 | 1.182384 | 0.766x |
+| `x-cypher-with` | cypher:WITH | 1.233892 | 1.219714 | 0.989x |
+| `x-sql-delete` | sql:DELETE | 1.010663 | 1.045789 | 1.035x |
+| `x-sql-explain` | sql:EXPLAIN | 0.842566 | 0.791246 | 0.939x |
+| `x-sql-insert` | sql:INSERT | 2.418344 | 2.011038 | 0.832x |
+| `x-sql-select` | sql:SELECT | 0.936583 | 0.919483 | 0.982x |
+| `x-sql-update` | sql:UPDATE | 2.182222 | 2.090705 | 0.958x |
+| `gate-001` | targeted single-shard: median <= 1.10x single-store baseline, | suite | suite | n/a |
+| `gate-002` | scatter/merge: <= 1.25x the sum of the shard baselines, | suite | suite | n/a |
+| `gate-003` | p95 > 1.50x or median > 1.25x = regression to explain, | suite | suite | n/a |
+| `gate-004` | > 2.00x = fail, unless an environment band is explicitly accepted, | suite | suite | n/a |
+| `gate-005` | any OOM, timeout, wrong result or silent partial commit = fail | suite | suite | n/a |
+| `s15-001` | api_matrix_bench | suite | suite | n/a |
+| `s15-002` | parity_ops_bench | suite | suite | n/a |
+| `s15-003` | mutation_matrix | suite | suite | n/a |
+| `s15-004` | point_mutation_bench | suite | suite | n/a |
+| `s15-005` | find_filter_probe | suite | suite | n/a |
+| `s15-006` | parity_gate.py | suite | suite | n/a |
+| `s15-007` | 646 lib and integration tests | suite | suite | n/a |
+| `s15-008` | Clippy -D warnings, cargo fmt --check | suite | suite | n/a |
+| `s16-001` | 1 shard: everything like single | suite | suite | n/a |
+| `s16-002` | 2 shards: routing, duplicate, cross-shard reject | suite | suite | n/a |
+| `s16-003` | 10 shards: scatter, sort, limit, skip, cursor | suite | suite | n/a |
+| `s16-004` | Empty shards | suite | suite | n/a |
+| `s16-005` | One shard unavailable | suite | suite | n/a |
+| `s16-006` | Restart and catalog reopen | suite | suite | n/a |
+| `s16-007` | Interrupted and resumed import | suite | suite | n/a |
+| `s16-008` | Partial commit of insert_many and retry | suite | suite | n/a |
+| `s16-009` | Shard key change | suite | suite | n/a |
+| `s16-010` | Shard add/remove | suite | suite | n/a |
+| `s17-001` | point read p50/p95/p99 | suite | suite | n/a |
+| `s17-002` | find with limit, sort and skip | suite | suite | n/a |
+| `s17-003` | cursor further pages | suite | suite | n/a |
+| `s17-004` | count and aggregate | suite | suite | n/a |
+| `s17-005` | insert and insert_many throughput | suite | suite | n/a |
+| `s17-006` | update/delete per _id and multi | suite | suite | n/a |
+| `s17-007` | index build time | suite | suite | n/a |
+| `s17-008` | search/fuzzy/vector TopK | suite | suite | n/a |
+| `s17-009` | backup/restore time and size | suite | suite | n/a |
+| `s17-010` | replication lag | suite | suite | n/a |
+| `s17-011` | CPU, peak RSS, I/O, disk | suite | suite | n/a |
+| `s17-012` | no OOM or timeouts | suite | suite | n/a |
+| `s17-013` | comparison with 10M single and 10x10M shard baseline | suite | suite | n/a |
 
 ### Remaining pass operations outside the measured tables
 

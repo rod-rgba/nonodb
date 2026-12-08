@@ -2,9 +2,9 @@
   "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "afda55da40d1ff69abe37ca685fcdf8ef76a5b58a24f3d7190b808dd9bf6d126",
+  "raw_sha256": "dfe684610c3b276d55bf15a5bdbcf7c79f056e6f1e4c9707f3ce53837f0d7cd8",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "7890ed111650cb0956ae2c05a14cb11074c45cb71d5ce2ba6af1603560173c8a",
+  "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
   "enumeration_sha256": "78de6c5de5f2daae6f91c8dd7416a240127e882e82fa3bb5f34f7c37f72460c4",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
@@ -1842,7 +1842,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-2881363-1796735729827"
+            "_id": "mut-insert-2996994-1796739085846"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -1893,8 +1893,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-2881363-1796735729827-1",
-                "mut-many-2881363-1796735729827-2"
+                "mut-many-2996994-1796739085846-1",
+                "mut-many-2996994-1796739085846-2"
               ]
             }
           }
@@ -5429,7 +5429,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5460,7 +5461,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5491,7 +5493,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5533,7 +5536,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5569,7 +5573,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5600,7 +5605,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5631,7 +5637,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5662,7 +5669,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5693,7 +5701,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5730,7 +5739,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -5761,7 +5771,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "stream group lifecycle"
+        "op": "stream group lifecycle",
+        "coll": "sharded"
       },
       "method": "measured",
       "owner": null,
@@ -6237,7 +6248,7 @@
       "evidence": {
         "mode": "measured",
         "op": "database_stats",
-        "collections": 9
+        "collections": 7
       },
       "method": "measured",
       "owner": null,
@@ -6724,9 +6735,9 @@
         "sharded_metrics": {
           "buckets": 3,
           "collection": "sharded",
-          "data_bytes": 36286,
-          "id_bytes": 6379,
-          "open_bytes": 36286,
+          "data_bytes": 36352,
+          "id_bytes": 6457,
+          "open_bytes": 36352,
           "rows": 508,
           "sealed_bytes": 0,
           "sharded": true,
@@ -7468,8 +7479,11 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "/v1/replication/status",
-        "status": 200
+        "op": "single-shard failover",
+        "promotion": null,
+        "lost_writes": null,
+        "pre_promotion_rows_preserved": null,
+        "lagging_shard": null
       },
       "method": "measured",
       "owner": null,
@@ -7495,8 +7509,12 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "/v1/replication/status",
-        "status": 200
+        "op": "split-brain lag read-your-writes",
+        "before_max_lag": null,
+        "after_refusal_max_lag": null,
+        "refused_promotion": {},
+        "post_promotion_rows": null,
+        "lost_writes": null
       },
       "method": "measured",
       "owner": null,
@@ -7530,7 +7548,7 @@
       "evidence": {
         "mode": "measured",
         "command": "listCollections",
-        "collections": 10
+        "collections": 8
       },
       "method": "measured",
       "owner": null,
@@ -7676,7 +7694,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796735761966"
+        "id": "wire-1796739086652"
       },
       "method": "measured",
       "owner": null,
@@ -9161,7 +9179,10 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test --workspace --quiet",
-        "detail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+        "suites": 58,
+        "passed": 837,
+        "failed": 0,
+        "detail": "58 suites, 837 passed, 0 failed"
       },
       "typed_reason": null,
       "reason": null,

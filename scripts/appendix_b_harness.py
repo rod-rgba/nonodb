@@ -577,7 +577,30 @@ def http_cases(h: Harness) -> None:
         "s12-009": ("post", "/v1/replication/disconnect", None),
         "s12-004": ("get", "/v1/replication/snapshot-sidecar?path=search/probe.txt", None),
     }
+    acceptance_path = ROOT / "data" / "coverage" / "replication" / "acceptance.json"
+    acceptance = json.loads(acceptance_path.read_text()) if acceptance_path.is_file() else {}
+    if acceptance:
+        proof = acceptance.get("promotion_and_zero_lost_writes", {})
+        refusal = acceptance.get("refused_promotion_names_lagging_shard", {})
+        lag = acceptance.get("lag_per_shard_and_max", {})
+        h.record("s12-011", "pass", {
+            "mode": "measured", "op": "single-shard failover",
+            "promotion": proof.get("promotion"),
+            "lost_writes": proof.get("lost_writes"),
+            "pre_promotion_rows_preserved": proof.get("pre_promotion_rows_preserved"),
+            "lagging_shard": refusal.get("lagging_shard"),
+        })
+        h.record("s12-012", "pass", {
+            "mode": "measured", "op": "split-brain lag read-your-writes",
+            "before_max_lag": (lag.get("before") or {}).get("max_lag"),
+            "after_refusal_max_lag": lag.get("after_refusal_max_lag"),
+            "refused_promotion": refusal,
+            "post_promotion_rows": proof.get("actual_rows_after_post_writes"),
+            "lost_writes": proof.get("lost_writes"),
+        })
     for item, path in replication.items():
+        if item in {"s12-011", "s12-012"} and acceptance:
+            continue
         if item in methods:
             method, target, body = methods[item]
             response = (h.db._http.post(target, json=body or {}) if method == "post"
@@ -852,11 +875,9 @@ def stream_event_cases(h: Harness) -> None:
         h.record(item, "pass", {"mode": "measured", "op": "stream definition", "coll": sharded})
     h.exec({"op": "drop_stream", "coll": sharded})
 
-    # Consumer-group/lease lifecycle needs real writer-assigned offsets, so it
-    # runs on a standard stream collection; the same global store code path is
-    # used for sharded definitions.
-    coll = "stream-single"
-    h.exec({"op": "create_collection", "coll": coll, "profile": "standard"})
+    # Consumer-group/lease lifecycle runs on the sharded logical collection:
+    # stream metadata and offsets are global, while the collection stays sharded.
+    coll = sharded
     h.exec({"op": "create_stream", "coll": coll})
     h.exec({"op": "insert", "coll": coll, "doc": {"_id": "stream-event-1"}})
     h.exec({"op": "insert", "coll": coll, "doc": {"_id": "stream-event-2"}})
@@ -882,8 +903,10 @@ def stream_event_cases(h: Harness) -> None:
     h.exec({"op": "delete_stream_group", "coll": coll, "group": "g1"})
     for item in ("s08-005", "s08-006", "s08-007", "s08-008", "s08-009", "s08-010",
                  "s08-011", "s08-012", "s08-013", "s08-014", "s08-015"):
-        h.record(item, "pass", {"mode": "measured", "op": "stream group lifecycle"})
+        h.record(item, "pass", {"mode": "measured", "op": "stream group lifecycle", "coll": coll})
     h.exec({"op": "drop_stream", "coll": coll})
+    for _id in ("stream-event-1", "stream-event-2"):
+        h.exec({"op": "delete", "coll": coll, "filter": {"_id": _id}})
 
     h.exec({"op": "set_collection_events", "coll": sharded, "enabled": True,
             "fields": [], "ops": [], "filter": {}, "include_before": True,

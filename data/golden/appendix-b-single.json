@@ -3513,7 +3513,7 @@
   "oracle_evidence_added_at": "9058680",
   "oracle_live_capture": "data/golden/harness-live-oracle.json",
   "oracle_live_capture_sha256": "b8566292aa828c6d63b9150b3e4394a8891edae88731ee7cd3a5bf6208ec979d",
-  "oracle_probe_daemon_sha256": "07d64828736efc45ed96a4328ac8532a3ee1524381d432510364a8af9ed207f0",
+  "oracle_probe_daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500",
   "oracle_amendments": [
     {
       "rows": [

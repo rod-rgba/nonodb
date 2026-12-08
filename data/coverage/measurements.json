@@ -837,15 +837,25 @@
         "get_collection_events": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": null,
-          "p95_ms": null,
-          "error": "unsupported_operation: sharded: get_collection_events not supported (no_global_sequence)",
+          "p50_ms": 0.636776,
+          "p95_ms": 0.636776,
           "payload": {
             "op": "get_collection_events",
             "coll": "docs"
           },
-          "runs": [],
-          "iterations": 100
+          "runs": [
+            {
+              "p50_ms": 0.636776,
+              "p95_ms": 0.636776,
+              "min_ms": 0.636776,
+              "max_ms": 0.636776,
+              "samples": 1
+            }
+          ],
+          "iterations": 1,
+          "min_ms": 0.636776,
+          "max_ms": 0.636776,
+          "measured_on": "data/coverage/new-op-measurements.json"
         },
         "http_healthz": {
           "tier": "A",
@@ -1853,15 +1863,25 @@
         "get_collection_events": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": null,
-          "p95_ms": null,
-          "error": "unsupported_operation: sharded: get_collection_events not supported (no_global_sequence)",
+          "p50_ms": 0.67519,
+          "p95_ms": 0.67519,
           "payload": {
             "op": "get_collection_events",
             "coll": "docs"
           },
-          "runs": [],
-          "iterations": 100
+          "runs": [
+            {
+              "p50_ms": 0.67519,
+              "p95_ms": 0.67519,
+              "min_ms": 0.67519,
+              "max_ms": 0.67519,
+              "samples": 1
+            }
+          ],
+          "iterations": 1,
+          "min_ms": 0.67519,
+          "max_ms": 0.67519,
+          "measured_on": "data/coverage/new-op-measurements.json"
         },
         "http_healthz": {
           "tier": "A",

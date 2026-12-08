@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -35,9 +36,18 @@ def main() -> int:
         results[item] = {"status": "pass" if ok else "fail", "evidence": evidence}
         print(item, "pass" if ok else "FAIL", evidence.get("detail", ""))
 
-    code, tail = run(["cargo", "test", "--workspace", "--quiet"])
-    record("s15-007", code == 0, {"mode": "measured", "command": "cargo test --workspace --quiet",
-                                  "detail": tail.strip().splitlines()[-1] if tail.strip() else ""})
+    proc = subprocess.run(
+        ["cargo", "test", "--workspace", "--quiet"], cwd=ROOT, text=True, capture_output=True
+    )
+    output = proc.stdout + proc.stderr
+    test_results = re.findall(r"test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed;", output)
+    passed = sum(int(item[0]) for item in test_results)
+    failed = sum(int(item[1]) for item in test_results)
+    code = proc.returncode
+    record("s15-007", code == 0 and failed == 0, {
+        "mode": "measured", "command": "cargo test --workspace --quiet",
+        "suites": len(test_results), "passed": passed, "failed": failed,
+        "detail": f"{len(test_results)} suites, {passed} passed, {failed} failed"})
     fmt_code, _ = run(["cargo", "fmt", "--all", "--check"])
     clippy_code, clippy_tail = run(
         ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])

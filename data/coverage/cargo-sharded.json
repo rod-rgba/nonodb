@@ -21,85 +21,85 @@
     {
       "test": "tests::compact_shrinks_a_database_and_keeps_it_readable",
       "binary": "Running unittests src/main.rs (target/debug/build/nonodb-cli/826b29efdff0819f/out/nonodb_cli-826b29efdff0819f)",
-      "panic": "r` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tests::compact_shrinks_a_database_and_keeps_it_readable\n\ntest result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.72s\n\nerror: test failed, to rerun pass `-p nonodb-cli --bin nonodb-cli`\n     Running tests/archive_root.rs (target/debug/build/nonodb-cli/2814762407aa5568/out/archive_root-2814762407aa5568)\n\nrunning 1 test\ntest zstd_archive_restores_and_filters_add_up ... FAILED\n\nfailures:\n",
+      "panic": "r` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tests::compact_shrinks_a_database_and_keeps_it_readable\n\ntest result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.30s\n\nerror: test failed, to rerun pass `-p nonodb-cli --bin nonodb-cli`\n     Running tests/archive_root.rs (target/debug/build/nonodb-cli/2814762407aa5568/out/archive_root-2814762407aa5568)\n\nrunning 1 test\ntest zstd_archive_restores_and_filters_add_up ... FAILED\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "zstd_archive_restores_and_filters_add_up",
       "binary": "Running tests/archive_root.rs (target/debug/build/nonodb-cli/2814762407aa5568/out/archive_root-2814762407aa5568)",
-      "panic": "ment variable to display a backtrace\n\n\nfailures:\n    zstd_archive_restores_and_filters_add_up\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s\n\nerror: test failed, to rerun pass `-p nonodb-cli --test archive_root`\n     Running tests/backup_root.rs (target/debug/build/nonodb-cli/06b018c3ac0ac197/out/backup_root-06b018c3ac0ac197)\n\nrunning 3 tests\ntest records_failed_entries_instead_of_hardcoding_zero ... FAILED\ntest backup_walks_mixed_root_with_readers_and_hashes_every_shard ... ok\ntest backup_while_real_daemon_serves_reads ... FAILED\n\nfailures:\n",
+      "panic": "ment variable to display a backtrace\n\n\nfailures:\n    zstd_archive_restores_and_filters_add_up\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s\n\nerror: test failed, to rerun pass `-p nonodb-cli --test archive_root`\n     Running tests/backup_root.rs (target/debug/build/nonodb-cli/06b018c3ac0ac197/out/backup_root-06b018c3ac0ac197)\n\nrunning 3 tests\ntest records_failed_entries_instead_of_hardcoding_zero ... FAILED\ntest backup_walks_mixed_root_with_readers_and_hashes_every_shard ... ok\ntest backup_while_real_daemon_serves_reads ... FAILED\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "records_failed_entries_instead_of_hardcoding_zero",
       "binary": "Running tests/backup_root.rs (target/debug/build/nonodb-cli/06b018c3ac0ac197/out/backup_root-06b018c3ac0ac197)",
-      "panic": "\nthread 'records_failed_entries_instead_of_hardcoding_zero' (2905246) panicked at nonodb-cli/tests/backup_root.rs:244:5:\nassertion `left == right` failed\n  left: Number(1)\n right: 2\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+      "panic": "\nthread 'records_failed_entries_instead_of_hardcoding_zero' (3031663) panicked at nonodb-cli/tests/backup_root.rs:244:5:\nassertion `left == right` failed\n  left: Number(1)\n right: 2\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "backup_while_real_daemon_serves_reads",
       "binary": "Running tests/backup_root.rs (target/debug/build/nonodb-cli/06b018c3ac0ac197/out/backup_root-06b018c3ac0ac197)",
-      "panic": "daemon_serves_reads' (2905245) panicked at nonodb-cli/tests/backup_root.rs:392:10:\ncalled `Option::unwrap()` on a `None` value\n\n\nfailures:\n    backup_while_real_daemon_serves_reads\n    records_failed_entries_instead_of_hardcoding_zero\n\ntest result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s\n\nerror: test failed, to rerun pass `-p nonodb-cli --test backup_root`\n     Running tests/restore_root.rs (target/debug/build/nonodb-cli/19f5b8debdc3322d/out/restore_root-19f5b8debdc3322d)\n\nrunning 1 test\ntest restores_whole_root_all_or_nothing ... FAILED\n\nfailures:\n",
+      "panic": "daemon_serves_reads' (3031662) panicked at nonodb-cli/tests/backup_root.rs:392:10:\ncalled `Option::unwrap()` on a `None` value\n\n\nfailures:\n    backup_while_real_daemon_serves_reads\n    records_failed_entries_instead_of_hardcoding_zero\n\ntest result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s\n\nerror: test failed, to rerun pass `-p nonodb-cli --test backup_root`\n     Running tests/restore_root.rs (target/debug/build/nonodb-cli/19f5b8debdc3322d/out/restore_root-19f5b8debdc3322d)\n\nrunning 1 test\ntest restores_whole_root_all_or_nothing ... FAILED\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "restores_whole_root_all_or_nothing",
       "binary": "Running tests/restore_root.rs (target/debug/build/nonodb-cli/19f5b8debdc3322d/out/restore_root-19f5b8debdc3322d)",
-      "panic": "uantized_sidecar_round_trips_and_searches ... ok\ntest timeseries::tests::secondary_index_lifecycle_and_planner ... ok\ntest shard::tests::metadata_reads_stay_within_a_constant_document_budget ... ok\ntest timeseries::tests::aggregation_streams_batches_and_matches_fallback ... ok\ntest timeseries::tests::user_supplied_ids_use_the_point_id_map ... ok\ntest collection::tests::segment_text_compacts_after_three_flushes ... ok\ntest timeseries::tests::deletion_bitmap_is_smaller_than_legacy_tombstones ... FAILED\ntest timeseries::tests::deleting_rows_reclaims_bucket_payload_and_keeps_ids ... ok\n\nfailures:\n",
+      "panic": "uantized_sidecar_round_trips_and_searches ... ok\ntest shard::tests::metadata_reads_stay_within_a_constant_document_budget ... ok\ntest timeseries::tests::secondary_index_lifecycle_and_planner ... ok\ntest timeseries::tests::aggregation_streams_batches_and_matches_fallback ... ok\ntest timeseries::tests::user_supplied_ids_use_the_point_id_map ... ok\ntest timeseries::tests::deletion_bitmap_is_smaller_than_legacy_tombstones ... FAILED\ntest collection::tests::segment_text_compacts_after_three_flushes ... ok\ntest timeseries::tests::deleting_rows_reclaims_bucket_payload_and_keeps_ids ... ok\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "store::tests::drop_collection_removes_data_indexes_and_metadata",
       "binary": "Running unittests src/lib.rs (target/debug/build/nonodb-core/42deda15e022a9fc/out/nonodb_core-42deda15e022a9fc)",
-      "panic": "\nthread 'store::tests::drop_collection_removes_data_indexes_and_metadata' (2906117) panicked at nonodb-core/src/store.rs:5218:57:\ncalled `Result::unwrap()` on an `Err` value: Lmdb(Io(Os { code: 2, kind: NotFound, message: \"No such file or directory\" }))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+      "panic": "\nthread 'store::tests::drop_collection_removes_data_indexes_and_metadata' (3032519) panicked at nonodb-core/src/store.rs:5226:57:\ncalled `Result::unwrap()` on an `Err` value: Lmdb(Io(Os { code: 2, kind: NotFound, message: \"No such file or directory\" }))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "store::tests::store_open_recovers_interrupted_compaction_swap",
       "binary": "Running unittests src/lib.rs (target/debug/build/nonodb-core/42deda15e022a9fc/out/nonodb_core-42deda15e022a9fc)",
-      "panic": "\nthread 'store::tests::store_open_recovers_interrupted_compaction_swap' (2906129) panicked at nonodb-core/src/store.rs:5290:43:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'store::tests::store_open_recovers_interrupted_compaction_swap' (3032531) panicked at nonodb-core/src/store.rs:5298:43:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "store::tests::compact_data_dir_reclaims_deleted_timeseries_rows",
       "binary": "Running unittests src/lib.rs (target/debug/build/nonodb-core/42deda15e022a9fc/out/nonodb_core-42deda15e022a9fc)",
-      "panic": "\nthread 'store::tests::compact_data_dir_reclaims_deleted_timeseries_rows' (2906114) panicked at nonodb-core/src/store.rs:5336:14:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'store::tests::compact_data_dir_reclaims_deleted_timeseries_rows' (3032516) panicked at nonodb-core/src/store.rs:5344:14:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "timeseries::tests::deletion_bitmap_is_smaller_than_legacy_tombstones",
       "binary": "Running unittests src/lib.rs (target/debug/build/nonodb-core/42deda15e022a9fc/out/nonodb_core-42deda15e022a9fc)",
-      "panic": "on_and_search_filters ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)\n\nrunning 6 tests\ntest missing_segment_sidecar_is_detected ... FAILED\ntest invalid_json_document_is_detected ... FAILED\ntest backup_manifest_and_deep_verification_succeed ... FAILED\ntest manifest_hash_mismatch_is_detected ... FAILED\ntest stale_document_index_entry_is_detected ... FAILED\ntest manifest_checksum_and_size_are_enforced ... FAILED\n\nfailures:\n",
-      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
-    },
-    {
-      "test": "missing_segment_sidecar_is_detected",
-      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
-      "panic": "\nthread 'missing_segment_sidecar_is_detected' (2906926) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
-      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
-    },
-    {
-      "test": "invalid_json_document_is_detected",
-      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
-      "panic": "\nthread 'invalid_json_document_is_detected' (2906923) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
-      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
-    },
-    {
-      "test": "backup_manifest_and_deep_verification_succeed",
-      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
-      "panic": "\nthread 'backup_manifest_and_deep_verification_succeed' (2906922) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
-      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
-    },
-    {
-      "test": "manifest_hash_mismatch_is_detected",
-      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
-      "panic": "\nthread 'manifest_hash_mismatch_is_detected' (2906925) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "on_and_search_filters ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n     Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)\n\nrunning 6 tests\ntest stale_document_index_entry_is_detected ... FAILED\ntest invalid_json_document_is_detected ... FAILED\ntest backup_manifest_and_deep_verification_succeed ... FAILED\ntest manifest_hash_mismatch_is_detected ... FAILED\ntest missing_segment_sidecar_is_detected ... FAILED\ntest manifest_checksum_and_size_are_enforced ... FAILED\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "stale_document_index_entry_is_detected",
       "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
-      "panic": "\nthread 'stale_document_index_entry_is_detected' (2906927) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'stale_document_index_entry_is_detected' (3033243) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
+    },
+    {
+      "test": "invalid_json_document_is_detected",
+      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
+      "panic": "\nthread 'invalid_json_document_is_detected' (3033239) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
+    },
+    {
+      "test": "backup_manifest_and_deep_verification_succeed",
+      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
+      "panic": "\nthread 'backup_manifest_and_deep_verification_succeed' (3033238) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
+    },
+    {
+      "test": "manifest_hash_mismatch_is_detected",
+      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
+      "panic": "\nthread 'manifest_hash_mismatch_is_detected' (3033241) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
+    },
+    {
+      "test": "missing_segment_sidecar_is_detected",
+      "binary": "Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)",
+      "panic": "\nthread 'missing_segment_sidecar_is_detected' (3033242) panicked at nonodb-core/tests/backup_verify.rs:53:33:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
@@ -111,13 +111,13 @@
     {
       "test": "segment_store_backup_copies_segment_sidecars_and_reopens",
       "binary": "Running tests/columnar_operations.rs (target/debug/build/nonodb-core/12a34196214ba75a/out/columnar_operations-12a34196214ba75a)",
-      "panic": "umnar_filtered_topk_columns_match_standard ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s\n\n     Running tests/columnar_search_graph.rs (target/debug/build/nonodb-core/4bd16059ced8832c/out/columnar_search_graph-4bd16059ced8832c)\n\nrunning 4 tests\ntest columnar_search_sidecars_survive_backup_reopen_and_crash_reopen ... FAILED\ntest columnar_text_fuzzy_and_vector_indexes_backfill_and_track_mutations ... ok\ntest columnar_graph_mutations_and_traversal_match_standard ... ok\ntest columnar_search_all_matches_standard_in_every_mode ... ok\n\nfailures:\n",
+      "panic": "led_topk_and_filtered_group_match_standard ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s\n\n     Running tests/columnar_search_graph.rs (target/debug/build/nonodb-core/4bd16059ced8832c/out/columnar_search_graph-4bd16059ced8832c)\n\nrunning 4 tests\ntest columnar_search_sidecars_survive_backup_reopen_and_crash_reopen ... FAILED\ntest columnar_text_fuzzy_and_vector_indexes_backfill_and_track_mutations ... ok\ntest columnar_graph_mutations_and_traversal_match_standard ... ok\ntest columnar_search_all_matches_standard_in_every_mode ... ok\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "columnar_search_sidecars_survive_backup_reopen_and_crash_reopen",
       "binary": "Running tests/columnar_search_graph.rs (target/debug/build/nonodb-core/4bd16059ced8832c/out/columnar_search_graph-4bd16059ced8832c)",
-      "panic": "esize-f379be622741ec79)\n\nrunning 5 tests\ntest resize_rejects_invalid_sizes ... ok\ntest map_full_can_be_recovered_by_online_growth ... ok\ntest online_resize_grows_map_and_preserves_data ... ok\ntest resize_waits_for_active_transaction ... ok\ntest concurrent_io_survives_repeated_resizes ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\n\n     Running tests/search_repair.rs (target/debug/build/nonodb-core/30a207ae47f9a30b/out/search_repair-30a207ae47f9a30b)\n\nrunning 1 test\ntest rebuilds_missing_text_fuzzy_and_vector_sidecars ... FAILED\n\nfailures:\n",
+      "panic": "esize-f379be622741ec79)\n\nrunning 5 tests\ntest resize_rejects_invalid_sizes ... ok\ntest map_full_can_be_recovered_by_online_growth ... ok\ntest online_resize_grows_map_and_preserves_data ... ok\ntest resize_waits_for_active_transaction ... ok\ntest concurrent_io_survives_repeated_resizes ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s\n\n     Running tests/search_repair.rs (target/debug/build/nonodb-core/30a207ae47f9a30b/out/search_repair-30a207ae47f9a30b)\n\nrunning 1 test\ntest rebuilds_missing_text_fuzzy_and_vector_sidecars ... FAILED\n\nfailures:\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
@@ -129,43 +129,43 @@
     {
       "test": "group_spec_registry_is_lru_bounded",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'group_spec_registry_is_lru_bounded' (2913954) panicked at nonodb-core/tests/segment_storage.rs:238:5:\nassertion `left == right` failed\n  left: 0\n right: 8\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+      "panic": "\nthread 'group_spec_registry_is_lru_bounded' (3040609) panicked at nonodb-core/tests/segment_storage.rs:238:5:\nassertion `left == right` failed\n  left: 0\n right: 8\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "segment_files_can_be_removed_and_registry_gc_cleans_orphans",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'segment_files_can_be_removed_and_registry_gc_cleans_orphans' (2913958) panicked at nonodb-core/tests/segment_storage.rs:130:10:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'segment_files_can_be_removed_and_registry_gc_cleans_orphans' (3040613) panicked at nonodb-core/tests/segment_storage.rs:130:10:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "stale_building_status_is_restarted_after_process_death",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'stale_building_status_is_restarted_after_process_death' (2913960) panicked at nonodb-core/tests/segment_storage.rs:324:10:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'stale_building_status_is_restarted_after_process_death' (3040615) panicked at nonodb-core/tests/segment_storage.rs:324:10:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "group_sidecars_are_collection_scoped_in_one_store",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'group_sidecars_are_collection_scoped_in_one_store' (2913953) panicked at nonodb-core/tests/segment_storage.rs:405:5:\nassertion `left == right` failed: each collection needs its own sidecar file\n  left: 0\n right: 2\n",
+      "panic": "\nthread 'group_sidecars_are_collection_scoped_in_one_store' (3040608) panicked at nonodb-core/tests/segment_storage.rs:405:5:\nassertion `left == right` failed: each collection needs its own sidecar file\n  left: 0\n right: 2\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "segment_compaction_rewrites_only_segment_files",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'segment_compaction_rewrites_only_segment_files' (2913957) panicked at nonodb-core/tests/segment_storage.rs:164:10:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'segment_compaction_rewrites_only_segment_files' (3040612) panicked at nonodb-core/tests/segment_storage.rs:164:10:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "segment_storage_roundtrips_point_find_and_group_after_restart",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'segment_storage_roundtrips_point_find_and_group_after_restart' (2913959) panicked at nonodb-core/tests/segment_storage.rs:38:14:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
+      "panic": "\nthread 'segment_storage_roundtrips_point_find_and_group_after_restart' (3040614) panicked at nonodb-core/tests/segment_storage.rs:38:14:\ncalled `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
       "test": "group_sidecar_is_built_in_background_and_reused",
       "binary": "Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)",
-      "panic": "\nthread 'group_sidecar_is_built_in_background_and_reused' (2913952) panicked at nonodb-core/tests/segment_storage.rs:220:5:\nper-bucket projection must be collected\n",
+      "panic": "\nthread 'group_sidecar_is_built_in_background_and_reused' (3040607) panicked at nonodb-core/tests/segment_storage.rs:220:5:\nper-bucket projection must be collected\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {
@@ -177,7 +177,7 @@
     {
       "test": "databases::tests::online_compaction_waits_for_idle_runtime_and_preserves_data",
       "binary": "Running unittests src/main.rs (target/debug/build/nonodb-daemon/db60919c3cc588c2/out/nonodb_daemon-db60919c3cc588c2)",
-      "panic": "\nthread 'databases::tests::online_compaction_waits_for_idle_runtime_and_preserves_data' (2916419) panicked at nonodb-daemon/src/databases.rs:860:14:\ncalled `Result::unwrap()` on an `Err` value: \"invalid query: /tmp/.tmpfbtkaB/default has no data.mdb\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+      "panic": "\nthread 'databases::tests::online_compaction_waits_for_idle_runtime_and_preserves_data' (3042928) panicked at nonodb-daemon/src/databases.rs:860:14:\ncalled `Result::unwrap()` on an `Err` value: \"invalid query: /tmp/.tmpnNg3dZ/default has no data.mdb\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
       "reason": "asserts a single-store path/data.mdb/file layout that the sharded test root moves"
     },
     {

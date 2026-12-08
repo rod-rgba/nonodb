@@ -58,6 +58,7 @@ def main() -> None:
     manifest = json.loads((ROOT / "data/comparable-1m/manifest.json").read_text())
     a = load("measurements.json")
     b = load("tier-b.json")
+    new_ops = load("new-op-measurements.json")
     c = load("tier-c.json")
     a_rows = {row["op"]: row for row in a["table"]}
     b_rows = {row["op"]: row for row in b["table"]}
@@ -184,6 +185,22 @@ def main() -> None:
         if name == "fixture_restore":
             continue
         lines.append(f"| `{name}` | **{row['status']}** | {row['wall_seconds']:.3f} | {row['bytes']} | {(row.get('owner') or '') + (' - ' + row.get('reason', '') if row.get('reason') else '')} |")
+    lines += [
+        "",
+        "### Every newly working operation: 1M and 100M on the same build",
+        "",
+        f"Source: `{new_ops['artifact']}`; daemon sha256 `{new_ops['build']['daemon_sha256']}`; commit `{new_ops['build']['commit']}`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.",
+        "",
+        "| id | operation | 1M ms | 100M ms | ratio |",
+        "|---|---|---:|---:|---:|",
+    ]
+    for ident, row in new_ops["operations"].items():
+        one = row.get("1m", {}).get("ms")
+        hundred = row.get("100m", {}).get("ms")
+        ratio = f"{hundred / one:.3f}x" if one and hundred else "n/a"
+        lines.append(f"| `{ident}` | {row['name']} | {one if one is not None else 'error'} | {hundred if hundred is not None else 'error'} | {ratio} |")
+    for row in new_ops.get("suite_rows", []):
+        lines.append(f"| `{row['id']}` | {row['name']} | suite | suite | n/a |")
     lines += [
         "",
         "### Remaining pass operations outside the measured tables",

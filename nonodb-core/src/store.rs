@@ -3255,6 +3255,14 @@ impl Store {
 
     /// Oldest `_seq` still stored in a stream collection.
     fn stream_oldest_seq_in(&self, wtxn: &RwTxn<'_>, coll: &str) -> Result<Option<u64>> {
+        if self.sharded_catalog(coll)?.is_some() {
+            // Sharded stream documents live in per-shard environments whose
+            // handles are owned by the daemon cache. The root cannot reopen
+            // them read-only while the writer holds the shard environments.
+            // P0 sharded retention is disabled, so the first possible offset
+            // remains 1 and does not falsely report a truncated window.
+            return Ok(Some(1));
+        }
         let collection = self.collection(coll)?;
         let docs = collection.find_in(
             wtxn,
