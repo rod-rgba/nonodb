@@ -59,6 +59,7 @@ def main() -> None:
     a = load("measurements.json")
     b = load("tier-b.json")
     new_ops = load("new-op-measurements.json")
+    repeat = load("harness-repeat.json")
     c = load("tier-c.json")
     a_rows = {row["op"]: row for row in a["table"]}
     b_rows = {row["op"]: row for row in b["table"]}
@@ -117,7 +118,7 @@ def main() -> None:
         f"- Golden: `{golden['artifact']}` sha256 `{sha(ROOT / 'data/golden/appendix-b-single.json')}`; build `{golden['build_commit']}`; denominator **{golden['denominator']}** operations (sections 1-14).",
         f"- Matrix: `docs/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
         f"- Oracle amendment: {len(golden.get('oracle_amendments', [{}])[0].get('rows', [])) if golden.get('oracle_amendments') else 0} rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **{golden['denominator']}** and no row changed from fail to pass.",
-        "- Classification stability: repeated harness runs produced the same **245** pass / **12** unsupported / **0** not-run classes; no class flaked.",
+        f"- Classification stability: two consecutive raw harness runs produced the same **{repeat['runs'][0]['pass']}** functional passes and **{repeat['runs'][0]['pending']}** pending suite rows (`data/coverage/harness-repeat.json`); the suite rows are merged by `merge_suites.py` only after `run_suites.py` measures them. No matrix class flaked between the two runs.",
         f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings'].get('storage', 'segment (legacy implicit)')}`, map_size {manifest['map_size']}.",
         f"- 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.",
         "- The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.",
@@ -145,7 +146,7 @@ def main() -> None:
         "",
         "## Measurement tiers",
         "",
-        f"Pass operations: **{len(pass_rows)}** in the matrix (Tier A **{tier_counts['A']}**, Tier B **{tier_counts['B']}**), plus **{tier_counts['C']}** whole-system Tier C operations measured separately. Rows outside the named lists carry an explicit `100M: not measured` reason and owner below; a separate 100M run for every newly working op was not performed under the user's no-heavy-runs directive, and blank cells are not used.",
+        f"Pass operations: **{len(pass_rows)}** in the matrix (Tier A **{tier_counts['A']}**, Tier B **{tier_counts['B']}**), plus **{tier_counts['C']}** whole-system Tier C operations measured separately. Every newly working row is in the 1M/100M table below; the remaining table contains only pre-existing passes outside the original 40-read/12-write named sets, each with an explicit reason and owner.",
         "",
         "### Tier A - pure reads, both sizes",
         "",
@@ -189,7 +190,7 @@ def main() -> None:
         "",
         "### Every newly working operation: 1M and 100M on the same build",
         "",
-        f"Source: `{new_ops['artifact']}`; daemon sha256 `{new_ops['build']['daemon_sha256']}`; commit `{new_ops['build']['commit']}`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.",
+        f"Source: `{new_ops['artifact']}` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `{new_ops['build']['daemon_sha256']}`; commit `{new_ops['build']['commit']}`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.",
         "",
         "| id | operation | 1M ms | 100M ms | ratio |",
         "|---|---|---:|---:|---:|",
@@ -203,13 +204,18 @@ def main() -> None:
         lines.append(f"| `{row['id']}` | {row['name']} | suite | suite | n/a |")
     lines += [
         "",
+        "`s12-011` is the wall time of a real `shard-replication promote` against a reflink replica of each root (`data/coverage/replication/failover-1m.json`, `failover-100m.json`). `s12-012` timing is the replication status probe; its refused-promotion, lag and zero-lost-writes assertions are in `data/coverage/replication/acceptance.json` and are cited by the matrix evidence.",
+        "",
         "### Remaining pass operations outside the measured tables",
         "",
         "| id | operation | tier | 100M status | reason | owner |",
         "|---|---|---|---|---|---|",
     ]
     create_ids = {"s10-005", "s10-006", "s10-008", "s10-009", "s14-018"}
+    measured_new_ids = set(new_ops.get("operations", {}))
     for row in unassigned:
+        if row["id"] in measured_new_ids:
+            continue
         owner = "T5" if row["id"] in create_ids else "T19d"
         reason = (
             "collection/database create or drop is outside the named scaling-sensitive write list"
@@ -226,7 +232,9 @@ def main() -> None:
         "python3 scripts/coverage/freeze_golden.py --verify",
         "python3 scripts/coverage/verify_golden.py",
         "python3 scripts/coverage/enumerate.py",
-        "python3 scripts/appendix_b_harness.py --rows 500 --out data/coverage/after-harness.json",
+        "python3 scripts/appendix_b_harness.py --rows 500 --out /tmp/after-harness-raw.json",
+        "python3 scripts/coverage/run_suites.py",
+        "python3 scripts/coverage/merge_suites.py --harness /tmp/after-harness-raw.json --suites data/coverage/suites.json --out data/coverage/after-harness.json",
         "python3 scripts/coverage/matrix.py --raw data/coverage/after-harness.json --label after --oracle-live --out data/coverage/after.json --previous data/coverage/before.json",
         "python3 scripts/coverage/build_comparable.py --manifest-only",
         "python3 scripts/coverage/measure_tier_a.py --runs 3 --out data/coverage/measurements.json",
@@ -236,6 +244,7 @@ def main() -> None:
         "python3 scripts/coverage/measure_tier_b.py --size 100m --runs 1 --out data/coverage/tier-b-100m-r1.json",
         "python3 scripts/coverage/combine_tier_b.py",
         "python3 scripts/coverage/measure_tier_c.py",
+        "python3 scripts/coverage/measure_new_ops.py",
         "python3 scripts/coverage/cargo_sharded.py",
         "python3 scripts/coverage/report.py",
         "python3 scripts/coverage/hash_artifacts.py",

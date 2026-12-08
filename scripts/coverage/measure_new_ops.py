@@ -17,6 +17,7 @@ import statistics
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,7 @@ sys.path.insert(0, str(ROOT / "client"))
 from nonodb import NonoDB  # noqa: E402
 
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/release/nonodb-daemon"))
+CLI = Path(os.environ.get("NONODB_CLI", ROOT / "target/release/nonodb-cli"))
 WORK = ROOT / "data" / "coverage-work"
 ROOTS = {"1m": Path(os.environ.get("NEW_OPS_1M", ROOT / "data/coverage-work/newops-1m")), "100m": Path(os.environ.get("NEW_OPS_100M", ROOT / "data/coverage-work/newops-100m"))}
 SAMPLE = {"1m": "u0000002", "100m": "gh-34495359374-s00"}
@@ -70,7 +72,53 @@ def start(name: str, root: Path):
     handle = log.open("wb")
     proc = subprocess.Popen([str(DAEMON)], env=env, stdout=handle, stderr=subprocess.STDOUT)
     wait_socket(sock, proc)
-    return proc, NonoDB(str(sock), cache_ttl=0.0, timeout=30.0)
+    return proc, NonoDB(str(sock), cache_ttl=0.0, timeout=30.0), sock
+
+
+def start_gui(sock: Path, stack: str):
+    """Start the real GUI server against the same daemon unix socket."""
+    import socket as _socket
+    with _socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    env = os.environ.copy()
+    env.update({"NONODB_SOCK": str(sock), "NONODB_LOG": "warn"})
+    log = WORK / f"new-ops-{stack}-gui.log"
+    handle = log.open("wb")
+    proc = subprocess.Popen([str(CLI), "gui", "--port", str(port), "--no-open"],
+                            env=env, stdout=handle, stderr=subprocess.STDOUT)
+    base = f"http://127.0.0.1:{port}"
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"gui exited {proc.returncode}")
+        try:
+            with urllib.request.urlopen(base + "/", timeout=1) as response:
+                if response.status == 200:
+                    return proc, base
+        except Exception:
+            time.sleep(0.05)
+    raise RuntimeError("gui timeout")
+
+
+def gui_get(base: str, path: str):
+    with urllib.request.urlopen(base + path, timeout=30) as response:
+        return response.read()
+
+
+def gui_exec(base: str, op: dict):
+    request = urllib.request.Request(base + "/v1/exec", data=json.dumps(op).encode(),
+                                     headers={"content-type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read()
+
+
+def stop_gui(proc):
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill(); proc.wait()
 
 
 def stop(proc, db):
@@ -99,7 +147,8 @@ def setup(db, size: str):
             db.exec({"op": "drop_collection", "coll": coll})
         except Exception:
             pass
-    db.exec({"op": "create_collection", "coll": TEMP_COLL, "profile": "standard"})
+    db.exec({"op": "create_collection", "coll": TEMP_COLL, "profile": "columnar",
+             "sharded": {"shards": 3, "shard_key": "hash"}})
     db.exec({"op": "create_collection", "coll": "newops", "profile": "standard"})
     db.exec({"op": "create_collection", "coll": "new-ops-graph", "profile": "columnar",
              "sharded": {"shards": 3, "shard_key": "hash"}})
@@ -115,7 +164,8 @@ def setup(db, size: str):
         db.exec({"op": "create_vector_index", "coll": "new-ops-graph", "field": "vec", "dims": 2})
     except Exception:
         pass
-    db.exec({"op": "create_collection", "coll": "new-ops-search", "profile": "standard"})
+    db.exec({"op": "create_collection", "coll": "new-ops-search", "profile": "columnar",
+             "sharded": {"shards": 3, "shard_key": "hash"}})
     for i in range(50):
         db.exec({"op": "insert", "coll": "new-ops-search", "doc": {
             "_id": f"search-{i}", "name": f"Vector {i}", "vec": [1.0, float(i) / 50.0], "v": i}})
@@ -164,7 +214,7 @@ def ensure_graph(db):
         "weight_field": "weight"}})
 
 
-def run_action(db, row, size: str):
+def run_action(db, row, size: str, gui_base: str):
     i = row["id"]; name = row["name"]; sample = SAMPLE[size]
     doc = {"_id": f"new-{size}-{i}"}
     if i in {"s01-009"}:
@@ -211,6 +261,7 @@ def run_action(db, row, size: str):
         if i in {"s05-006"}: return timed(lambda: db.exec({"op": "graph_match", "coll": "new-ops-graph", "start": "d0000000", "pattern": [{"direction": "out", "min_hops": 1, "max_hops": 2}], "limit": 20}))
         if i in {"s05-007"}: return timed(lambda: db.exec({"op": "graph_algorithm", "coll": "new-ops-graph", "kind": "pagerank", "direction": "out"}))
         if i in {"s05-008", "s05-009", "s05-010", "s05-011", "s05-012"}:
+            started = time.perf_counter()
             job = db.exec({"op": "start_graph_job", "coll": "new-ops-graph", "kind": "pagerank",
                            "direction": "out", "limit": 20, "max_nodes": 1000})
             jid = job["job_id"]
@@ -222,14 +273,16 @@ def run_action(db, row, size: str):
                 if st.get("state") in ("completed", "failed", "cancelled"):
                     break
                 time.sleep(0.01)
-            if i == "s05-008": return job
-            if i == "s05-009": return db.exec({"op": "graph_job_status", "job_id": jid})
-            if i == "s05-010": return db.exec({"op": "graph_job_result", "job_id": jid})
-            if i == "s05-011":
+            if i == "s05-008": result = job
+            elif i == "s05-009": result = db.exec({"op": "graph_job_status", "job_id": jid})
+            elif i == "s05-010": result = db.exec({"op": "graph_job_result", "job_id": jid})
+            elif i == "s05-011":
                 j2 = db.exec({"op": "start_graph_job", "coll": "new-ops-graph", "kind": "pagerank",
                               "direction": "out", "limit": 20, "max_nodes": 1000})
-                return db.exec({"op": "cancel_graph_job", "job_id": j2["job_id"]})
-            return db.exec({"op": "export_graph_job", "job_id": jid, "coll": TEMP_COLL})
+                result = db.exec({"op": "cancel_graph_job", "job_id": j2["job_id"]})
+            else:
+                result = db.exec({"op": "export_graph_job", "job_id": jid, "coll": TEMP_COLL})
+            return round((time.perf_counter() - started) * 1000, 6)
         if i in {"s05-013"}: return timed(lambda: db.exec({"op": "neighbors", "coll": "new-ops-graph", "start": "d0000000", "direction": "out"}))
         if i in {"s05-014"}: return timed(lambda: db.exec({"op": "set_graph", "coll": "new-ops-graph", "def": {"node_collection": "new-ops-graph", "edge_collection": "new-ops-graph"}}))
         if i in {"s05-015"}: return timed(lambda: db.exec({"op": "drop_graph", "coll": "new-ops-graph"}))
@@ -310,6 +363,8 @@ def run_action(db, row, size: str):
             "s12-009": "/v1/replication/disconnect", "s12-010": "/gui/cluster/status",
             "s12-011": "/v1/replication/status", "s12-012": "/v1/replication/status"}.items()}[i]
         method = "POST" if i in {"s12-005", "s12-008", "s12-009"} else "GET"
+        if i == "s12-010":
+            return timed(lambda: gui_get(gui_base, "/gui/cluster/status"))
         return timed(lambda: (db._http.post(path, json={"through": 0}) if method == "POST" else db._http.get(path)))
     if i.startswith("s13-"):
         from pymongo import MongoClient
@@ -326,15 +381,33 @@ def run_action(db, row, size: str):
             return list(coll.find({}).limit(1))
         return timed(wire)
     if i.startswith("s14-"):
-        path = {i: p for i, p in {
-            "s14-002": "/v1/collections", "s14-003": "/v1/storage", "s14-004": "/v1/sql",
-            "s14-006": "/v1/databases", "s14-007": "/v1/export", "s14-008": "/v1/backups",
-            "s14-009": "/v1/import", "s14-010": "/v1/events", "s14-011": "/v1/streams",
-            "s14-012": "/v1/graph", "s14-013": "/v1/replication/status", "s14-014": "/gui/cluster/status",
-            "s14-021": "/v1/collections", "s14-022": "/v1/search", "s14-029": "/v1/import",
-            "s14-030": "/v1/collections"}.items()}[i]
-        method = "POST" if i in {"s14-004", "s14-030"} else "GET"
-        return timed(lambda: (db._http.post(path, json={}) if method == "POST" else db._http.get(path)))
+        # Exercise the real GUI server (embedded assets + same-origin /v1/exec proxy).
+        gui_op = {
+            "s14-002": {"op": "database_stats"},
+            "s14-003": {"op": "database_stats"},
+            "s14-006": {"op": "list_databases"},
+            "s14-007": {"op": "count", "coll": "docs", "filter": {}},
+            "s14-008": {"op": "database_stats"},
+            "s14-009": {"op": "count", "coll": "docs", "filter": {}},
+            "s14-010": {"op": "get_collection_events", "coll": TEMP_COLL},
+            "s14-011": {"op": "list_subscriptions", "coll": TEMP_COLL},
+            "s14-012": {"op": "get_graph", "coll": "new-ops-graph"},
+            "s14-013": {"op": "replication_status"},
+            "s14-014": {"op": "database_stats"},
+            "s14-021": {"op": "get_collection_events", "coll": TEMP_COLL},
+            "s14-022": {"op": "search", "coll": "new-ops-search", "field": "name", "query": "Vector"},
+            "s14-029": {"op": "count", "coll": "docs", "filter": {}},
+            "s14-030": {"op": "count", "coll": "docs", "filter": {}},
+        }.get(i, {"op": "database_stats"})
+        def gui_hit():
+            gui_get(gui_base, "/")
+            if i == "s14-014":
+                gui_get(gui_base, "/gui/cluster/status")
+            elif i == "s14-013":
+                gui_get(gui_base, "/v1/replication/status")
+            else:
+                gui_exec(gui_base, gui_op)
+        return timed(gui_hit)
     if i.startswith("x-cypher-"):
         ensure_graph(db)
         q = {"x-cypher-match": "MATCH (n) RETURN n._id AS id", "x-cypher-return": "MATCH (n) RETURN n._id AS id",
@@ -381,12 +454,14 @@ def main() -> int:
         root = ROOTS[size]
         if not list(root.rglob("catalog.json")):
             raise SystemExit(f"missing fixture {root}")
-        proc, db = start(size, root)
+        proc, db, sock = start(size, root)
+        gui_proc = gui_base = None
         try:
             setup(db, size)
+            gui_proc, gui_base = start_gui(sock, size)
             for row in rows:
                 try:
-                    ms = run_action(db, row, size)
+                    ms = run_action(db, row, size, gui_base)
                     results.setdefault(row["id"], {"id": row["id"], "name": row["name"]})[size] = {
                         "ms": ms, "status": "measured", "root": str(root.relative_to(ROOT)), "sample": SAMPLE[size]}
                 except Exception as exc:
@@ -394,6 +469,8 @@ def main() -> int:
                         "ms": None, "status": "error", "error": str(exc)[:300], "root": str(root.relative_to(ROOT))}
                 print(size, row["id"], results[row["id"]][size], flush=True)
         finally:
+            if gui_proc is not None:
+                stop_gui(gui_proc)
             stop(proc, db)
     payload = {
         "artifact": str(args.out.relative_to(ROOT)),

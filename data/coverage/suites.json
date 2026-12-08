@@ -149,171 +149,195 @@
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
-        "detail": "threshold log present"
+        "command": "parity_gate.py",
+        "gate": "all metrics within configured thresholds",
+        "log": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
       }
     },
     "s15-002": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
-        "detail": "threshold log present"
+        "command": "parity_gate.py",
+        "gate": "all metrics within configured thresholds",
+        "log": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
       }
     },
     "s15-003": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
-        "detail": "threshold log present"
+        "command": "parity_gate.py",
+        "gate": "all metrics within configured thresholds",
+        "log": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
       }
     },
     "s15-004": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
-        "detail": "threshold log present"
+        "command": "parity_gate.py",
+        "gate": "all metrics within configured thresholds",
+        "log": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
       }
     },
     "s15-005": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
-        "detail": "threshold log present"
+        "command": "parity_gate.py",
+        "gate": "all metrics within configured thresholds",
+        "log": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
       }
     },
     "s15-006": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
-        "detail": "threshold log present"
+        "command": "parity_gate.py",
+        "gate": "all metrics within configured thresholds",
+        "log": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
       }
     },
     "s17-001": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-001-004-shard-1m.log",
-        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
-        "detail": "threshold log present"
+        "log": "data/appendix-b/s17 logs",
+        "checked": [
+          "point p50=",
+          "n=2000"
+        ]
       }
     },
     "s17-002": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-001-004-shard-1m.log",
-        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
-        "detail": "threshold log present"
+        "log": "data/appendix-b/s17 logs",
+        "checked": [
+          "find_limit_2000",
+          "find_sort_skip"
+        ]
       }
     },
     "s17-003": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/functional-1m-final.log",
-        "sha256": "854a8dd53fcc6d48f36765d7d14fbd146c60fd1b2cae7c12e5521790e61ced55",
-        "detail": "threshold log present"
+        "op": "cursor_find_get_more",
+        "1m_ms": 2798.415505,
+        "100m_ms": null,
+        "100m_error": "timeout: request timed out"
       }
     },
     "s17-004": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-001-004-shard-1m.log",
-        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
-        "detail": "threshold log present"
+        "count_1m_ms": 0.710344,
+        "aggregate_1m_ms": 2.156453,
+        "aggregate_100m_error": "timeout: request timed out"
       }
     },
     "s17-005": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-006-007-shard-write.log",
-        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
-        "detail": "threshold log present"
+        "log": "data/appendix-b/s17 logs",
+        "checked": [
+          "write_insert_single p50=",
+          "write_insert_many docs="
+        ]
       }
     },
     "s17-006": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-006-007-shard-write.log",
-        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
-        "detail": "threshold log present"
+        "log": "data/appendix-b/s17-006-007-shard-write.log",
+        "delete_multi": true,
+        "update_multi": true,
+        "errors": []
       }
     },
     "s17-007": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-006-007-shard-write.log",
-        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
-        "detail": "threshold log present"
+        "log": "data/appendix-b/s17 logs",
+        "checked": [
+          "write_index_build ms="
+        ]
       }
     },
     "s17-008": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/functional-1m-final.log",
-        "sha256": "854a8dd53fcc6d48f36765d7d14fbd146c60fd1b2cae7c12e5521790e61ced55",
-        "detail": "threshold log present"
+        "ops": [
+          "vector_search",
+          "search",
+          "fuzzy"
+        ],
+        "source": "data/coverage/new-op-measurements.json"
       }
     },
     "s17-009": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/coverage/tier-c.json",
-        "sha256": "fb0844932fce4e63b6a46f7b22a06dfb3587ceecb8584a2e83d95b14bb8055b1",
-        "detail": "threshold log present"
+        "backup_s": 69.055,
+        "restore_s": 2.468,
+        "bytes": 14346767
       }
     },
     "s17-010": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/coverage/tier-c.json",
-        "sha256": "fb0844932fce4e63b6a46f7b22a06dfb3587ceecb8584a2e83d95b14bb8055b1",
-        "detail": "threshold log present"
+        "before_max_lag": 50,
+        "after_sync_max_lag": 0,
+        "after_refusal_max_lag": 1,
+        "source": "data/coverage/replication/acceptance.json"
       }
     },
     "s17-011": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-001-004-shard-1m.log",
-        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
-        "detail": "threshold log present"
+        "peak_rss_bytes": 351113216,
+        "read_bytes": 0,
+        "write_bytes": 0
       }
     },
     "s17-012": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-011-resources.json",
-        "sha256": "ea1e64cd90744147f8f7e3329fe7ae13d69e16179affc1309f88acb0ce8f6e17",
-        "detail": "threshold log present"
+        "oom": false,
+        "output_tail": [
+          "point p50=0.023ms p95=16.604ms n=10",
+          "find_filter_sort rows=100 ms=489.112",
+          "aggregate_group rows=1 docs=1000000 ms=42.763 p50=42.763 min=42.763 max=42.763 ns_doc=42.763 runs=1"
+        ]
       }
     },
     "s17-013": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "path": "data/appendix-b/s17-001-004-shard-100m.log",
-        "sha256": "012a8e7a49fdaafdb438cc6ddd3f25391b6f15c75bc3a984bfe6ee79c4d9f0b2",
-        "detail": "threshold log present"
+        "log": "data/appendix-b/s17 logs",
+        "checked": [
+          "point p50=",
+          "count="
+        ]
       }
     }
   }

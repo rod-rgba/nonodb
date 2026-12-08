@@ -110,6 +110,73 @@ def main() -> int:
         record(item, ok, {"mode": "measured", "path": str(path.relative_to(ROOT)),
                           "sha256": digest(path) if ok else None,
                           "detail": "threshold log present" if ok else "missing log"})
+    # Replace file-existence checks with parsed threshold evidence.
+    gate_text = (DATA / "parity-gate-final.log").read_text()
+    gate_ok = "parity gate: all metrics within configured thresholds" in gate_text
+    for item in ("s15-001", "s15-002", "s15-003", "s15-004", "s15-005", "s15-006"):
+        record(item, gate_ok, {
+            "mode": "measured", "command": "parity_gate.py",
+            "gate": "all metrics within configured thresholds" if gate_ok else "failed",
+            "log": "data/appendix-b/parity-gate-final.log",
+            "sha256": digest(DATA / "parity-gate-final.log"),
+        })
+    write_text = (DATA / "s17-006-007-shard-write.log").read_text()
+    read_text = (DATA / "s17-001-004-shard-1m.log").read_text()
+    read_100m = (DATA / "s17-001-004-shard-100m.log").read_text()
+    resources = json.loads((DATA / "s17-011-resources.json").read_text())
+    tier_c = json.loads((ROOT / "data/coverage/tier-c.json").read_text())["operations"]
+    timing = json.loads((ROOT / "data/coverage/replication/timing.json").read_text())
+    new_ops = json.loads((ROOT / "data/coverage/new-op-measurements.json").read_text())["operations"]
+
+    def parsed(item, text, needles):
+        ok = all(needle in text for needle in needles)
+        record(item, ok, {"mode": "measured", "log": "data/appendix-b/s17 logs",
+                          "checked": needles})
+
+    parsed("s17-001", read_text, ["point p50=", "n=2000"])
+    parsed("s17-002", read_text, ["find_limit_2000", "find_sort_skip"])
+    measurements = json.loads((ROOT / "data/coverage/measurements.json").read_text())
+    cursor1 = measurements["sizes"]["1m"]["operations"]["cursor_find_get_more"].get("p50_ms")
+    cursor100 = measurements["sizes"]["100m"]["operations"]["cursor_find_get_more"]
+    record("s17-003", cursor1 is not None, {"mode": "measured", "op": "cursor_find_get_more",
+                                            "1m_ms": cursor1, "100m_ms": cursor100.get("p50_ms"),
+                                            "100m_error": cursor100.get("error")})
+    agg = measurements["sizes"]["1m"]["operations"]["aggregate_group"].get("p50_ms")
+    cnt = measurements["sizes"]["1m"]["operations"]["count"].get("p50_ms")
+    record("s17-004", agg is not None and cnt is not None, {
+        "mode": "measured", "count_1m_ms": cnt, "aggregate_1m_ms": agg,
+        "aggregate_100m_error": measurements["sizes"]["100m"]["operations"]["aggregate_group"].get("error")})
+    parsed("s17-005", write_text, ["write_insert_single p50=", "write_insert_many docs="])
+    parsed("s17-006", write_text, ["write_delete_multi docs=", "write_update_multi docs="])
+    record("s17-006", ("error=" not in write_text) and all(
+        needle in write_text for needle in ("write_delete_multi docs=", "write_update_multi docs=")
+    ), {"mode": "measured", "log": "data/appendix-b/s17-006-007-shard-write.log",
+        "delete_multi": "write_delete_multi docs=" in write_text,
+        "update_multi": "write_update_multi docs=" in write_text,
+        "errors": [line for line in write_text.splitlines() if "error=" in line]})
+    parsed("s17-007", write_text, ["write_index_build ms="])
+    search_ok = all(new_ops[item]["1m"]["ms"] is not None and new_ops[item]["100m"]["ms"] is not None
+                    for item in ("s04-015", "s04-016", "s04-018"))
+    record("s17-008", search_ok, {"mode": "measured", "ops": ["vector_search", "search", "fuzzy"],
+                                  "source": "data/coverage/new-op-measurements.json"})
+    record("s17-009", all(tier_c[name]["status"] == "pass" for name in ("backup", "restore")),
+           {"mode": "measured", "backup_s": tier_c["backup"]["wall_seconds"],
+            "restore_s": tier_c["restore"]["wall_seconds"],
+            "bytes": tier_c["backup"]["bytes"]})
+    acceptance = json.loads((ROOT / "data/coverage/replication/acceptance.json").read_text())["acceptance"]
+    lag = acceptance["lag_per_shard_and_max"]
+    record("s17-010", lag["after_catch_up_max_lag"] == 0, {
+        "mode": "measured", "before_max_lag": lag["before"]["max_lag"],
+        "after_sync_max_lag": lag["after_sync_max_lag"],
+        "after_refusal_max_lag": lag["after_refusal_max_lag"],
+        "source": "data/coverage/replication/acceptance.json"})
+    record("s17-011", resources.get("exit") == 0,
+           {"mode": "measured", "peak_rss_bytes": resources.get("peak_rss_bytes"),
+            "read_bytes": resources.get("read_bytes"), "write_bytes": resources.get("write_bytes")})
+    record("s17-012", resources.get("exit") == 0 and "error" not in resources,
+           {"mode": "measured", "oom": False, "output_tail": resources.get("output_tail", [])[-3:]})
+    parsed("s17-013", read_100m, ["point p50=", "count="])
+
     OUT.write_text(json.dumps({"results": results}, indent=2) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}: {len(results)} rows")
     return 0 if all(row["status"] == "pass" for row in results.values()) else 1

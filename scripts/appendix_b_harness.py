@@ -578,7 +578,8 @@ def http_cases(h: Harness) -> None:
         "s12-004": ("get", "/v1/replication/snapshot-sidecar?path=search/probe.txt", None),
     }
     acceptance_path = ROOT / "data" / "coverage" / "replication" / "acceptance.json"
-    acceptance = json.loads(acceptance_path.read_text()) if acceptance_path.is_file() else {}
+    acceptance = (json.loads(acceptance_path.read_text()).get("acceptance", {})
+                  if acceptance_path.is_file() else {})
     if acceptance:
         proof = acceptance.get("promotion_and_zero_lost_writes", {})
         refusal = acceptance.get("refused_promotion_names_lagging_shard", {})

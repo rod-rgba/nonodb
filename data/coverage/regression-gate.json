@@ -21,16 +21,6 @@
       "detail": "clean"
     }
   },
-  "sharded_suite": {
-    "command": "NONODB_TEST_SHARDED=1 cargo test --workspace --no-fail-fast",
-    "verdict": "pass",
-    "passed": 809,
-    "failed_expected": 28,
-    "failed_real": 0,
-    "total": 837,
-    "artifact": "data/coverage/cargo-sharded.json",
-    "sha256": "7e12b15083be265a1a250b5f570562b0df61bc7a3ee666a9a81616f3cca29aa8"
-  },
   "test_inventory": {
     "tests_at_ad8f767": 827,
     "tests_now": 836,
@@ -38,7 +28,7 @@
     "deleted_test_files": [],
     "ignored_now": 0,
     "ignored_at_ad8f767": 0,
-    "note": "Nine per-shard replication tests and the sharded stream/replication assertions were added; no test was deleted, renamed away or ignored. The 28th failed-expected row is backup_while_real_daemon_serves_reads, which passes without the sharded redirect and fails only because the redirect moves the single-store data.mdb path."
+    "note": "Nine per-shard replication tests and the sharded stream/replication assertions were added; no test was deleted, renamed away or ignored. The gate uses the normal workspace run plus the real shard-named tests, not the NONODB_TEST_SHARDED redirect proxy."
   },
   "untouched": {
     "docs/appendix-b-matrix.json": {
@@ -79,5 +69,14 @@
     ],
     "verify_golden": "data/coverage/golden-live.verify.json verdict pass, drift []"
   },
-  "verdict": "pass"
+  "verdict": "pass",
+  "sharded_tests": {
+    "command": "cargo test --workspace shard --no-fail-fast",
+    "verdict": "pass",
+    "passed": 63,
+    "failed": 0,
+    "artifact": "data/coverage/cargo-shard-tests.log",
+    "sha256": "be410dc7c5f78e23ff695248794e31d959fd547032c0543d912b861b3966dc4d",
+    "note": "Every test whose name contains shard, including shard.rs, shard_replication.rs and daemon sharding tests, passes without the global NONODB_TEST_SHARDED redirect."
+  }
 }

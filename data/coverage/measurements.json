@@ -837,24 +837,24 @@
         "get_collection_events": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.636776,
-          "p95_ms": 0.636776,
+          "p50_ms": 1.145726,
+          "p95_ms": 1.145726,
           "payload": {
             "op": "get_collection_events",
             "coll": "docs"
           },
           "runs": [
             {
-              "p50_ms": 0.636776,
-              "p95_ms": 0.636776,
-              "min_ms": 0.636776,
-              "max_ms": 0.636776,
+              "p50_ms": 1.145726,
+              "p95_ms": 1.145726,
+              "min_ms": 1.145726,
+              "max_ms": 1.145726,
               "samples": 1
             }
           ],
           "iterations": 1,
-          "min_ms": 0.636776,
-          "max_ms": 0.636776,
+          "min_ms": 1.145726,
+          "max_ms": 1.145726,
           "measured_on": "data/coverage/new-op-measurements.json"
         },
         "http_healthz": {
@@ -1863,24 +1863,24 @@
         "get_collection_events": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.67519,
-          "p95_ms": 0.67519,
+          "p50_ms": 1.191456,
+          "p95_ms": 1.191456,
           "payload": {
             "op": "get_collection_events",
             "coll": "docs"
           },
           "runs": [
             {
-              "p50_ms": 0.67519,
-              "p95_ms": 0.67519,
-              "min_ms": 0.67519,
-              "max_ms": 0.67519,
+              "p50_ms": 1.191456,
+              "p95_ms": 1.191456,
+              "min_ms": 1.191456,
+              "max_ms": 1.191456,
               "samples": 1
             }
           ],
           "iterations": 1,
-          "min_ms": 0.67519,
-          "max_ms": 0.67519,
+          "min_ms": 1.191456,
+          "max_ms": 1.191456,
           "measured_on": "data/coverage/new-op-measurements.json"
         },
         "http_healthz": {
@@ -2369,15 +2369,15 @@
     {
       "op": "get_collection_events",
       "tier": "A",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "1m_p50_ms": 1.145726,
+      "1m_p95_ms": 1.145726,
+      "100m_p50_ms": 1.191456,
+      "100m_p95_ms": 1.191456,
+      "ratio": 1.0399,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "unsupported_operation: sharded: get_collection_events not supported (no_global_sequence)"
+      "verdict": "PASS",
+      "owner": null,
+      "reason": null
     },
     {
       "op": "http_healthz",
