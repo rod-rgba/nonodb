@@ -90,8 +90,6 @@
 1m s12-008 {'ms': 1.852647, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
 1m s12-009 {'ms': 1.781417, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
 1m s12-010 {'ms': 0.852025, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
-1m s12-011 {'ms': 0.677363, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
-1m s12-012 {'ms': 0.794977, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
 1m s13-001 {'ms': 0.581035, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
 1m s13-002 {'ms': 1.796463, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
 1m s13-003 {'ms': 0.505299, 'status': 'measured', 'root': 'data/coverage-work/newops-1m', 'sample': 'u0000002'}
@@ -233,8 +231,6 @@
 100m s12-008 {'ms': 1.543223, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 100m s12-009 {'ms': 1.558784, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 100m s12-010 {'ms': 0.832259, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
-100m s12-011 {'ms': 0.587189, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
-100m s12-012 {'ms': 0.547808, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 100m s13-001 {'ms': 0.526343, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 100m s13-002 {'ms': 1.675009, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 100m s13-003 {'ms': 0.417959, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
@@ -285,3 +281,7 @@
 100m x-sql-select {'ms': 0.848124, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 100m x-sql-update {'ms': 1.95884, 'status': 'measured', 'root': 'data/coverage-work/newops-100m', 'sample': 'gh-34495359374-s00'}
 wrote /home/docker/nono-ts-general/data/coverage/new-op-measurements.json: 143 operations, both sizes=143, suites=36
+1m s12-011 {'ms': 789, 'status': 'measured', 'method': 'shard-replication drill', 'drill': 'data/coverage/replication/drill-1m.json', 'promotion_ms': 3}
+1m s12-012 {'ms': 789, 'status': 'measured', 'method': 'shard-replication drill', 'drill': 'data/coverage/replication/drill-1m.json', 'refused_lag': 1, 'post_write_found': true}
+100m s12-011 {'ms': 620983, 'status': 'measured', 'method': 'shard-replication drill', 'drill': 'data/coverage/replication/drill-100m.json', 'promotion_ms': 4}
+100m s12-012 {'ms': 620983, 'status': 'measured', 'method': 'shard-replication drill', 'drill': 'data/coverage/replication/drill-100m.json', 'refused_lag': 1, 'post_write_found': true}

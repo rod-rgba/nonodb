@@ -204,7 +204,7 @@ def main() -> None:
         lines.append(f"| `{row['id']}` | {row['name']} | suite | suite | n/a |")
     lines += [
         "",
-        "`s12-011` is the wall time of a real `shard-replication promote` against a reflink replica of each root (`data/coverage/replication/failover-1m.json`, `failover-100m.json`). `s12-012` timing is the replication status probe; its refused-promotion, lag and zero-lost-writes assertions are in `data/coverage/replication/acceptance.json` and are cited by the matrix evidence.",
+        "`s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.",
         "",
         "`s17-003` is 1M-only: the 1M cursor measured 2798.4 ms, while the 100M cursor exceeded the 600 s request limit; owner T19d, reason recorded in `suites.json`.",
         "",

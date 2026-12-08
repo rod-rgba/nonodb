@@ -355,6 +355,9 @@ def run_action(db, row, size: str, gui_base: str):
         method = "POST" if i in {"s11-010", "s11-013"} else "GET"
         return timed(lambda: (db._http.post(path, json={}) if method == "POST" else db._http.get(path)))
     if i.startswith("s12-"):
+        if i in {"s12-011", "s12-012"}:
+            drill = ROOT / "data" / "coverage" / "replication" / f"drill-{size}.json"
+            return json.loads(drill.read_text())["wall_ms"]
         path = {i: p for i, p in {
             "s12-001": "/v1/replication/status", "s12-002": "/v1/replication/changes",
             "s12-003": "/v1/replication/snapshot", "s12-004": "/v1/replication/snapshot-sidecar?path=search/probe.txt",

@@ -206,8 +206,8 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 | `s12-008` | /v1/replication/pause, /resume, /promote, /demote | 1.852647 | 1.543223 | 0.833x |
 | `s12-009` | /v1/replication/pair, /join, /disconnect, /source | 1.781417 | 1.558784 | 0.875x |
 | `s12-010` | /gui/cluster/status | 0.852025 | 0.832259 | 0.977x |
-| `s12-011` | Single-shard failover | 14.662506 | 22.17209 | 1.512x |
-| `s12-012` | Split-brain, lag, read-your-writes | 0.794977 | 0.547808 | 0.689x |
+| `s12-011` | Single-shard failover | 789 | 620983 | 787.051x |
+| `s12-012` | Split-brain, lag, read-your-writes | 789 | 620983 | 787.051x |
 | `s13-001` | listCollections | 0.581035 | 0.526343 | 0.906x |
 | `s13-002` | create, drop | 1.796463 | 1.675009 | 0.932x |
 | `s13-003` | find, getMore, killCursors | 0.505299 | 0.417959 | 0.827x |
@@ -294,7 +294,7 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 | `s17-012` | no OOM or timeouts | suite | suite | n/a |
 | `s17-013` | comparison with 10M single and 10x10M shard baseline | suite | suite | n/a |
 
-`s12-011` is the wall time of a real `shard-replication promote` against a reflink replica of each root (`data/coverage/replication/failover-1m.json`, `failover-100m.json`). `s12-012` timing is the replication status probe; its refused-promotion, lag and zero-lost-writes assertions are in `data/coverage/replication/acceptance.json` and are cited by the matrix evidence.
+`s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.
 
 `s17-003` is 1M-only: the 1M cursor measured 2798.4 ms, while the 100M cursor exceeded the 600 s request limit; owner T19d, reason recorded in `suites.json`.
 

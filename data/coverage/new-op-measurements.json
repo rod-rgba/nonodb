@@ -1487,36 +1487,46 @@
       "id": "s12-011",
       "name": "Single-shard failover",
       "1m": {
-        "ms": 14.662506,
+        "ms": 789,
         "status": "measured",
         "root": "data/coverage-work/newops-1m",
         "sample": "u0000002",
-        "method": "shard-replication promote (real failover, reflink replica)"
+        "method": "shard-replication drill: real refused promotion then promotion and post-write read-back",
+        "promotion_ms": 3,
+        "drill": "data/coverage/replication/drill-1m.json"
       },
       "100m": {
-        "ms": 22.17209,
+        "ms": 620983,
         "status": "measured",
         "root": "data/coverage-work/newops-100m",
         "sample": "gh-34495359374-s00",
-        "method": "shard-replication promote (real failover, reflink replica)"
+        "method": "shard-replication drill: real refused promotion then promotion and post-write read-back",
+        "promotion_ms": 4,
+        "drill": "data/coverage/replication/drill-100m.json"
       }
     },
     "s12-012": {
       "id": "s12-012",
       "name": "Split-brain, lag, read-your-writes",
       "1m": {
-        "ms": 0.794977,
+        "ms": 789,
         "status": "measured",
         "root": "data/coverage-work/newops-1m",
         "sample": "u0000002",
-        "method": "replication status probe; acceptance.json carries refused-promotion/lag/lost-writes evidence"
+        "method": "shard-replication drill: refused promotion (lag=1, named shard), catch-up, promotion, post-write read-back",
+        "refused_lag": 1,
+        "post_write_found": true,
+        "drill": "data/coverage/replication/drill-1m.json"
       },
       "100m": {
-        "ms": 0.547808,
+        "ms": 620983,
         "status": "measured",
         "root": "data/coverage-work/newops-100m",
         "sample": "gh-34495359374-s00",
-        "method": "replication status probe; acceptance.json carries refused-promotion/lag/lost-writes evidence"
+        "method": "shard-replication drill: refused promotion (lag=1, named shard), catch-up, promotion, post-write read-back",
+        "refused_lag": 1,
+        "post_write_found": true,
+        "drill": "data/coverage/replication/drill-100m.json"
       }
     },
     "s13-001": {

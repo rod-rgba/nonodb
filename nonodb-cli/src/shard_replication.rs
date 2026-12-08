@@ -210,6 +210,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "prune" => prune(&args[1..]),
         "promote" => promote(&args[1..]),
         "evidence" => evidence(&args[1..]),
+        "drill" => drill(&args[1..]),
         other => Err(format!(
             "unknown shard-replication action: {other} (use status|sync|resync|prune|promote|evidence)"
         )),
@@ -457,6 +458,155 @@ fn divergence(left: &Value, right: &Value) -> Value {
         "equal": diverged == 0 && left_shards.len() == right_shards.len(),
         "shards": rows,
     })
+}
+
+fn drill(args: &[String]) -> Result<(), String> {
+    let source = required(args, "--source")?;
+    let replica = required(args, "--replica")?;
+    let origin = arg_value(args, "--origin").unwrap_or_else(|| "node-a".into());
+    let out = PathBuf::from(
+        arg_value(args, "--out").unwrap_or_else(|| "data/coverage/replication/drill.json".into()),
+    );
+    let started = Instant::now();
+    let locations =
+        shard_replication::discover_shards(&source).map_err(|error| error.to_string())?;
+    let mut marked = 0usize;
+    for location in &locations {
+        let source_store =
+            Store::open_read_only(&location.path).map_err(|error| error.to_string())?;
+        let head = source_store
+            .replication_head()
+            .map_err(|error| error.to_string())?;
+        let epoch = source_store.replication_applied_epoch(&origin).unwrap_or(0);
+        close_store(source_store);
+        let replica_path = Path::new(&replica).join(&location.relative);
+        let replica_store = Store::open(&replica_path).map_err(|error| error.to_string())?;
+        replica_store
+            .set_replication_state(&origin, head, head, epoch)
+            .map_err(|error| error.to_string())?;
+        close_store(replica_store);
+        marked += 1;
+    }
+    let lag_before = shard_replication::shard_lag(&source, &replica, Some(&origin))
+        .map_err(|error| error.to_string())?;
+    let lagging = locations.last().ok_or("no shards discovered for drill")?;
+    let drill_id = format!("drill-{}", now_ms());
+    let lag_store = Store::open(&lagging.path).map_err(|error| error.to_string())?;
+    let mut wtxn = lag_store.write_txn().map_err(|error| error.to_string())?;
+    lag_store
+        .append_replication_txn_ops_with_epoch_in(
+            &mut wtxn,
+            &origin,
+            1,
+            vec![shard_replication::document_change(
+                "docs",
+                "insert",
+                &drill_id,
+                None,
+                Some(json!({"_id": drill_id, "drill": true})),
+            )],
+            vec![nonodb_core::replication::ReplicationOp::Document { change: 0 }],
+        )
+        .map_err(|error| error.to_string())?;
+    wtxn.commit().map_err(|error| error.to_string())?;
+    close_store(lag_store);
+    let lag_after_drill = shard_replication::shard_lag(&source, &replica, Some(&origin))
+        .map_err(|error| error.to_string())?;
+    let refusal = shard_replication::promote_replica(
+        &source,
+        &replica,
+        Some(&origin),
+        0,
+        "drill-replica",
+        Some(FencingProof {
+            method: "drill_placeholder".into(),
+            peer_token_sha256: "drill".into(),
+            fenced_at_ms: now_ms(),
+        }),
+    );
+    let refused = match &refusal {
+        Err(PromotionError::NotCaughtUp {
+            shard,
+            lag,
+            applied,
+            head,
+            ..
+        }) => json!({
+            "promoted": false,
+            "code": "replication_lag",
+            "lagging_shard": shard,
+            "lag": lag,
+            "applied": applied,
+            "head": head,
+        }),
+        other => json!({"promoted": other.is_ok(), "error": format!("{other:?}")}),
+    };
+    shard_replication::sync_shard_logs(&source, &replica, Some(&origin), 1, 500, false)
+        .map_err(|error| error.to_string())?;
+    let lag_after_sync = shard_replication::shard_lag(&source, &replica, Some(&origin))
+        .map_err(|error| error.to_string())?;
+    let promote_started = Instant::now();
+    let promotion = shard_replication::promote_replica(
+        &source,
+        &replica,
+        Some(&origin),
+        0,
+        "drill-replica",
+        Some(FencingProof {
+            method: "drill_placeholder".into(),
+            peer_token_sha256: "drill".into(),
+            fenced_at_ms: now_ms(),
+        }),
+    )
+    .map_err(|error| error.to_string())?;
+    let promotion_ms = promote_started.elapsed().as_millis();
+    let promoted =
+        ShardedCollection::open_with_replication(&replica, "docs", &origin, promotion.epoch)
+            .map_err(|error| error.to_string())?;
+    let post_id = format!("post-drill-{}", now_ms());
+    promoted
+        .insert_one(json!({"_id": post_id, "post": true}))
+        .map_err(|error| error.to_string())?;
+    promoted.close();
+    let read_back = ShardedCollection::open(&replica, "docs").map_err(|error| error.to_string())?;
+    let found = read_back
+        .find(&nonodb_core::FindQuery {
+            filter: json!({"_id": post_id}),
+            projection: None,
+            sort: Vec::new(),
+            skip: 0,
+            limit: Some(1),
+            comment: None,
+            max_time_ms: None,
+            hint: None,
+        })
+        .map_err(|error| error.to_string())?;
+    read_back.close();
+    let report = json!({
+        "version": 1,
+        "source": source,
+        "replica": replica,
+        "origin": origin,
+        "shards_marked_caught_up": marked,
+        "lag_before": lag_before.to_json(),
+        "drill_id": drill_id,
+        "lag_after_drill": lag_after_drill.to_json(),
+        "refused_promotion": refused,
+        "lag_after_sync": lag_after_sync.to_json(),
+        "promotion": promotion,
+        "promotion_ms": promotion_ms,
+        "post_write_found": found.len() == 1,
+        "wall_ms": started.elapsed().as_millis(),
+    });
+    write_json(&out, &report)?;
+    println!(
+        "drill shards={marked} refused_lag={} promotion_ms={} post_write_found={} -> {}",
+        lag_after_drill.max_lag,
+        promotion_ms,
+        found.len() == 1,
+        out.display()
+    );
+    Ok(())
 }
 
 fn evidence(args: &[String]) -> Result<(), String> {

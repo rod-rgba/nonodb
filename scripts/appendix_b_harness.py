@@ -580,6 +580,10 @@ def http_cases(h: Harness) -> None:
     acceptance_path = ROOT / "data" / "coverage" / "replication" / "acceptance.json"
     acceptance = (json.loads(acceptance_path.read_text()).get("acceptance", {})
                   if acceptance_path.is_file() else {})
+    drills = {}
+    for size in ("1m", "100m"):
+        path = ROOT / "data" / "coverage" / "replication" / f"drill-{size}.json"
+        drills[size] = json.loads(path.read_text()) if path.is_file() else {}
     if acceptance:
         proof = acceptance.get("promotion_and_zero_lost_writes", {})
         refusal = acceptance.get("refused_promotion_names_lagging_shard", {})
@@ -590,6 +594,12 @@ def http_cases(h: Harness) -> None:
             "lost_writes": proof.get("lost_writes"),
             "pre_promotion_rows_preserved": proof.get("pre_promotion_rows_preserved"),
             "lagging_shard": refusal.get("lagging_shard"),
+            "promotion_1m": (drills.get("1m") or {}).get("promotion"),
+            "promotion_100m": (drills.get("100m") or {}).get("promotion"),
+            "promotion_ms_1m": (drills.get("1m") or {}).get("promotion_ms"),
+            "promotion_ms_100m": (drills.get("100m") or {}).get("promotion_ms"),
+            "drill_wall_ms_1m": (drills.get("1m") or {}).get("wall_ms"),
+            "drill_wall_ms_100m": (drills.get("100m") or {}).get("wall_ms"),
         })
         h.record("s12-012", "pass", {
             "mode": "measured", "op": "split-brain lag read-your-writes",
@@ -598,6 +608,10 @@ def http_cases(h: Harness) -> None:
             "refused_promotion": refusal,
             "post_promotion_rows": proof.get("actual_rows_after_post_writes"),
             "lost_writes": proof.get("lost_writes"),
+            "refused_1m": (drills.get("1m") or {}).get("refused_promotion"),
+            "refused_100m": (drills.get("100m") or {}).get("refused_promotion"),
+            "post_write_found_1m": (drills.get("1m") or {}).get("post_write_found"),
+            "post_write_found_100m": (drills.get("100m") or {}).get("post_write_found"),
         })
     for item, path in replication.items():
         if item in {"s12-011", "s12-012"} and acceptance:
