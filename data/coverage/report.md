@@ -357,7 +357,7 @@ Source: `data/coverage/new-op-measurements-current.json` raw log `data/coverage/
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
+Build commit `34c732c5c5523f85fa442b1fcba50178e0e874bf` daemon sha256 `fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -366,18 +366,18 @@ Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4
 | `gate-003` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `gate-004` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `gate-005` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s01-001` | api,client | pass | 1.618506 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s01-002` | api,client | pass | 2.743557 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s01-003` | api,cli,client | pass | 1.197568 | 19.534306 | 16.312 | FAIL | T19d | ratio 16.312x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s01-004` | api,client | pass | 0.78127 | 16.357113 | 20.937 | FAIL | T19d | ratio 20.937x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s01-005` | api,client | pass | 1.551289 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s01-006` | api | pass | 1.5387 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s01-007` | api,client | pass | 1.492052 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s01-008` | api,cli,client | pass | 110.819958 | 0.648371 | 0.006 | PASS |  | measured |
+| `s01-001` | api,client | pass | 1.618506 | 1.632161 | 1.008 | PASS |  | measured |
+| `s01-002` | api,client | pass | 2.743557 | 3.028027 | 1.104 | PASS |  | measured |
+| `s01-003` | api,cli,client | pass | 1.197568 | 21.800868 | 18.204 | FAIL | T19d | ratio 18.204x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s01-004` | api,client | pass | 0.78127 | 16.862431 | 21.583 | FAIL | T19d | ratio 21.583x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s01-005` | api,client | pass | 1.551289 | 1.638182 | 1.056 | PASS |  | measured |
+| `s01-006` | api | pass | 1.5387 | 1.655574 | 1.076 | PASS |  | measured |
+| `s01-007` | api,client | pass | 1.492052 | 1.611213 | 1.08 | PASS |  | measured |
+| `s01-008` | api,cli,client | pass | 110.819958 | 0.67424 | 0.006 | PASS |  | measured |
 | `s01-009` | api,client | pass | 0.738433 | 1.407452 | 1.906 | PASS |  | measured |
 | `s01-010` | api,client | pass | 1.644889 | 1.613665 | 0.981 | PASS |  | measured |
-| `s02-001` | api,client | pass | 1.606288 | 2.138488 | 1.331 | PASS |  | measured |
-| `s02-002` | api | pass | 0.753909 | 0.979093 | 1.299 | PASS |  | measured |
+| `s02-001` | api,client | pass | 1.606288 | 1.895085 | 1.18 | PASS |  | measured |
+| `s02-002` | api | pass | 0.753909 | 1.215481 | 1.612 | PASS |  | measured |
 | `s02-003` | api | pass | 0.649314 | 0.698426 | 1.076 | PASS |  | measured |
 | `s02-004` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s02-005` | api,client | pass | 171.8132 | 76106.482018 | 442.961 | FAIL | T19d | ratio 442.961x exceeds the 3.00x budget; sharded scaling is owned by T19d |
@@ -389,14 +389,14 @@ Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4
 | `s03-003` | api,cli,client | pass | 0.881115 | 1.042801 | 1.184 | PASS |  | measured |
 | `s03-004` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T7 | sharded: $lookup not supported (stage is not mergeable across shards) |
 | `s03-005` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`) |
-| `s04-001` | api | pass | 1.914013 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s04-002` | api | pass | 1.883284 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
+| `s04-001` | api | pass | 1.914013 | 1.92308 | 1.005 | PASS |  | measured |
+| `s04-002` | api | pass | 1.883284 | 1.866227 | 0.991 | PASS |  | measured |
 | `s04-003` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s04-004` | api,cli | pass | 0.682253 | 0.765019 | 1.121 | PASS |  | measured |
 | `s04-005` | api | pass | 0.697455 | 0.837599 | 1.201 | PASS |  | measured |
 | `s04-006` | api | pass | 0.716804 | 0.702729 | 0.98 | PASS |  | measured |
 | `s04-007` | api | pass | 0.693255 | 0.628496 | 0.907 | PASS |  | measured |
-| `s04-008` | api | pass | 0.691414 | 0.759301 | 1.098 | PASS |  | measured |
+| `s04-008` | api | pass | 0.691414 | 0.923066 | 1.335 | PASS |  | measured |
 | `s04-009` | api | pass | 0.714124 | 0.649656 | 0.91 | PASS |  | measured |
 | `s04-010` | api | pass | 0.837232 | 0.886601 | 1.059 | PASS |  | measured |
 | `s04-011` | api | pass | 0.812173 | 0.615944 | 0.758 | PASS |  | measured |
@@ -429,23 +429,23 @@ Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4
 | `s05-017` | api | pass | 0.656596 | 0.677622 | 1.032 | PASS |  | measured |
 | `s05-018` | api | pass | 0.638277 | 0.639298 | 1.002 | PASS |  | measured |
 | `s05-019` | api | pass | 1.238913 | 1.238419 | 1.0 | PASS |  | measured |
-| `s06-001` | api,cli,client | pass | 0.651992 | 0.703627 | 1.079 | PASS |  | measured |
+| `s06-001` | api,cli,client | pass | 0.651992 | 0.695283 | 1.066 | PASS |  | measured |
 | `s06-002` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s06-003` | api | pass | 2.892959 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s06-004` | api | pass | 0.647209 | 0.688086 | 1.063 | PASS |  | measured |
+| `s06-003` | api | pass | 2.892959 | 3.096584 | 1.07 | PASS |  | measured |
+| `s06-004` | api | pass | 0.647209 | 0.685991 | 1.06 | PASS |  | measured |
 | `s06-005` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`) |
 | `s07-001` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s07-002` | api,cli,client | pass | 0.73636 | 1.070633 | 1.454 | PASS |  | measured |
-| `s07-003` | api,cli,client | pass | 2.996351 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s07-004` | api,cli,client | pass | 3.031696 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s07-005` | api,client | pass | 3.065455 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s07-006` | api,client | pass | 2.905165 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
+| `s07-002` | api,cli,client | pass | 0.73636 | 1.036751 | 1.408 | PASS |  | measured |
+| `s07-003` | api,cli,client | pass | 2.996351 | 3.064418 | 1.023 | PASS |  | measured |
+| `s07-004` | api,cli,client | pass | 3.031696 | 3.419096 | 1.128 | PASS |  | measured |
+| `s07-005` | api,client | pass | 3.065455 | 3.095339 | 1.01 | PASS |  | measured |
+| `s07-006` | api,client | pass | 2.905165 | 3.021312 | 1.04 | PASS |  | measured |
 | `s07-007` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s07-008` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s07-009` | api,client | pass | 0.656792 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
+| `s07-009` | api,client | pass | 0.656792 | 0.704373 | 1.072 | PASS |  | measured |
 | `s07-010` | api,cli | pass | 1.854743 | 1.880445 | 1.014 | PASS |  | measured |
 | `s07-011` | api,cli | pass | 0.725766 | 0.797062 | 1.098 | PASS |  | measured |
-| `s07-012` | api | pass | 0.854391 | 0.743797 | 0.871 | PASS |  | measured |
+| `s07-012` | api | pass | 0.854391 | 0.804688 | 0.942 | PASS |  | measured |
 | `s08-001` | api,cli | pass | 8.95513 | 7.655063 | 0.855 | PASS |  | measured |
 | `s08-002` | api | pass | 9.616796 | 9.724241 | 1.011 | PASS |  | measured |
 | `s08-003` | api | pass | 7.935592 | 8.074854 | 1.018 | PASS |  | measured |
@@ -472,24 +472,24 @@ Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4
 | `s09-008` | api | pass | 0.68704 | 0.756776 | 1.102 | PASS |  | measured |
 | `s09-009` | api | pass | 0.766041 | 0.840774 | 1.098 | PASS |  | measured |
 | `s09-010` | api | pass | 0.720548 | 0.701828 | 0.974 | PASS |  | measured |
-| `s10-001` | api,cli | pass | 0.818492 | 1.019571 | 1.246 | PASS |  | measured |
+| `s10-001` | api,cli | pass | 0.818492 | 1.015986 | 1.241 | PASS |  | measured |
 | `s10-002` | api | pass | 0.730369 | 0.844384 | 1.156 | PASS |  | measured |
 | `s10-003` | api,cli | pass | 0.598437 | 0.608634 | 1.017 | PASS |  | measured |
 | `s10-004` | api,cli | pass | 1.331647 | 1.189496 | 0.893 | PASS |  | measured |
 | `s10-005` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s10-006` | api | pass | 0.880493 | not measured | n/a | FAIL | T19d | 100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read) |
-| `s10-007` | api,cli | pass | 0.741929 | 0.553357 | 0.746 | PASS |  | measured |
+| `s10-006` | api | pass | 0.880493 | 0.95268 | 1.082 | PASS |  | measured |
+| `s10-007` | api,cli | pass | 0.741929 | 0.789011 | 1.063 | PASS |  | measured |
 | `s10-008` | api,cli | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s10-009` | api,cli | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s10-010` | api,cli | pass | 0.662446 | 0.60167 | 0.908 | PASS |  | measured |
 | `s10-011` | api,cli | pass | 0.615502 | 0.616325 | 1.001 | PASS |  | measured |
 | `s10-012` | api,cli | pass | 0.952388 | 0.826632 | 0.868 | PASS |  | measured |
-| `s11-001` | api,cli | pass | 0.477189 | 0.46574 | 0.976 | PASS |  | measured |
-| `s11-002` | api | pass | 0.832857 | 1.067196 | 1.281 | PASS |  | measured |
-| `s11-003` | api,cli | pass | 0.548436 | 0.737484 | 1.345 | PASS |  | measured |
-| `s11-004` | api,cli | pass | 0.487643 | 0.64486 | 1.322 | PASS |  | measured |
-| `s11-005` | api | pass | 4.932152 | 5.041198 | 1.022 | PASS |  | measured |
-| `s11-006` | api,cli | pass | 0.636328 | 0.497028 | 0.781 | PASS |  | measured |
+| `s11-001` | api,cli | pass | 0.477189 | 0.512051 | 1.073 | PASS |  | measured |
+| `s11-002` | api | pass | 0.832857 | 1.080697 | 1.298 | PASS |  | measured |
+| `s11-003` | api,cli | pass | 0.548436 | 0.566194 | 1.032 | PASS |  | measured |
+| `s11-004` | api,cli | pass | 0.487643 | 0.50485 | 1.035 | PASS |  | measured |
+| `s11-005` | api | pass | 4.932152 | 4.91394 | 0.996 | PASS |  | measured |
+| `s11-006` | api,cli | pass | 0.636328 | 0.552347 | 0.868 | PASS |  | measured |
 | `s11-007` | api,cli | pass | 0.562136 | 0.523545 | 0.931 | PASS |  | measured |
 | `s11-008` | api,cli | pass | 0.479706 | 0.502813 | 1.048 | PASS |  | measured |
 | `s11-009` | api | pass | 0.501018 | 0.49831 | 0.995 | PASS |  | measured |
@@ -519,7 +519,7 @@ Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4
 | `s13-007` | wire | pass | 0.135549 | 0.122207 | 0.902 | PASS |  | measured |
 | `s13-008` | wire | pass | 0.274785 | 0.242818 | 0.884 | PASS |  | measured |
 | `s13-009` | wire | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: commitTransaction is not supported (cross-shard wire transactions are not supported) |
-| `s14-001` | http,gui | pass | 0.671656 | 0.487107 | 0.725 | PASS |  | measured |
+| `s14-001` | http,gui | pass | 0.671656 | 0.524314 | 0.781 | PASS |  | measured |
 | `s14-002` | http,gui | pass | 1.275658 | 1.575891 | 1.235 | PASS |  | measured |
 | `s14-003` | http,gui | pass | 1.261863 | 1.193798 | 0.946 | PASS |  | measured |
 | `s14-004` | http,gui | pass | 1.221744 | 1.175458 | 0.962 | PASS |  | measured |
@@ -533,8 +533,8 @@ Build commit `8bf134c8662e9f1996861520b6be88c0124524b5` daemon sha256 `fb96235c4
 | `s14-012` | http,gui | pass | 1.099706 | 1.39495 | 1.268 | PASS |  | measured |
 | `s14-013` | http,gui | pass | 1.002337 | 1.23874 | 1.236 | PASS |  | measured |
 | `s14-014` | http,gui | pass | 1.010647 | 1.178447 | 1.166 | PASS |  | measured |
-| `s14-015` | http,gui | pass | 4.967611 | 4.862601 | 0.979 | PASS |  | measured |
-| `s14-016` | http,gui | pass | 0.518751 | 0.502007 | 0.968 | PASS |  | measured |
+| `s14-015` | http,gui | pass | 4.967611 | 4.868066 | 0.98 | PASS |  | measured |
+| `s14-016` | http,gui | pass | 0.518751 | 0.498744 | 0.961 | PASS |  | measured |
 | `s14-017` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-018` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-019` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |

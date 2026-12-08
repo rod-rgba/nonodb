@@ -25,6 +25,7 @@ FILES = [
     "data/coverage/tier-b-1m.json",
     "data/coverage/gap-measurements.json",
     "data/coverage/gap-100m.json",
+    "data/coverage/gap-100m-writes.json",
     "data/coverage/row-timings.json",
     "data/coverage/cargo-sharded.log",
     "data/coverage/tier-c.json",

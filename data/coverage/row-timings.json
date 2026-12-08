@@ -1,7 +1,7 @@
 {
   "artifact": "data/coverage/row-timings.json",
   "build": {
-    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "commit": "34c732c5c5523f85fa442b1fcba50178e0e874bf",
     "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
   },
   "rows": [
@@ -103,16 +103,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 1.618506,
       "1m_p95_ms": 2.012458,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 1.632161,
+      "100m_p95_ms": 1.856673,
+      "ratio": 1.008,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s01-002",
@@ -122,16 +120,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 2.743557,
       "1m_p95_ms": 3.23666,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 3.028027,
+      "100m_p95_ms": 3.572252,
+      "ratio": 1.104,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s01-003",
@@ -145,13 +141,13 @@
       "source": "measured",
       "1m_p50_ms": 1.197568,
       "1m_p95_ms": 5.623565,
-      "100m_p50_ms": 19.534306,
-      "100m_p95_ms": 20.540115,
-      "ratio": 16.312,
+      "100m_p50_ms": 21.800868,
+      "100m_p95_ms": 28.482424,
+      "ratio": 18.204,
       "budget": 3.0,
       "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "ratio 16.312x exceeds the 3.00x budget; sharded scaling is owned by T19d"
+      "reason": "ratio 18.204x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s01-004",
@@ -164,13 +160,13 @@
       "source": "measured",
       "1m_p50_ms": 0.78127,
       "1m_p95_ms": 0.905616,
-      "100m_p50_ms": 16.357113,
-      "100m_p95_ms": 21.71674,
-      "ratio": 20.937,
+      "100m_p50_ms": 16.862431,
+      "100m_p95_ms": 21.415041,
+      "ratio": 21.583,
       "budget": 3.0,
       "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "ratio 20.937x exceeds the 3.00x budget; sharded scaling is owned by T19d"
+      "reason": "ratio 21.583x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s01-005",
@@ -180,16 +176,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 1.551289,
       "1m_p95_ms": 2.051155,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 1.638182,
+      "100m_p95_ms": 2.249395,
+      "ratio": 1.056,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s01-006",
@@ -198,16 +192,14 @@
         "api"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 1.5387,
       "1m_p95_ms": 2.02957,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 1.655574,
+      "100m_p95_ms": 1.775855,
+      "ratio": 1.076,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s01-007",
@@ -217,16 +209,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 1.492052,
       "1m_p95_ms": 1.953388,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 1.611213,
+      "100m_p95_ms": 1.80857,
+      "ratio": 1.08,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s01-008",
@@ -240,8 +230,8 @@
       "source": "measured",
       "1m_p50_ms": 110.819958,
       "1m_p95_ms": 122.109843,
-      "100m_p50_ms": 0.648371,
-      "100m_p95_ms": 0.872023,
+      "100m_p50_ms": 0.67424,
+      "100m_p95_ms": 0.921742,
       "ratio": 0.006,
       "budget": 3.0,
       "verdict": "PASS"
@@ -291,9 +281,9 @@
       "source": "measured",
       "1m_p50_ms": 1.606288,
       "1m_p95_ms": 2.159251,
-      "100m_p50_ms": 2.138488,
-      "100m_p95_ms": 2.52575,
-      "ratio": 1.331,
+      "100m_p50_ms": 1.895085,
+      "100m_p95_ms": 2.93026,
+      "ratio": 1.18,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -307,9 +297,9 @@
       "source": "measured",
       "1m_p50_ms": 0.753909,
       "1m_p95_ms": 1.301967,
-      "100m_p50_ms": 0.979093,
-      "100m_p95_ms": 1.192087,
-      "ratio": 1.299,
+      "100m_p50_ms": 1.215481,
+      "100m_p95_ms": 1.322907,
+      "ratio": 1.612,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -517,16 +507,14 @@
         "api"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 1.914013,
       "1m_p95_ms": 2.226088,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 1.92308,
+      "100m_p95_ms": 2.396174,
+      "ratio": 1.005,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s04-002",
@@ -535,16 +523,14 @@
         "api"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 1.883284,
       "1m_p95_ms": 2.659804,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 1.866227,
+      "100m_p95_ms": 2.531511,
+      "ratio": 0.991,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s04-003",
@@ -639,9 +625,9 @@
       "source": "measured",
       "1m_p50_ms": 0.691414,
       "1m_p95_ms": 0.854315,
-      "100m_p50_ms": 0.759301,
-      "100m_p95_ms": 0.976358,
-      "ratio": 1.098,
+      "100m_p50_ms": 0.923066,
+      "100m_p95_ms": 1.034197,
+      "ratio": 1.335,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -1171,9 +1157,9 @@
       "source": "measured",
       "1m_p50_ms": 0.651992,
       "1m_p95_ms": 0.759246,
-      "100m_p50_ms": 0.703627,
-      "100m_p95_ms": 0.880173,
-      "ratio": 1.079,
+      "100m_p50_ms": 0.695283,
+      "100m_p95_ms": 0.898483,
+      "ratio": 1.066,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -1204,16 +1190,14 @@
         "api"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 2.892959,
       "1m_p95_ms": 3.200461,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 3.096584,
+      "100m_p95_ms": 3.21181,
+      "ratio": 1.07,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s06-004",
@@ -1225,9 +1209,9 @@
       "source": "measured",
       "1m_p50_ms": 0.647209,
       "1m_p95_ms": 0.758564,
-      "100m_p50_ms": 0.688086,
-      "100m_p95_ms": 0.81191,
-      "ratio": 1.063,
+      "100m_p50_ms": 0.685991,
+      "100m_p95_ms": 0.866247,
+      "ratio": 1.06,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -1281,9 +1265,9 @@
       "source": "measured",
       "1m_p50_ms": 0.73636,
       "1m_p95_ms": 0.88481,
-      "100m_p50_ms": 1.070633,
-      "100m_p95_ms": 1.503109,
-      "ratio": 1.454,
+      "100m_p50_ms": 1.036751,
+      "100m_p95_ms": 1.477414,
+      "ratio": 1.408,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -1296,16 +1280,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 2.996351,
       "1m_p95_ms": 3.184598,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 3.064418,
+      "100m_p95_ms": 3.142378,
+      "ratio": 1.023,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s07-004",
@@ -1316,16 +1298,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 3.031696,
       "1m_p95_ms": 3.178113,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 3.419096,
+      "100m_p95_ms": 3.815755,
+      "ratio": 1.128,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s07-005",
@@ -1335,16 +1315,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 3.065455,
       "1m_p95_ms": 3.477984,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 3.095339,
+      "100m_p95_ms": 3.159406,
+      "ratio": 1.01,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s07-006",
@@ -1354,16 +1332,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 2.905165,
       "1m_p95_ms": 3.410068,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 3.021312,
+      "100m_p95_ms": 3.784225,
+      "ratio": 1.04,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s07-007",
@@ -1411,16 +1387,14 @@
         "client"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 0.656792,
       "1m_p95_ms": 0.874025,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 0.704373,
+      "100m_p95_ms": 0.969705,
+      "ratio": 1.072,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s07-010",
@@ -1466,9 +1440,9 @@
       "source": "measured",
       "1m_p50_ms": 0.854391,
       "1m_p95_ms": 1.229561,
-      "100m_p50_ms": 0.743797,
-      "100m_p95_ms": 0.896011,
-      "ratio": 0.871,
+      "100m_p50_ms": 0.804688,
+      "100m_p95_ms": 0.902764,
+      "ratio": 0.942,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -1906,9 +1880,9 @@
       "source": "measured",
       "1m_p50_ms": 0.818492,
       "1m_p95_ms": 1.117551,
-      "100m_p50_ms": 1.019571,
-      "100m_p95_ms": 1.233605,
-      "ratio": 1.246,
+      "100m_p50_ms": 1.015986,
+      "100m_p95_ms": 1.231509,
+      "ratio": 1.241,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -1989,16 +1963,14 @@
         "api"
       ],
       "class": "pass",
-      "source": "named not measured",
+      "source": "measured",
       "1m_p50_ms": 0.880493,
       "1m_p95_ms": 1.083416,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 0.95268,
+      "100m_p95_ms": 1.028765,
+      "ratio": 1.082,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "100M could not be measured for this row; see the named artifact reason (Tier B restore OOM or a timed-out 100M read)"
+      "verdict": "PASS"
     },
     {
       "id": "s10-007",
@@ -2011,9 +1983,9 @@
       "source": "measured",
       "1m_p50_ms": 0.741929,
       "1m_p95_ms": 0.978206,
-      "100m_p50_ms": 0.553357,
-      "100m_p95_ms": 0.707154,
-      "ratio": 0.746,
+      "100m_p50_ms": 0.789011,
+      "100m_p95_ms": 0.877952,
+      "ratio": 1.063,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2117,9 +2089,9 @@
       "source": "measured",
       "1m_p50_ms": 0.477189,
       "1m_p95_ms": 0.50902,
-      "100m_p50_ms": 0.46574,
-      "100m_p95_ms": 0.501093,
-      "ratio": 0.976,
+      "100m_p50_ms": 0.512051,
+      "100m_p95_ms": 0.582024,
+      "ratio": 1.073,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2133,9 +2105,9 @@
       "source": "measured",
       "1m_p50_ms": 0.832857,
       "1m_p95_ms": 0.959818,
-      "100m_p50_ms": 1.067196,
-      "100m_p95_ms": 1.443375,
-      "ratio": 1.281,
+      "100m_p50_ms": 1.080697,
+      "100m_p95_ms": 1.34894,
+      "ratio": 1.298,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2150,9 +2122,9 @@
       "source": "measured",
       "1m_p50_ms": 0.548436,
       "1m_p95_ms": 0.703663,
-      "100m_p50_ms": 0.737484,
-      "100m_p95_ms": 0.876685,
-      "ratio": 1.345,
+      "100m_p50_ms": 0.566194,
+      "100m_p95_ms": 0.731122,
+      "ratio": 1.032,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2167,9 +2139,9 @@
       "source": "measured",
       "1m_p50_ms": 0.487643,
       "1m_p95_ms": 0.587632,
-      "100m_p50_ms": 0.64486,
-      "100m_p95_ms": 0.788156,
-      "ratio": 1.322,
+      "100m_p50_ms": 0.50485,
+      "100m_p95_ms": 0.652147,
+      "ratio": 1.035,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2183,9 +2155,9 @@
       "source": "measured",
       "1m_p50_ms": 4.932152,
       "1m_p95_ms": 5.170631,
-      "100m_p50_ms": 5.041198,
-      "100m_p95_ms": 5.635991,
-      "ratio": 1.022,
+      "100m_p50_ms": 4.91394,
+      "100m_p95_ms": 5.553407,
+      "ratio": 0.996,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2200,9 +2172,9 @@
       "source": "measured",
       "1m_p50_ms": 0.636328,
       "1m_p95_ms": 0.799824,
-      "100m_p50_ms": 0.497028,
-      "100m_p95_ms": 0.583008,
-      "ratio": 0.781,
+      "100m_p50_ms": 0.552347,
+      "100m_p95_ms": 0.75085,
+      "ratio": 0.868,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2695,9 +2667,9 @@
       "source": "measured",
       "1m_p50_ms": 0.671656,
       "1m_p95_ms": 0.764679,
-      "100m_p50_ms": 0.487107,
-      "100m_p95_ms": 0.55318,
-      "ratio": 0.725,
+      "100m_p50_ms": 0.524314,
+      "100m_p95_ms": 0.634871,
+      "ratio": 0.781,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2935,9 +2907,9 @@
       "source": "measured",
       "1m_p50_ms": 4.967611,
       "1m_p95_ms": 5.131428,
-      "100m_p50_ms": 4.862601,
-      "100m_p95_ms": 5.210273,
-      "ratio": 0.979,
+      "100m_p50_ms": 4.868066,
+      "100m_p95_ms": 5.346742,
+      "ratio": 0.98,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -2952,9 +2924,9 @@
       "source": "measured",
       "1m_p50_ms": 0.518751,
       "1m_p95_ms": 0.771576,
-      "100m_p50_ms": 0.502007,
-      "100m_p95_ms": 0.72214,
-      "ratio": 0.968,
+      "100m_p50_ms": 0.498744,
+      "100m_p95_ms": 0.557271,
+      "ratio": 0.961,
       "budget": 3.0,
       "verdict": "PASS"
     },
