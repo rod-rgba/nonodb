@@ -163,14 +163,20 @@ def main() -> int:
     for name in re.findall(r"^\| \[`([^`]+)`\]", table, re.M):
         attach(name, name, "docs/api.md", "api", ref="## Operations table")
 
-    # CLI command headings.
+    # CLI command headings. Every documented heading must be mapped; a new
+    # heading that is neither in CLI_MAP nor CLI_TIER_C fails the guard instead
+    # of silently disappearing.
     cli_doc = (ROOT / "docs" / "cli.md").read_text()
+    unmapped_cli = []
     for heading in re.findall(r"^## (.+)$", cli_doc, re.M):
         for command in [part.strip() for part in heading.split(" / ")]:
             command = command.split(" ")[0].strip()
             if command.lower() in {"environment", "typical"}:
                 continue
             if command in CLI_TIER_C:
+                continue
+            if command not in CLI_MAP:
+                unmapped_cli.append(command)
                 continue
             for target in CLI_MAP.get(command, []):
                 attach(f"cli:{command}", target, "docs/cli.md", "cli", ref=f"## {heading}")
@@ -239,6 +245,16 @@ def main() -> int:
             "case_definition_sha256": hashlib.sha256(f"{doc}:{identity}".encode()).hexdigest(),
         }
 
+    sql_doc_text = (ROOT / "docs/sql.md").read_text()
+    doc_statements = {
+        heading.strip()
+        for heading in re.findall(r"^## (.+)$", sql_doc_text, re.M)
+        if heading.strip().isupper() and " " not in heading.strip()
+    }
+    allowed_non_statements = {"CLI", "API", "HTTP", "JSON", "SQL", "GDS", "TCK"}
+    unknown_statements = doc_statements - set(SQL_MAP) - allowed_non_statements
+    if unknown_statements:
+        raise SystemExit(f"docs/sql.md has unmapped statement headings: {sorted(unknown_statements)}")
     for statement in SQL_MAP:
         add_documented(f"x-sql-{statement.lower().replace(' ', '-')}", f"sql:{statement}", "sql", "docs/sql.md", "sql")
     for clause in CYPHER_CLAUSES:
@@ -278,7 +294,7 @@ def main() -> int:
     # matrix operation name must exist in docs/sharding-todo.md (checked above)
     # and every matrix id must have a row. This can fail if a documented op is
     # renamed or removed without updating the enumeration.
-    orphan_sources = []
+    orphan_sources = [f"docs/cli.md:{command} has no mapping" for command in sorted(set(unmapped_cli))]
     for row in rows.values():
         for source in row["sources"]:
             doc = ROOT / (

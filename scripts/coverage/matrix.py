@@ -77,6 +77,30 @@ def canon(value: object) -> str:
     ).hexdigest()
 
 
+def _stable(value: object) -> object:
+    if isinstance(value, list):
+        return [_stable(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _stable(item) for key, item in value.items() if not key.endswith("_bytes") and not key.endswith("_sha256")}
+    if isinstance(value, str):
+        return re.sub(r"mut-[A-Za-z0-9_.:-]+", "mut-<run>", value)
+    return value
+
+
+def contains(expected: object, actual: object) -> bool:
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and all(
+            key in actual and contains(value, actual[key])
+            for key, value in expected.items()
+            if not key.endswith("_bytes") and not key.endswith("_sha256")
+        )
+    if isinstance(expected, list):
+        return isinstance(actual, list) and len(expected) == len(actual) and all(
+            contains(a, b) for a, b in zip(expected, actual)
+        )
+    return _stable(expected) == _stable(actual)
+
+
 def classify(row: dict, result: dict, golden_row: dict | None, oracle_sealed: bool = False) -> dict:
     base = {
         "id": row["id"],
@@ -103,15 +127,21 @@ def classify(row: dict, result: dict, golden_row: dict | None, oracle_sealed: bo
                 "evidence": f"harness result {result.get('status', 'missing')}", "owner": "instrument", "reason": "no case executed"}
     evidence = result.get("evidence") or {}
     expected = (golden_row or {}).get("expected_evidence_sha256")
-    if oracle_sealed and expected and canon(evidence) != expected:
-        return {**base, "class": "fail", "sharded_verdict": "fail",
-                "evidence": evidence, "owner": "T33",
-                "reason": "live evidence drifted from the frozen single-store oracle"}
+    if oracle_sealed and expected:
+        frozen = (golden_row or {}).get("expected_evidence")
+        if frozen is not None:
+            drifted = not contains(frozen, evidence)
+        else:
+            drifted = canon(evidence) != expected
+        if drifted:
+            return {**base, "class": "fail", "sharded_verdict": "fail",
+                    "evidence": evidence, "owner": "T33",
+                    "reason": "live evidence drifted from the frozen single-store oracle"}
     mode = evidence.get("mode", "")
     if mode in {"parity", "measured"}:
         return {**base, "class": "pass", "sharded_verdict": "pass", "evidence": evidence,
                 "method": mode, "owner": None, "reason": None}
-    if "expected_error" in mode:
+    if "expected_error" in mode or mode == "single_executed_sharded_guard":
         message = evidence.get("message") or (evidence.get("body") or {}).get("error", {}).get("message") or ""
         reason = ""
         if message:

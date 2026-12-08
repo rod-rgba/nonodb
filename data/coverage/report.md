@@ -1,12 +1,12 @@
 # Sharded coverage and timing
 
-**One sentence:** all **60/60** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **0**.
+**One sentence:** all **69/69** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **0**.
 
 This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.
 
 ## Frozen oracle and shape
 
-- Golden: `data/golden/appendix-b-single.json` sha256 `97a40f15ab051c8b21ddcd417c3194cc0704ae1af584904ceb81b526f04b163b`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **60** operations (sections 1-14).
+- Golden: `data/golden/appendix-b-single.json` sha256 `66c0adf8ff07e33cf5ec6388fef1537aac2b54e68f31340357c1860fce375464`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e`.
 - 1M fixture: `data/comparable-1m` manifest sha256 `3c5bce8fd1cdf7927544ee76406ae861525fee8e9d7417ef14ff1f81acceae69`, 1000000 documents, 10 shards, key `suffix`, storage `segment`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.
@@ -16,17 +16,17 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 | surface | denominator | pass | unsupported-by-design | fail | covered | coverage | >=95% |
 |---|---:|---:|---:|---:|---:|---:|---|
-| api | 45 | 45 | 0 | 0 | 45 | 100.00% | yes |
-| cli | 18 | 18 | 0 | 0 | 18 | 100.00% | yes |
-| client | 24 | 24 | 0 | 0 | 24 | 100.00% | yes |
+| api | 54 | 45 | 9 | 0 | 54 | 100.00% | yes |
+| cli | 22 | 18 | 4 | 0 | 22 | 100.00% | yes |
+| client | 25 | 24 | 1 | 0 | 25 | 100.00% | yes |
 | cypher | 0 | 0 | 0 | 0 | 0 | 100.00% | yes |
 | gui | 14 | 14 | 0 | 0 | 14 | 100.00% | yes |
 | http | 14 | 14 | 0 | 0 | 14 | 100.00% | yes |
-| sql | 0 | 0 | 0 | 0 | 0 | 100.00% | yes |
+| sql | 5 | 0 | 5 | 0 | 5 | 100.00% | yes |
 | vault | 0 | 0 | 0 | 0 | 0 | 100.00% | yes |
 | wire | 1 | 1 | 0 | 0 | 1 | 100.00% | yes |
 
-All classes: `{"not-run": 36, "pass": 66, "unsupported-by-design": 155}`; total **257**, unaccounted **0**; covered golden operations **60**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the executed single-store denominator.
+All classes: `{"not-run": 36, "pass": 66, "unsupported-by-design": 155}`; total **257**, unaccounted **0**; covered golden operations **69**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the executed single-store denominator.
 Delta against before: **0** verdict changes (none).
 
 ## Measurement tiers

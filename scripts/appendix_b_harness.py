@@ -754,13 +754,43 @@ def unsupported_cases(h: Harness) -> None:
         "s09-007": "list_webhooks", "s09-008": "list_webhook_deliveries",
         "s09-009": "retry_webhook_delivery", "s09-010": "create_subscription",
     }
+    single_probes = {
+        "explain": {"query": {"op": "find", "filter": {}}},
+        "explain_sql": {"query": "SELECT * FROM single"},
+        "sql": {"query": "SELECT * FROM single"},
+        "get_graph": {"graph": "probe_graph"},
+        "graph_rebuild_status": {},
+        "list_text_indexes": {},
+        "list_fuzzy_indexes": {},
+        "list_vector_indexes": {},
+        "list_streams": {},
+        "list_subscriptions": {},
+        "list_webhooks": {},
+        "get_collection_events": {},
+        "graph_job_status": {"job": "probe_job"},
+        "graph_job_result": {"job": "probe_job"},
+    }
     for item, op in simple.items():
+        single_evidence = None
+        if op in single_probes:
+            try:
+                value = h.exec({"op": op, "coll": "single", **single_probes[op]})
+            except NonoDBError as exc:
+                single_evidence = {"single_status": "error", "single_code": exc.code,
+                                   "single_message": exc.message[:240]}
+            else:
+                single_evidence = {"single_status": "pass", "op": op,
+                                   "single_sha256": digest(value)}
         try:
             h.exec({"op": "sharding_capability", "coll": "sharded", "operation": op})
         except NonoDBError as exc:
             assert exc.code == "unsupported_operation", f"{item}: {exc.code}: {exc.message}"
             assert exc.message.startswith(f"sharded: {op} not supported"), f"{item}: {exc.message}"
-            h.record(item, "pass", {"mode": "expected_error", "op": op, "code": exc.code, "message": exc.message})
+            evidence = {"mode": "single_executed_sharded_guard" if single_evidence and single_evidence.get("single_status") == "pass" else "expected_error",
+                        "op": op, "code": exc.code, "message": exc.message}
+            if single_evidence:
+                evidence.update(single_evidence)
+            h.record(item, "pass", evidence)
         else:
             raise AssertionError(f"{item}: {op} unexpectedly supported")
 

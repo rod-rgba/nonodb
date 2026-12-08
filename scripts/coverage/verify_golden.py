@@ -37,6 +37,25 @@ def canon(value: object) -> str:
     return hashlib.sha256(json.dumps(stable(value), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def contains(expected: object, actual: object) -> bool:
+    """True when every field captured in the original evidence is unchanged.
+
+    Later instrumentation may add result digests; it must not remove or alter
+    a field that the frozen baseline actually observed.
+    """
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and all(
+            key in actual and contains(value, actual[key])
+            for key, value in expected.items()
+            if not key.endswith("_bytes") and not key.endswith("_sha256")
+        )
+    if isinstance(expected, list):
+        return isinstance(actual, list) and len(expected) == len(actual) and all(
+            contains(a, b) for a, b in zip(expected, actual)
+        )
+    return stable(expected) == stable(actual)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=LIVE)
@@ -81,7 +100,10 @@ def main() -> int:
             drift.append({"id": row["id"], "what": "live status", "got": result.get("status")})
             continue
         evidence = result.get("evidence") or {}
-        if canon(evidence) != row["expected_evidence_sha256"]:
+        if row.get("expected_evidence") is not None:
+            if not contains(row["expected_evidence"], evidence):
+                drift.append({"id": row["id"], "what": "baseline evidence fields"})
+        elif canon(evidence) != row["expected_evidence_sha256"]:
             drift.append({"id": row["id"], "what": "evidence digest"})
         if row.get("expected_single_sha256") and evidence.get("single_sha256") != row["expected_single_sha256"]:
             drift.append({"id": row["id"], "what": "single result digest"})

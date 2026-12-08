@@ -2,9 +2,9 @@
   "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "be4f1ccfb037b588b46488efdf95048f4baeebf113d3903917b84337cc9b3422",
+  "raw_sha256": "a5db579f8e2269228b92814b646a20c6cfbf0f10b645e6e2e0c7c3bfc5c5bb72",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "97a40f15ab051c8b21ddcd417c3194cc0704ae1af584904ceb81b526f04b163b",
+  "golden_sha256": "66c0adf8ff07e33cf5ec6388fef1537aac2b54e68f31340357c1860fce375464",
   "enumeration": "data/coverage/enumeration.json",
   "enumeration_sha256": "78de6c5de5f2daae6f91c8dd7416a240127e882e82fa3bb5f34f7c37f72460c4",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
@@ -27,34 +27,34 @@
   "operation_total": 221,
   "suite_or_threshold_total": 36,
   "unaccounted": 0,
-  "golden_denominator": 60,
-  "coverage_rows": 60,
-  "covered_golden_operations": 60,
+  "golden_denominator": 69,
+  "coverage_rows": 74,
+  "covered_golden_operations": 69,
   "per_surface": {
     "api": {
-      "denominator": 45,
+      "denominator": 54,
       "pass": 45,
-      "unsupported": 0,
+      "unsupported": 9,
       "fail": 0,
-      "covered": 45,
+      "covered": 54,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "cli": {
-      "denominator": 18,
+      "denominator": 22,
       "pass": 18,
-      "unsupported": 0,
+      "unsupported": 4,
       "fail": 0,
-      "covered": 18,
+      "covered": 22,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
     "client": {
-      "denominator": 24,
+      "denominator": 25,
       "pass": 24,
-      "unsupported": 0,
+      "unsupported": 1,
       "fail": 0,
-      "covered": 24,
+      "covered": 25,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
@@ -86,11 +86,11 @@
       "meets_95_percent": true
     },
     "sql": {
-      "denominator": 0,
+      "denominator": 5,
       "pass": 0,
-      "unsupported": 0,
+      "unsupported": 5,
       "fail": 0,
-      "covered": 0,
+      "covered": 5,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
@@ -330,7 +330,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-2076688-1796714387604"
+            "_id": "mut-insert-2360085-1796719782414"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -381,8 +381,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-2076688-1796714387604-1",
-                "mut-many-2076688-1796714387604-2"
+                "mut-many-2360085-1796719782414-1",
+                "mut-many-2360085-1796719782414-2"
               ]
             }
           }
@@ -907,10 +907,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "explain",
         "code": "unsupported_operation",
-        "message": "sharded: explain not supported (no_global_plan)"
+        "message": "sharded: explain not supported (no_global_plan)",
+        "single_status": "pass",
+        "single_sha256": "f5a43adecd0304889885ab067b21410d916c773b8c3999fbbaf0e348f605bd62"
       },
       "typed_reason": "no_global_plan",
       "reason": "sharded: explain not supported (no_global_plan)",
@@ -1225,10 +1227,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "sql",
         "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "message": "sharded: sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: sql not supported (sql_without_shard_key)",
@@ -1276,10 +1280,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "explain_sql",
         "code": "unsupported_operation",
-        "message": "sharded: explain_sql not supported (sql_without_shard_key)"
+        "message": "sharded: explain_sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "da470b193b4c1d29e5adc1ee48aa1c7676410e78f12c01c18328c2be48d26242"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: explain_sql not supported (sql_without_shard_key)",
@@ -1615,10 +1621,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "list_text_indexes",
         "code": "unsupported_operation",
-        "message": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)"
+        "message": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)",
+        "single_status": "pass",
+        "single_sha256": "596864acac0dc7a547387858993e9e5eb84323b83dccb9649ed986d416317a89"
       },
       "typed_reason": "merge_or_recall_semantics_undefined",
       "reason": "sharded: list_text_indexes not supported (merge_or_recall_semantics_undefined)",
@@ -1774,10 +1782,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "list_fuzzy_indexes",
         "code": "unsupported_operation",
-        "message": "sharded: list_fuzzy_indexes not supported (merge_or_recall_semantics_undefined)"
+        "message": "sharded: list_fuzzy_indexes not supported (merge_or_recall_semantics_undefined)",
+        "single_status": "pass",
+        "single_sha256": "ee36660451f3a7d1d0960c246bb2aca8101aade7a57dd7e03fbabc0dc6751aba"
       },
       "typed_reason": "merge_or_recall_semantics_undefined",
       "reason": "sharded: list_fuzzy_indexes not supported (merge_or_recall_semantics_undefined)",
@@ -1891,10 +1901,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "list_vector_indexes",
         "code": "unsupported_operation",
-        "message": "sharded: list_vector_indexes not supported (merge_or_recall_semantics_undefined)"
+        "message": "sharded: list_vector_indexes not supported (merge_or_recall_semantics_undefined)",
+        "single_status": "pass",
+        "single_sha256": "af9988c30175f33d9ffee46badd786f19f85cbd06a6772568cf3744589496a33"
       },
       "typed_reason": "merge_or_recall_semantics_undefined",
       "reason": "sharded: list_vector_indexes not supported (merge_or_recall_semantics_undefined)",
@@ -2204,10 +2216,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "get_graph",
         "code": "unsupported_operation",
-        "message": "sharded: get_graph not supported (cross_shard_traversal)"
+        "message": "sharded: get_graph not supported (cross_shard_traversal)",
+        "single_status": "pass",
+        "single_sha256": "9b10a923f6d55b443c60c4888f6683adb033105442c63aef634595ea6471518b"
       },
       "typed_reason": "cross_shard_traversal",
       "reason": "sharded: get_graph not supported (cross_shard_traversal)",
@@ -2519,7 +2533,10 @@
         "mode": "expected_error",
         "op": "graph_job_status",
         "code": "unsupported_operation",
-        "message": "sharded: graph_job_status not supported (cross_shard_traversal)"
+        "message": "sharded: graph_job_status not supported (cross_shard_traversal)",
+        "single_status": "error",
+        "single_code": "invalid_response",
+        "single_message": "HTTP 422: Failed to deserialize the JSON body into the target type: missing field `job_id`"
       },
       "typed_reason": "cross_shard_traversal",
       "reason": "sharded: graph_job_status not supported (cross_shard_traversal)",
@@ -2558,7 +2575,10 @@
         "mode": "expected_error",
         "op": "graph_job_result",
         "code": "unsupported_operation",
-        "message": "sharded: graph_job_result not supported (cross_shard_traversal)"
+        "message": "sharded: graph_job_result not supported (cross_shard_traversal)",
+        "single_status": "error",
+        "single_code": "invalid_response",
+        "single_message": "HTTP 422: Failed to deserialize the JSON body into the target type: missing field `job_id`"
       },
       "typed_reason": "cross_shard_traversal",
       "reason": "sharded: graph_job_result not supported (cross_shard_traversal)",
@@ -2831,7 +2851,10 @@
         "mode": "expected_error",
         "op": "graph_rebuild_status",
         "code": "unsupported_operation",
-        "message": "sharded: graph_rebuild_status not supported (cross_shard_traversal)"
+        "message": "sharded: graph_rebuild_status not supported (cross_shard_traversal)",
+        "single_status": "error",
+        "single_code": "invalid_query",
+        "single_message": "invalid query: graph is not configured for this collection"
       },
       "typed_reason": "cross_shard_traversal",
       "reason": "sharded: graph_rebuild_status not supported (cross_shard_traversal)",
@@ -3581,10 +3604,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "get_collection_events",
         "code": "unsupported_operation",
-        "message": "sharded: get_collection_events not supported (no_global_sequence)"
+        "message": "sharded: get_collection_events not supported (no_global_sequence)",
+        "single_status": "pass",
+        "single_sha256": "15b5836e8fa9d05aa61fae1c9fe87ed580602ec9cf3dc8da4293d9bb91e87641"
       },
       "typed_reason": "no_global_sequence",
       "reason": "sharded: get_collection_events not supported (no_global_sequence)",
@@ -3774,7 +3799,10 @@
         "mode": "expected_error",
         "op": "list_streams",
         "code": "unsupported_operation",
-        "message": "sharded: list_streams not supported (no_global_sequence)"
+        "message": "sharded: list_streams not supported (no_global_sequence)",
+        "single_status": "error",
+        "single_code": "unsupported_operation",
+        "single_message": "sharded: list_streams not supported (no_global_sequence)"
       },
       "typed_reason": "no_global_sequence",
       "reason": "sharded: list_streams not supported (no_global_sequence)",
@@ -4375,10 +4403,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "list_subscriptions",
         "code": "unsupported_operation",
-        "message": "sharded: list_subscriptions not supported (no_global_sequence)"
+        "message": "sharded: list_subscriptions not supported (no_global_sequence)",
+        "single_status": "pass",
+        "single_sha256": "c2c00e3cafc285140d9e2a7b3775b9b7bc04da8c9612ac15067b2dd5a84d2806"
       },
       "typed_reason": "no_global_sequence",
       "reason": "sharded: list_subscriptions not supported (no_global_sequence)",
@@ -4480,7 +4510,10 @@
         "mode": "expected_error",
         "op": "list_webhooks",
         "code": "unsupported_operation",
-        "message": "sharded: list_webhooks not supported (no_global_sequence)"
+        "message": "sharded: list_webhooks not supported (no_global_sequence)",
+        "single_status": "error",
+        "single_code": "unsupported_operation",
+        "single_message": "sharded: list_webhooks not supported (no_global_sequence)"
       },
       "typed_reason": "no_global_sequence",
       "reason": "sharded: list_webhooks not supported (no_global_sequence)",
@@ -9101,10 +9134,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "sql",
         "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "message": "sharded: sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: sql not supported (sql_without_shard_key)",
@@ -9130,10 +9165,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "sql",
         "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "message": "sharded: sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: sql not supported (sql_without_shard_key)",
@@ -9159,10 +9196,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "sql",
         "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "message": "sharded: sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: sql not supported (sql_without_shard_key)",
@@ -9188,10 +9227,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "sql",
         "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "message": "sharded: sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: sql not supported (sql_without_shard_key)",
@@ -9217,10 +9258,12 @@
       "class": "unsupported-by-design",
       "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "expected_error",
+        "mode": "single_executed_sharded_guard",
         "op": "sql",
         "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "message": "sharded: sql not supported (sql_without_shard_key)",
+        "single_status": "pass",
+        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
       },
       "typed_reason": "sql_without_shard_key",
       "reason": "sharded: sql not supported (sql_without_shard_key)",

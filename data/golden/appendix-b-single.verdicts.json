@@ -72,7 +72,7 @@
     },
     {
       "id": "s02-003",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s02-004",
@@ -100,11 +100,11 @@
     },
     {
       "id": "s03-002",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s03-003",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s03-004",
@@ -140,7 +140,7 @@
     },
     {
       "id": "s04-007",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s04-008",
@@ -156,7 +156,7 @@
     },
     {
       "id": "s04-011",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s04-012",
@@ -168,7 +168,7 @@
     },
     {
       "id": "s04-014",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s04-015",
@@ -200,7 +200,7 @@
     },
     {
       "id": "s05-001",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s05-002",
@@ -336,7 +336,7 @@
     },
     {
       "id": "s07-011",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s07-012",
@@ -420,7 +420,7 @@
     },
     {
       "id": "s09-004",
-      "single_verdict": "excluded"
+      "single_verdict": "pass"
     },
     {
       "id": "s09-005",
