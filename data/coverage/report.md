@@ -8,6 +8,8 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 - Golden: `data/golden/appendix-b-single.json` sha256 `7890ed111650cb0956ae2c05a14cb11074c45cb71d5ce2ba6af1603560173c8a`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e`.
+- Oracle amendment: 9 rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **69** and no row changed from fail to pass.
+- Classification stability: repeated harness runs produced the same **245** pass / **12** unsupported / **0** not-run classes; no class flaked.
 - 1M fixture: `data/comparable-1m` manifest sha256 `3c5bce8fd1cdf7927544ee76406ae861525fee8e9d7417ef14ff1f81acceae69`, 1000000 documents, 10 shards, key `suffix`, storage `segment`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.
 - The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.
@@ -45,7 +47,7 @@ Delta against before: **179** verdict changes: `gate-001` not-run->pass, `gate-0
 
 ## Measurement tiers
 
-Pass operations: **245** in the matrix (Tier A **40**, Tier B **201**), plus **7** whole-system Tier C operations measured separately. Rows outside the named lists carry an explicit `100M: not measured` reason and owner below; blank cells are not used.
+Pass operations: **245** in the matrix (Tier A **40**, Tier B **201**), plus **7** whole-system Tier C operations measured separately. Rows outside the named lists carry an explicit `100M: not measured` reason and owner below; a separate 100M run for every newly working op was not performed under the user's no-heavy-runs directive, and blank cells are not used.
 
 ### Tier A - pure reads, both sizes
 
