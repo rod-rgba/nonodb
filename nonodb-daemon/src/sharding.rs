@@ -189,11 +189,8 @@ pub struct UnsupportedSpec {
 /// create validation that is explicitly handled elsewhere.
 pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
     let spec = match op {
-        // Point surface is wired in `try_execute`; only `write_batch` below
-        // must stay rejected because a shard-scoped transaction cannot make a
-        // cross-shard batch atomic.
-        // Multi-write must not ride on the point-read path: a shard-scoped
-        // reader would silently accept a non-atomic cross-shard batch.
+        // A shard-scoped stream/aggregate cursor cannot produce a global resume
+        // token or a single global event order without a coordinator.
         "cursor_aggregate" => UnsupportedSpec {
             group: "cursors",
             reason: "aggregate_cursor_needs_catalog_resume_token",
@@ -202,6 +199,7 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "events",
             reason: "no_global_sequence",
         },
+        // Metadata/database-level requests are handled by the root store.
         "list_collections" | "database_stats" | "get_quota" | "set_quota" | "sync" | "map_info"
         | "resize_map" => return None,
         _ => return None,
@@ -237,6 +235,31 @@ pub fn unsupported_op_error(op: &str, catalog: &ShardCatalog) -> ApiError {
 /// Rejects a request that targets an already-published sharded collection when
 /// that operation has no P0 implementation. Standard collections are untouched.
 pub fn preflight_request(store: &Store, req: &Request) -> Result<(), ApiError> {
+    if let Request::WriteBatch { ops, .. } = req {
+        if ops.len() != 1 {
+            let mut collections = req.collections();
+            if collections.is_empty() {
+                collections = store.sharded_names().unwrap_or_default();
+            }
+            for coll in collections {
+                if let Ok(Some(catalog)) = store.sharded_catalog(&coll) {
+                    return Err(ApiError::new(
+                        "unsupported_operation",
+                        "sharded: write_batch not supported (cross_shard_atomicity_not_wired)",
+                    )
+                    .with_details(json!({
+                        "operation": "write_batch",
+                        "group": "multi_write",
+                        "reason": "cross_shard_atomicity_not_wired",
+                        "alternatives": [],
+                        "catalog_version": catalog.version,
+                        "shard_count": catalog.shard_count(),
+                        "shard_key": catalog.key,
+                    })));
+                }
+            }
+        }
+    }
     for coll in req.collections() {
         // Empty/unknown collection names are left to the normal not-found path.
         let Ok(Some(catalog)) = store.sharded_catalog(&coll) else {
@@ -285,6 +308,32 @@ fn cache_key(root: &Path, coll: &str) -> std::path::PathBuf {
     root.join(coll)
 }
 
+fn replication_context() -> Option<(String, u64)> {
+    crate::writer::replication_origin().map(|origin| (origin, crate::replicator::epoch()))
+}
+
+fn open_sharded(root: &Path, coll: &str) -> Result<ShardedCollection, ApiError> {
+    match replication_context() {
+        Some((origin, epoch)) => Ok(ShardedCollection::open_with_replication(
+            root, coll, origin, epoch,
+        )?),
+        None => Ok(ShardedCollection::open(root, coll)?),
+    }
+}
+
+fn create_sharded_collection(
+    root: &Path,
+    coll: &str,
+    options: nonodb_core::shard::ShardOptions,
+) -> Result<ShardedCollection, ApiError> {
+    match replication_context() {
+        Some((origin, epoch)) => Ok(ShardedCollection::create_with_replication(
+            root, coll, options, origin, epoch,
+        )?),
+        None => Ok(ShardedCollection::create(root, coll, options)?),
+    }
+}
+
 pub(crate) fn cached_sharded(root: &Path, coll: &str) -> Result<Arc<ShardedCollection>, ApiError> {
     let key = cache_key(root, coll);
     {
@@ -295,7 +344,7 @@ pub(crate) fn cached_sharded(root: &Path, coll: &str) -> Result<Arc<ShardedColle
             return Ok(Arc::clone(collection));
         }
     }
-    let collection = Arc::new(ShardedCollection::open(root, coll)?);
+    let collection = Arc::new(open_sharded(root, coll)?);
     let mut cache = collection_cache()
         .lock()
         .map_err(|_| ApiError::new("internal", "shard cache poisoned"))?;
@@ -317,7 +366,7 @@ fn mutate_sharded<T>(
 ) -> Result<T, ApiError> {
     let root = store.env().path();
     invalidate_sharded(root, coll);
-    let mut collection = ShardedCollection::open(root, coll)?;
+    let mut collection = open_sharded(root, coll)?;
     let out = mutate(&mut collection)?;
     drop(collection);
     invalidate_sharded(root, coll);
@@ -365,11 +414,11 @@ pub fn create_sharded(
         settings,
         key: plan.shard_key,
     };
-    let collection = match nonodb_core::shard::ShardedCollection::create(root, coll, options) {
+    let collection = match create_sharded_collection(root, coll, options) {
         Ok(collection) => collection,
         Err(error) => {
             let _ = std::fs::remove_dir_all(&collection_root);
-            return Err(error.into());
+            return Err(error);
         }
     };
     let catalog = collection.catalog().clone();
@@ -1532,13 +1581,7 @@ mod tests {
     fn p0_unsupported_matrix_has_one_assertion_per_group() {
         // Keep this list aligned with the contract table. Adding a new group
         // without a test is a deliberate review failure.
-        let cases = [
-            ("explain", "explain"),
-            ("cursor_aggregate", "cursors"),
-            ("watch", "events"),
-            ("create_stream", "streams"),
-            ("batch", "batch"),
-        ];
+        let cases = [("cursor_aggregate", "cursors"), ("watch", "events")];
         for (op, group) in cases {
             let found = spec(op);
             assert_eq!(found.group, group, "op {op}");
@@ -1546,11 +1589,10 @@ mod tests {
             let err = ApiError::new("unsupported_operation", "x");
             assert_eq!(err.code, "unsupported_operation");
         }
-        assert_eq!(spec("write_batch").group, "multi_write");
-        assert_eq!(
-            spec("write_batch").reason,
-            "cross_shard_atomicity_not_wired"
-        );
+        assert!(unsupported_for_op("write_batch").is_none());
+        assert!(unsupported_for_op("batch").is_none());
+        assert!(unsupported_for_op("explain").is_none());
+        assert!(unsupported_for_op("create_stream").is_none());
         assert!(unsupported_for_op("lookup").is_none());
         assert!(unsupported_for_op("explain_lookup").is_none());
         assert!(unsupported_for_op("find_and_modify").is_none());

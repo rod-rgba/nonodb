@@ -34,6 +34,17 @@ FILES = [
     "data/coverage/golden-live.verify.json",
     "data/coverage/recon.md",
     "data/coverage/report.md",
+    "data/coverage/golden-live.json",
+    "data/coverage/replication/REPORT.md",
+    "data/coverage/replication/acceptance.json",
+    "data/coverage/replication/timing.json",
+    "data/coverage/replication/lag-before.json",
+    "data/coverage/replication/promotion.json",
+    "data/coverage/replication/prune.json",
+    "data/coverage/replication/resync.json",
+    "data/coverage/replication/comparable-1m-sync.json",
+    "data/coverage/replication/lookup-sharded-1m-sync.json",
+    "data/coverage/replication/shard-perf-write-status-100m.json",
 ]
 lines = []
 for name in FILES:

@@ -22,6 +22,7 @@ mod backup_tree;
 mod branch;
 mod gui;
 mod restore_tree;
+mod shard_replication;
 
 fn main() {
     if let Err(err) = run() {
@@ -77,6 +78,9 @@ fn run() -> Result<(), String> {
             file.sync_all().map_err(|e| e.to_string())?;
             println!("{recipient}");
             eprintln!("identity: {}", path.display());
+        }
+        "shard-replication" | "shard_replication" => {
+            shard_replication::run(&args[1..])?;
         }
         "replication" => {
             let action = args.get(1).map(String::as_str).unwrap_or("status");
@@ -794,6 +798,15 @@ fn usage() -> Result<(), String> {
          exec '<json>'              arbitrary /v1/exec request\n\
          databases [list|create <name>|drop <name>]  databases in one daemon\n\
          replication [status|changes [after] [limit]|source <url> [dbs] [interval]|pause|resume|disconnect|forget <node>|acks|prune <seq> [--require-acks]|promote <epoch> [--force]|demote <epoch> [role] [successor]|add-replica <name> [dbs]|pairings|revoke <code>|join <primary-url> [code]]\n\
+         shard-replication status --source <primary-root> --replica <replica-root> [--origin ID] [--json]\n\
+              per-shard head/applied/lag and maximum lag\n\
+         shard-replication sync --source <primary-root> --replica <replica-root> [--origin ID] [--batch N] [--full]\n\
+         shard-replication resync --source <primary-root> --replica <replica-root> [--origin ID]  hard resync\n\
+         shard-replication prune --replica <root> [--origin ID] [--through N]  global minimum watermark\n\
+         shard-replication promote --source <primary-root> --replica <replica-root> [--origin ID]\n\
+              [--expected-epoch N] [--node-id ID] [--auth-file PATH|--auth-file-primary PATH --auth-file-replica PATH]\n\
+              prints per-shard progress, refuses on lag, fences via peer-token rotation, writes epoch\n\
+         shard-replication evidence [--rows N] [--shards N] [--out DIR] [--force] [--json]\n\
          instances [--json] [prune] list local daemons\n\
          collections                list collections\n\
          create-collection <name> [--profile standard|vault|timeseries|columnar]\n\

@@ -419,41 +419,7 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
     crate::sharding::create_sharded(&store, "docs", &plan, Default::default()).unwrap();
     let catalog = store.sharded_catalog("docs").unwrap().unwrap();
 
-    let unsupported = [
-        "batch",
-        "write_batch",
-        "explain",
-        "cursor_aggregate",
-        "watch",
-        "set_collection_events",
-        "get_collection_events",
-        "create_subscription",
-        "renew_subscription",
-        "delete_subscription",
-        "list_subscriptions",
-        "create_webhook",
-        "delete_webhook",
-        "list_webhooks",
-        "list_webhook_deliveries",
-        "retry_webhook_delivery",
-        "create_stream",
-        "drop_stream",
-        "get_stream",
-        "list_streams",
-        "create_stream_group",
-        "reset_stream_group",
-        "delete_stream_group",
-        "stream_stats",
-        "commit_stream_group",
-        "claim_stream_group",
-        "nack_stream_group",
-        "stream_dead",
-        "retry_stream_dead",
-        "prune_stream",
-        "drop_stream_dead",
-        "graph_rebuild_status",
-        "cancel_graph_rebuild",
-    ];
+    let unsupported = ["cursor_aggregate", "watch"];
     for op in unsupported {
         assert!(unsupported_for_op(op).is_some(), "{op} must be guarded");
         let error = unsupported_op_error(op, &catalog);

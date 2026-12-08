@@ -1,20 +1,20 @@
 {
-  "artifact": "data/coverage/final-after.json",
-  "label": "final3",
-  "raw": "data/coverage/combined.json",
-  "raw_sha256": "ab2953386c28bb7732f1fea305690ae4cd9b2949aa9949d9c2715399ed8128b1",
+  "artifact": "data/coverage/after-now-oracle.json",
+  "label": "after",
+  "raw": "data/coverage/after-harness.json",
+  "raw_sha256": "afda55da40d1ff69abe37ca685fcdf8ef76a5b58a24f3d7190b808dd9bf6d126",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "e2c1f9710d20ad5653b2113bda771faf6708be1f4a28a44f61b613064a8647fb",
+  "golden_sha256": "7890ed111650cb0956ae2c05a14cb11074c45cb71d5ce2ba6af1603560173c8a",
   "enumeration": "data/coverage/enumeration.json",
   "enumeration_sha256": "78de6c5de5f2daae6f91c8dd7416a240127e882e82fa3bb5f34f7c37f72460c4",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
   "case_definition_sha256": "dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e",
   "golden_case_definition_sha256": "68c54582917797bd2a8fed0dc6e5d1efd18e482a3472830f2d8628d76e7091c5",
-  "oracle_sealed": false,
+  "oracle_sealed": true,
   "oracle_live_capture_sha256": "b8566292aa828c6d63b9150b3e4394a8891edae88731ee7cd3a5bf6208ec979d",
   "harness_shape": {
-    "rows": null,
-    "fixture": null,
+    "rows": 500,
+    "fixture": "/home/docker/nono-ts-general/data/lookup-single-1m",
     "shards": 3,
     "profile": "columnar/appendix-b"
   },
@@ -364,7 +364,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-2690913-1796730079312"
+            "_id": "mut-insert-2881363-1796735729827"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -415,8 +415,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-2690913-1796730079312-1",
-                "mut-many-2690913-1796730079312-2"
+                "mut-many-2881363-1796735729827-1",
+                "mut-many-2881363-1796735729827-2"
               ]
             }
           }
@@ -6198,7 +6198,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796730276210"
+        "id": "wire-1796735761966"
       },
       "method": "measured",
       "owner": null,

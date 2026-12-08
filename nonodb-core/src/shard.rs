@@ -22,6 +22,7 @@ use crate::graph::{
     AllShortestPathsOptions, GraphAlgorithmOptions, GraphDef, GraphMatchOptions, HybridOptions,
     NeighborsOptions, ShortestPathOptions, TraverseOptions,
 };
+use crate::replication::{ReplicationChange, ReplicationOp};
 use crate::search::{SearchIndexDef, SearchKind};
 use crate::search_all::SearchAllRequest;
 use crate::vector::{VectorDef, VectorMetric};
@@ -296,6 +297,10 @@ pub struct ShardCatalog {
     /// directories disagree and an operator must intervene.
     #[serde(default)]
     pub repair_required: bool,
+    /// Role epoch written by a manual promotion of a replica.  A promoted
+    /// replica refuses writers that still present an older epoch.
+    #[serde(default)]
+    pub replication_epoch: u64,
     #[serde(default)]
     pub shards: Vec<ShardEntry>,
     /// Last reconciled health snapshot written by the daemon. Offline tools
@@ -639,7 +644,17 @@ pub struct ShardedCollection {
     /// moving the `ShardedCollection` does not invalidate them.
     collections: Vec<crate::Collection<'static>>,
     stores: Vec<Store>,
+    /// Optional per-shard replication capture.  When present, every document
+    /// write appends its change to the same shard LMDB transaction.
+    replication: Option<ShardReplicationConfig>,
     _lock: Option<CatalogLock>,
+}
+
+/// Daemon-provided writer identity for per-shard replication capture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShardReplicationConfig {
+    pub origin: String,
+    pub epoch: u64,
 }
 
 impl std::fmt::Debug for ShardedCollection {
@@ -706,6 +721,66 @@ fn persistent_collections(stores: &[Store], name: &str) -> Result<Vec<crate::Col
 }
 
 impl ShardedCollection {
+    /// Sets the per-shard replication capture identity.
+    pub fn set_replication_context(&mut self, origin: impl Into<String>, epoch: u64) {
+        self.replication = Some(ShardReplicationConfig {
+            origin: origin.into(),
+            epoch,
+        });
+    }
+
+    pub fn replication_context(&self) -> Option<&ShardReplicationConfig> {
+        self.replication.as_ref()
+    }
+
+    /// Consumes the collection and explicitly closes every shard environment.
+    /// This is required before another process/options opens the same shard
+    /// directories in the same process (heed keeps a process-wide env cache).
+    pub fn close(mut self) {
+        let collections = std::mem::take(&mut self.collections);
+        drop(collections);
+        let stores = std::mem::take(&mut self.stores);
+        for store in stores {
+            let env = store.env().clone();
+            drop(store);
+            env.prepare_for_closing().wait();
+        }
+    }
+
+    fn append_changes(
+        &self,
+        store: &Store,
+        wtxn: &mut crate::heed::RwTxn<'_>,
+        changes: Vec<ReplicationChange>,
+    ) -> Result<()> {
+        let Some(config) = &self.replication else {
+            return Ok(());
+        };
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let ops = (0..changes.len())
+            .map(|change| ReplicationOp::Document { change })
+            .collect();
+        store.append_replication_txn_ops_with_epoch_in(
+            wtxn,
+            &config.origin,
+            config.epoch,
+            changes,
+            ops,
+        )?;
+        Ok(())
+    }
+
+    fn document_after(
+        &self,
+        collection: &crate::Collection<'_>,
+        wtxn: &crate::heed::RwTxn<'_>,
+        id: &str,
+    ) -> Result<Option<Value>> {
+        collection.find_one_in(wtxn, &json!({"_id": id}), None)
+    }
+
     /// Creates a new logical collection and its empty shards.
     pub fn create(root: impl AsRef<Path>, name: &str, options: ShardOptions) -> Result<Self> {
         if options.shards == 0 {
@@ -758,6 +833,7 @@ impl ShardedCollection {
             history_max_versions: None,
             indexes: Some(vec![Vec::new(); options.shards]),
             repair_required: false,
+            replication_epoch: 0,
             shards,
             health: ShardHealth::default(),
         };
@@ -769,6 +845,7 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
+            replication: None,
             _lock: Some(lock),
         })
     }
@@ -834,6 +911,7 @@ impl ShardedCollection {
             history_max_versions: None,
             indexes: Some(vec![Vec::new(); options.shards]),
             repair_required: false,
+            replication_epoch: 0,
             shards,
             health: ShardHealth::default(),
         };
@@ -845,8 +923,34 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
+            replication: None,
             _lock: Some(lock),
         })
+    }
+
+    /// Creates a collection and enables per-shard replication capture.
+    pub fn create_with_replication(
+        root: impl AsRef<Path>,
+        name: &str,
+        options: ShardOptions,
+        origin: impl Into<String>,
+        epoch: u64,
+    ) -> Result<Self> {
+        let mut collection = Self::create(root, name, options)?;
+        collection.set_replication_context(origin, epoch);
+        Ok(collection)
+    }
+
+    /// Opens a collection and enables per-shard replication capture.
+    pub fn open_with_replication(
+        root: impl AsRef<Path>,
+        name: &str,
+        origin: impl Into<String>,
+        epoch: u64,
+    ) -> Result<Self> {
+        let mut collection = Self::open(root, name)?;
+        collection.set_replication_context(origin, epoch);
+        Ok(collection)
     }
 
     /// Opens an existing logical collection.
@@ -888,6 +992,7 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
+            replication: None,
             _lock: Some(lock),
         };
         // Legacy catalogs predate the per-shard index field. Migrate once,
@@ -928,6 +1033,7 @@ impl ShardedCollection {
             catalog,
             collections,
             stores,
+            replication: None,
             _lock: None,
         })
     }
@@ -1060,7 +1166,27 @@ impl ShardedCollection {
     pub fn insert_one(&self, mut doc: Value) -> Result<String> {
         let id = ensure_doc_id(&mut doc)?;
         let shard = self.shard_for(&id);
-        self.collection(shard)?.insert_one(doc)
+        if self.replication.is_none() {
+            return self.collection(shard)?.insert_one(doc);
+        }
+        let store = &self.stores[shard];
+        let mut wtxn = store.write_txn()?;
+        let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
+        let inserted = collection.insert_one_txn(&mut wtxn, doc)?;
+        let after = self.document_after(&collection, &wtxn, &inserted)?;
+        self.append_changes(
+            store,
+            &mut wtxn,
+            vec![crate::shard_replication::document_change(
+                &self.catalog.collection,
+                "insert",
+                &inserted,
+                None,
+                after,
+            )],
+        )?;
+        wtxn.commit()?;
+        Ok(inserted)
     }
 
     pub fn insert_many(&self, docs: &[Value]) -> Result<Vec<String>> {
@@ -1086,10 +1212,36 @@ impl ShardedCollection {
             for (shard, rows) in by_shard {
                 let store = &self.stores[shard];
                 let collection_name = &self.catalog.collection;
+                let replication = self.replication.clone();
                 handles.push(scope.spawn(move || -> Result<Vec<String>> {
                     let mut wtxn = store.write_txn()?;
                     let collection = store.collection_in(&mut wtxn, collection_name)?;
                     let ids = collection.insert_many_txn(&mut wtxn, &rows)?;
+                    if let Some(config) = replication {
+                        let mut changes = Vec::with_capacity(ids.len());
+                        for id in &ids {
+                            let after = collection.find_one_in(&wtxn, &json!({"_id": id}), None)?;
+                            changes.push(crate::shard_replication::document_change(
+                                collection_name,
+                                "insert",
+                                id,
+                                None,
+                                after,
+                            ));
+                        }
+                        if !changes.is_empty() {
+                            let ops = (0..changes.len())
+                                .map(|change| ReplicationOp::Document { change })
+                                .collect();
+                            store.append_replication_txn_ops_with_epoch_in(
+                                &mut wtxn,
+                                &config.origin,
+                                config.epoch,
+                                changes,
+                                ops,
+                            )?;
+                        }
+                    }
                     wtxn.commit()?;
                     Ok(ids)
                 }));
@@ -1290,8 +1442,39 @@ impl ShardedCollection {
         let store = &self.stores[shard];
         let mut wtxn = store.write_txn()?;
         let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
+        let before = if self.replication.is_some() {
+            self.document_after(&collection, &wtxn, id)?
+        } else {
+            None
+        };
         let outcome =
             collection.find_and_modify_txn_with_id(&mut wtxn, opts, default_id.as_ref())?;
+        if self.replication.is_some() {
+            let change_id = outcome.upserted_id.as_deref().unwrap_or(id);
+            let after = if outcome.value.is_none() && !opts.upsert {
+                None
+            } else {
+                self.document_after(&collection, &wtxn, change_id)?
+            };
+            let op = if before.is_none() && after.is_some() {
+                "insert"
+            } else if after.is_none() {
+                "delete"
+            } else {
+                "update"
+            };
+            self.append_changes(
+                store,
+                &mut wtxn,
+                vec![crate::shard_replication::document_change(
+                    &self.catalog.collection,
+                    op,
+                    change_id,
+                    before,
+                    after,
+                )],
+            )?;
+        }
         wtxn.commit()?;
         Ok(outcome)
     }
@@ -2171,9 +2354,33 @@ impl ShardedCollection {
 
     pub fn update(&self, filter: &Value, update: &Value, multi: bool) -> Result<usize> {
         if let Some(id) = direct_id(filter) {
-            return self
-                .collection(self.shard_for(&id))?
-                .update(filter, update, multi);
+            if self.replication.is_none() {
+                return self
+                    .collection(self.shard_for(&id))?
+                    .update(filter, update, multi);
+            }
+            let shard = self.shard_for(&id);
+            let store = &self.stores[shard];
+            let mut wtxn = store.write_txn()?;
+            let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
+            let before = self.document_after(&collection, &wtxn, &id)?;
+            let modified = collection.update_txn(&mut wtxn, filter, update, multi)?;
+            if modified > 0 {
+                let after = self.document_after(&collection, &wtxn, &id)?;
+                self.append_changes(
+                    store,
+                    &mut wtxn,
+                    vec![crate::shard_replication::document_change(
+                        &self.catalog.collection,
+                        "update",
+                        &id,
+                        before,
+                        after,
+                    )],
+                )?;
+            }
+            wtxn.commit()?;
+            return Ok(modified);
         }
         if !multi {
             return Err(Error::ShardedUnsupported {
@@ -2190,7 +2397,30 @@ impl ShardedCollection {
 
     pub fn delete(&self, filter: &Value, multi: bool) -> Result<usize> {
         if let Some(id) = direct_id(filter) {
-            return self.collection(self.shard_for(&id))?.delete(filter, multi);
+            if self.replication.is_none() {
+                return self.collection(self.shard_for(&id))?.delete(filter, multi);
+            }
+            let shard = self.shard_for(&id);
+            let store = &self.stores[shard];
+            let mut wtxn = store.write_txn()?;
+            let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
+            let before = self.document_after(&collection, &wtxn, &id)?;
+            let deleted = collection.delete_txn(&mut wtxn, filter, multi)?;
+            if deleted > 0 {
+                self.append_changes(
+                    store,
+                    &mut wtxn,
+                    vec![crate::shard_replication::document_change(
+                        &self.catalog.collection,
+                        "delete",
+                        &id,
+                        before,
+                        None,
+                    )],
+                )?;
+            }
+            wtxn.commit()?;
+            return Ok(deleted);
         }
         if !multi {
             return Err(Error::ShardedUnsupported {

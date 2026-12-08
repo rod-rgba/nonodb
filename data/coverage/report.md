@@ -6,7 +6,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 ## Frozen oracle and shape
 
-- Golden: `data/golden/appendix-b-single.json` sha256 `e2c1f9710d20ad5653b2113bda771faf6708be1f4a28a44f61b613064a8647fb`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
+- Golden: `data/golden/appendix-b-single.json` sha256 `7890ed111650cb0956ae2c05a14cb11074c45cb71d5ce2ba6af1603560173c8a`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e`.
 - 1M fixture: `data/comparable-1m` manifest sha256 `3c5bce8fd1cdf7927544ee76406ae861525fee8e9d7417ef14ff1f81acceae69`, 1000000 documents, 10 shards, key `suffix`, storage `segment`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.

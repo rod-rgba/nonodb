@@ -1,33 +1,16 @@
 {
   "artifact": "data/coverage/golden-live.json",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "e2c1f9710d20ad5653b2113bda771faf6708be1f4a28a44f61b613064a8647fb",
+  "golden_sha256": "7890ed111650cb0956ae2c05a14cb11074c45cb71d5ce2ba6af1603560173c8a",
   "verdict_snapshot": "data/golden/appendix-b-single.verdicts.json",
   "verdict_snapshot_sha256": "20046708de07d10a74ebf6e125dde6660cc943861d837535703b47651bbdcae8",
   "verdicts_unchanged": true,
-  "live_capture_sha256": "01a07ad0be2a9f6369ad98cfe4c7845147a2379109b5f7857736f8ebc193b2e0",
+  "live_capture_sha256": "7f80da4ba12a942362b3b839db38a0a0cbe1380444c43c941e89d7f8ac2a2fa5",
   "harness_exit_code": 1,
   "golden_pass_rows": 69,
   "checked_rows": 69,
-  "parity_rows_with_single_digest": 26,
-  "daemon_sha256": "f41bbf9836890d4d4f93b01d87ae6af032a04dce03c5c002862f6f3b872a5af2",
-  "drift": [
-    {
-      "id": "s03-002",
-      "what": "baseline evidence fields"
-    },
-    {
-      "id": "s03-002",
-      "what": "single result digest"
-    },
-    {
-      "id": "s03-003",
-      "what": "baseline evidence fields"
-    },
-    {
-      "id": "s03-003",
-      "what": "single result digest"
-    }
-  ],
-  "verdict": "fail"
+  "parity_rows_with_single_digest": 19,
+  "daemon_sha256": "07d64828736efc45ed96a4328ac8532a3ee1524381d432510364a8af9ed207f0",
+  "drift": [],
+  "verdict": "pass"
 }

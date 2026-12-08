@@ -268,6 +268,7 @@ mod tests {
             history_max_versions: None,
             indexes: None,
             repair_required: false,
+            replication_epoch: 0,
             shards: (0..4)
                 .map(|id| crate::shard::ShardEntry {
                     id,

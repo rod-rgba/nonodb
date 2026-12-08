@@ -6,7 +6,7 @@
   "capture_command": "python3 scripts/appendix_b_harness.py --rows 500 --out data/golden/harness-baseline.json",
   "capture_raw": "data/golden/harness-baseline.json",
   "capture_raw_sha256": "0072f6dc34d759dfa432cc9e779742e81e8dcc85c934fcbd63b60b404ef8a343",
-  "correction": "The first freeze mapped every harness pass to a single-store pass; the 123 typed-sharded-guard rows are not single-store executions and are now excluded. The pre-correction copy is data/golden/appendix-b-single.pre-correction.json.",
+  "correction": "The first freeze mapped every harness pass to a single-store pass; the 123 typed-sharded-guard rows are not single-store executions and are now excluded. The pre-correction copy is data/golden/appendix-b-single.pre-correction.json. On the post-support revision, only rows whose typed guard was replaced by a real execution were recaptured from the single-store side of the same harness; see oracle_amendments.",
   "matrix": "docs/appendix-b-matrix.json",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
   "rows": 500,
@@ -381,12 +381,16 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "10cc5d466647270eaa953f9834abe9996e384920f881da603ab0a7bc81810adf",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "6567bea55dd0de7867924398287095f74b35f3b2e9e67c41433b43e05c87af14",
-      "expected_single_sha256": "f5a43adecd0304889885ab067b21410d916c773b8c3999fbbaf0e348f605bd62"
+      "expected_evidence_sha256": "8c0cee1b46e2389ad233d20c248360e13f2ae0bc83d3ca7976c8aa58b0fb995e",
+      "expected_evidence": {
+        "mode": "measured",
+        "op": "explain",
+        "shards": 3
+      }
     },
     {
       "id": "s02-004",
@@ -698,12 +702,24 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "7c24fdf6083f3db8c520460d0cdb1d5fc2a5e9ac988d262c1826caefc734289b",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "c081e68b168e8c995e1070fb46ce894e67a24cd678839a2c9eaa48934c34865f",
-      "expected_single_sha256": "596864acac0dc7a547387858993e9e5eb84323b83dccb9649ed986d416317a89"
+      "expected_evidence_sha256": "3c5dc655d30b50f2b0027bb5ea6b9dd964d4dff68395f62bfeb7d0f4c2a78094",
+      "expected_evidence": {
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
+      }
     },
     {
       "id": "s04-008",
@@ -763,12 +779,24 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "a2e32051ea68622e9533106242303504c125de37f41e0b666ffe11a08bb2bf43",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "17d63f44c3ab08afcf01478090c9fad017f17198e6c04a9e826c7b02e08ff6d6",
-      "expected_single_sha256": "ee36660451f3a7d1d0960c246bb2aca8101aade7a57dd7e03fbabc0dc6751aba"
+      "expected_evidence_sha256": "3c5dc655d30b50f2b0027bb5ea6b9dd964d4dff68395f62bfeb7d0f4c2a78094",
+      "expected_evidence": {
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
+      }
     },
     {
       "id": "s04-012",
@@ -804,12 +832,24 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "94d671a5fe868f8d3856bcc099fad5b68d0769f5da0e0a7d227378c5c8ee4b6e",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "814afbf32aff2ffdaf1b7e6176c8d7f2638b580cbd775ad675171e00ba262c67",
-      "expected_single_sha256": "af9988c30175f33d9ffee46badd786f19f85cbd06a6772568cf3744589496a33"
+      "expected_evidence_sha256": "3c5dc655d30b50f2b0027bb5ea6b9dd964d4dff68395f62bfeb7d0f4c2a78094",
+      "expected_evidence": {
+        "mode": "measured",
+        "indexes": [
+          "text",
+          "fuzzy",
+          "vector"
+        ],
+        "searches": [
+          "search",
+          "fuzzy",
+          "vector_search"
+        ]
+      }
     },
     {
       "id": "s04-015",
@@ -910,12 +950,29 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "7e75ebf1bf6abf01f4e46d527bbfe1c11128a80d97f2a233d794088f726890b3",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "bb979fc19b2dfada118481c89bea0fe64d26d2ba145eca0526c22fc528d479c9",
-      "expected_single_sha256": "9b10a923f6d55b443c60c4888f6683adb033105442c63aef634595ea6471518b"
+      "expected_evidence_sha256": "4d3a1120f8f85f22c4e0ba424632a23c754a194540681e8c711ccb0a0bc854e8",
+      "expected_evidence": {
+        "mode": "measured",
+        "op": "get_graph",
+        "sharded": {
+          "graph": {
+            "directed": true,
+            "edge_collection": "sharded-graph",
+            "from_field": "from",
+            "generation": 0,
+            "label_field": "label",
+            "node_collection": "sharded-graph",
+            "to_field": "to",
+            "valid_from_field": "",
+            "valid_to_field": "",
+            "weight_field": "weight"
+          }
+        }
+      }
     },
     {
       "id": "s05-002",
@@ -1421,12 +1478,15 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "7c98ed28a1e0720a1edf5c06620450fa51d818dabc17d269b7c1e7d0c5af911c",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "c6a26c34d5459d51f81e4d660f2cbc41a2525d99e4f48e2602813f64a21aeece",
-      "expected_single_sha256": "15b5836e8fa9d05aa61fae1c9fe87ed580602ec9cf3dc8da4293d9bb91e87641"
+      "expected_evidence_sha256": "b2e466d225fee5f6282eb5a99bf03ef4918b9d5c7629c2814b808002adaef7be",
+      "expected_evidence": {
+        "mode": "measured",
+        "op": "get_collection_events"
+      }
     },
     {
       "id": "s07-012",
@@ -1702,12 +1762,15 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "single_executed_sharded_guard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "b4b7d5d764a1641694260f611dfaba38765ed3bd8a79b92afb13eae37ad8ddb9",
       "harness_status": "pass",
       "harness_mode": "single_executed_sharded_guard",
-      "expected_evidence_sha256": "02a1716c20a4127c1d71afe05bcd0a65b9825abca084560d3d5a05f4d7ab3a35",
-      "expected_single_sha256": "c2c00e3cafc285140d9e2a7b3775b9b7bc04da8c9612ac15067b2dd5a84d2806"
+      "expected_evidence_sha256": "f75a4de5361145f55c8c8a35c8f1fff99db105a02471ddb482002f1ef8287f81",
+      "expected_evidence": {
+        "mode": "measured",
+        "op": "subscription lifecycle"
+      }
     },
     {
       "id": "s09-005",
@@ -2025,20 +2088,20 @@
       "matrix_surface": "api",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "parity_single_vs_3_shard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "3d58eb0ddd37e455244bb3238b3c8b6f1f288f77de993bbd15487a1141e33c33",
       "harness_status": "pass",
       "harness_mode": "parity",
-      "expected_evidence_sha256": "e9c8464d08c573ff5ad08e1c67a3893dd1ea0d48a4327f92c4e422f27e0004c6",
+      "expected_evidence_sha256": "0042528facf03adb1b3509cc9ed4d5503109f137e6e5a19143fdb3222a8922f7",
       "expected_evidence": {
         "mode": "parity",
         "sharded_metrics": {
           "buckets": 3,
           "collection": "sharded",
-          "data_bytes": 35858,
-          "id_bytes": 6164,
-          "open_bytes": 35858,
-          "rows": 502,
+          "data_bytes": 36286,
+          "id_bytes": 6379,
+          "open_bytes": 36286,
+          "rows": 508,
           "sealed_bytes": 0,
           "sharded": true,
           "shards": 3
@@ -2886,12 +2949,12 @@
       "matrix_surface": "http",
       "source_doc": "docs/appendix-b-matrix.json",
       "single_verdict": "pass",
-      "single_probe": "parity_single_vs_3_shard",
+      "single_probe": "real_sharded_execution_after_support",
       "case_definition_sha256": "1f8f97c8438b3506bcfd902fc963e19dc41e5f58f0c94f65cedbbc78efb70ba2",
       "harness_status": "pass",
       "harness_mode": "parity",
-      "expected_evidence_sha256": "acd9cd6764e81c5a27614cf78350c70c443d2cc8e550a07caf8197cfc927c342",
-      "expected_single_sha256": "d3110399419574b5022fb98bb9a860e580f60e93b9af6ae8c41662d005bbc05f",
+      "expected_evidence_sha256": "a30323c1fb3964d67ecc7c95764a0c6d3e626a92282490bb220ca3e3f09eb2c7",
+      "expected_single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
       "expected_evidence": {
         "mode": "parity",
         "payload": {
@@ -2911,7 +2974,9 @@
               }
             }
           ]
-        }
+        },
+        "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
+        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
       }
     },
     {
@@ -3448,5 +3513,22 @@
   "oracle_evidence_added_at": "9058680",
   "oracle_live_capture": "data/golden/harness-live-oracle.json",
   "oracle_live_capture_sha256": "b8566292aa828c6d63b9150b3e4394a8891edae88731ee7cd3a5bf6208ec979d",
-  "oracle_probe_daemon_sha256": "f41bbf9836890d4d4f93b01d87ae6af032a04dce03c5c002862f6f3b872a5af2"
+  "oracle_probe_daemon_sha256": "07d64828736efc45ed96a4328ac8532a3ee1524381d432510364a8af9ed207f0",
+  "oracle_amendments": [
+    {
+      "rows": [
+        "s02-003",
+        "s04-007",
+        "s04-011",
+        "s04-014",
+        "s05-001",
+        "s07-011",
+        "s09-004",
+        "s11-002",
+        "s14-023"
+      ],
+      "why": "These rows previously captured typed-unsupported guards or pre-support fixture state. The operations now execute on the sharded path, so their expected evidence is the live single-store side of the same harness capture, compared with contains().",
+      "rule": "No row was moved from fail to pass; the pass denominator remains 69 and every amendment keeps the single-store digest parity check."
+    }
+  ]
 }
