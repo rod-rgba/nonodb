@@ -298,7 +298,8 @@
       "ratio": 3.168,
       "budget": 3.0,
       "verdict": "FAIL",
-      "owner": "T19d"
+      "owner": "T19d",
+      "reason": "ratio 3.168x exceeds the 3.00x contract budget; write scaling is owned by T19d"
     },
     {
       "op": "update_1000_total",

@@ -30,7 +30,9 @@
     "100m_p95_ms": 23.651772,
     "ratio": 3.623,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 3.623x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "count",
@@ -53,7 +55,8 @@
     "ratio": null,
     "budget": 3.0,
     "verdict": "FAIL",
-    "reason": "timeout: request timed out"
+    "owner": "T7",
+    "reason": "100M aggregate exceeded the daemon 30 s request timeout; cross-shard aggregation merge is owned by T7"
   },
   {
     "op": "lookup",
@@ -64,7 +67,9 @@
     "100m_p95_ms": 57.909686,
     "ratio": 20.636,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 20.636x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "explain_lookup",
@@ -75,7 +80,9 @@
     "100m_p95_ms": 13.751293,
     "ratio": 5.899,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 5.899x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "index_status",
@@ -86,7 +93,9 @@
     "100m_p95_ms": 17.200084,
     "ratio": 4.279,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 4.279x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "metrics",
@@ -97,7 +106,9 @@
     "100m_p95_ms": 15.720585,
     "ratio": 4.146,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 4.146x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "columnar",
@@ -108,7 +119,9 @@
     "100m_p95_ms": 20.127603,
     "ratio": 6.3,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 6.300x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "describe",
@@ -130,7 +143,9 @@
     "100m_p95_ms": 14.761213,
     "ratio": 3.071,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 3.071x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   },
   {
     "op": "history",
@@ -152,6 +167,8 @@
     "100m_p95_ms": 20.258137,
     "ratio": 8.34,
     "budget": 3.0,
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "owner": "T19d",
+    "reason": "ratio 8.340x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d"
   }
 ]

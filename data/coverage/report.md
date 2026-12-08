@@ -38,24 +38,24 @@ Pass operations: **60** in the matrix (Tier A **13**, Tier B **47**), plus **7**
 |---|---:|---:|---:|---:|---|---|
 | `point_read` | 0.758 / 1.044 | 0.860 / 1.226 | 1.135x | 1.50x | **PASS** |  |
 | `find_limit` | 238.729 / 244.073 | 21.686 / 26.816 | 0.091x | 3.00x | **PASS** |  |
-| `find_filter_sort` | 5.293 / 7.820 | 19.172 / 23.652 | 3.623x | 3.00x | **FAIL** | T19d |
+| `find_filter_sort` | 5.293 / 7.820 | 19.172 / 23.652 | 3.623x | 3.00x | **FAIL** | T19d - ratio 3.623x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
 | `count` | 0.690 / 0.901 | 0.710 / 1.070 | 1.029x | 3.00x | **PASS** |  |
-| `aggregate_group` | 2.220 / 2.750 | timeout | n/a | 3.00x | **FAIL** | T7 - timeout: request timed out |
-| `lookup` | 1.583 / 1.860 | 32.658 / 57.910 | 20.636x | 3.00x | **FAIL** | T19d |
-| `explain_lookup` | 0.851 / 1.036 | 5.021 / 13.751 | 5.899x | 3.00x | **FAIL** | T19d |
-| `index_status` | 0.791 / 0.973 | 3.383 / 17.200 | 4.279x | 3.00x | **FAIL** | T19d |
-| `metrics` | 0.875 / 1.174 | 3.629 / 15.721 | 4.146x | 3.00x | **FAIL** | T19d |
-| `columnar` | 0.830 / 1.138 | 5.228 / 20.128 | 6.300x | 3.00x | **FAIL** | T19d |
+| `aggregate_group` | 2.220 / 2.750 | timeout | n/a | 3.00x | **FAIL** | T7 - 100M aggregate exceeded the daemon 30 s request timeout; cross-shard aggregation merge is owned by T7 |
+| `lookup` | 1.583 / 1.860 | 32.658 / 57.910 | 20.636x | 3.00x | **FAIL** | T19d - ratio 20.636x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `explain_lookup` | 0.851 / 1.036 | 5.021 / 13.751 | 5.899x | 3.00x | **FAIL** | T19d - ratio 5.899x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `index_status` | 0.791 / 0.973 | 3.383 / 17.200 | 4.279x | 3.00x | **FAIL** | T19d - ratio 4.279x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `metrics` | 0.875 / 1.174 | 3.629 / 15.721 | 4.146x | 3.00x | **FAIL** | T19d - ratio 4.146x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `columnar` | 0.830 / 1.138 | 5.228 / 20.128 | 6.300x | 3.00x | **FAIL** | T19d - ratio 6.300x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
 | `describe` | 0.733 / 1.094 | 1.183 / 11.428 | 1.613x | 3.00x | **PASS** |  |
-| `ttl` | 0.746 / 1.108 | 2.291 / 14.761 | 3.071x | 3.00x | **FAIL** | T19d |
+| `ttl` | 0.746 / 1.108 | 2.291 / 14.761 | 3.071x | 3.00x | **FAIL** | T19d - ratio 3.071x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
 | `history` | 0.764 / 0.993 | 1.465 / 12.346 | 1.917x | 3.00x | **PASS** |  |
-| `list_indexes` | 0.767 / 0.939 | 6.393 / 20.258 | 8.340x | 3.00x | **FAIL** | T19d |
+| `list_indexes` | 0.767 / 0.939 | 6.393 / 20.258 | 8.340x | 3.00x | **FAIL** | T19d - ratio 8.340x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
 
 ### Tier B - named scaling-sensitive writes, disposable restores
 
 | operation | 1M ms | 100M ms | ratio | budget | verdict | owner / reason |
 |---|---:|---:|---:|---:|---|---|
-| `insert_1000_total` | 875.711 | 2774.250 | 3.168x | 3.00x | **FAIL** | T19d |
+| `insert_1000_total` | 875.711 | 2774.250 | 3.168x | 3.00x | **FAIL** | T19d - ratio 3.168x exceeds the 3.00x contract budget; write scaling is owned by T19d |
 | `update_1000_total` | 1929.366 | 2343.721 | 1.215x | 3.00x | **PASS** |  |
 | `find_and_modify_200_total` | 384.342 | 554.452 | 1.443x | 3.00x | **PASS** |  |
 | `delete_1000_total` | 1822.218 | 2287.069 | 1.255x | 3.00x | **PASS** |  |
