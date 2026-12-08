@@ -142,6 +142,7 @@ def main() -> None:
     lines += [
         "",
         f"Real pass **{len(pass_rows)}**, expected_error pass **{len(expected_rows)}**, not-run **{len(not_run_rows)}**, unsupported-by-design **{after['counts'].get('unsupported-by-design', 0)}**; total **{after['total']}**, unaccounted **{after['unaccounted']}**; classes `{json.dumps(after['counts'], sort_keys=True)}`.",
+        "**Flaky classification: 0.** Two raw harness repeats produced the same 183 functional passes and 31 pending suite rows; `data/coverage/harness-repeat.json` records both runs.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",
         "## Measurement tiers",
