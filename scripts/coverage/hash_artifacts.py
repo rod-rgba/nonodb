@@ -45,6 +45,7 @@ FILES = [
     "data/coverage/replication/comparable-1m-sync.json",
     "data/coverage/replication/lookup-sharded-1m-sync.json",
     "data/coverage/replication/shard-perf-write-status-100m.json",
+    "data/coverage/regression-gate.json",
 ]
 lines = []
 for name in FILES:
