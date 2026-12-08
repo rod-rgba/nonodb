@@ -1,12 +1,15 @@
 {
   "artifact": "data/coverage/regression-gate.json",
-  "commit": "da637b456ffafec3beb4222d6984edc22c6948e3",
+  "commit": "f7d34f071c312500a0295fabe62c3cb4f6a322f3",
   "workspace_test": {
     "status": "pass",
     "evidence": {
       "mode": "measured",
       "command": "cargo test --workspace --quiet",
-      "detail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      "suites": 58,
+      "passed": 837,
+      "failed": 0,
+      "detail": "58 suites, 837 passed, 0 failed"
     }
   },
   "fmt_clippy": {
@@ -26,7 +29,7 @@
     "failed_real": 0,
     "total": 837,
     "artifact": "data/coverage/cargo-sharded.json",
-    "sha256": "82c78c1ea111ef8b27103058b35e155d4e8f9e87e47e5a520a812b4e7ca9e3c8"
+    "sha256": "7e12b15083be265a1a250b5f570562b0df61bc7a3ee666a9a81616f3cca29aa8"
   },
   "test_inventory": {
     "tests_at_ad8f767": 827,
@@ -35,7 +38,7 @@
     "deleted_test_files": [],
     "ignored_now": 0,
     "ignored_at_ad8f767": 0,
-    "note": "Nine per-shard replication tests were added; no test was deleted, renamed away or ignored. The 28th failed-expected row is backup_while_real_daemon_serves_reads, which passes without the sharded redirect and fails only because the redirect moves the single-store data.mdb path."
+    "note": "Nine per-shard replication tests and the sharded stream/replication assertions were added; no test was deleted, renamed away or ignored. The 28th failed-expected row is backup_while_real_daemon_serves_reads, which passes without the sharded redirect and fails only because the redirect moves the single-store data.mdb path."
   },
   "untouched": {
     "docs/appendix-b-matrix.json": {
@@ -46,20 +49,20 @@
     "docs/sharding-perf-baseline.md": {
       "changed": false
     },
-    "docs/sharding-todo.md": "only links to the perf baseline; no threshold changed",
     "thresholds": {
-      "tier_a_budget": "data/coverage/measurements.json budget values unchanged",
+      "tier_a_budget": "unchanged",
       "tier_b_budget": "3.00x unchanged",
       "matrix_denominator": 257,
       "golden_denominator": 69
     }
   },
   "measurement_build": {
-    "tier_a_and_b_build_commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",
-    "daemon_sha256": "f41bbf9836890d4d4f93b01d87ae6af032a04dce03c5c002862f6f3b872a5af2",
-    "both_sizes_same_build": true,
-    "current_daemon_sha256": "07d64828736efc45ed96a4328ac8532a3ee1524381d432510364a8af9ed207f0",
-    "note": "Tier A/B were measured at 1M and 100M on the one pinned release build. The later replication commit only installs write capture when NONODB_REPLICATION_ORIGIN is set; normal-path tests and the 245-row matrix remain unchanged in count."
+    "commit": "f7d34f071c312500a0295fabe62c3cb4f6a322f3",
+    "daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500",
+    "new_operations": 143,
+    "new_operations_both_sizes": 143,
+    "tier_a_and_b_prior_build_commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",
+    "note": "The 143 newly working operations were timed at 1M and 100M on the final release daemon; the older Tier A/B named set remains pinned to its one build for historical comparison."
   },
   "golden_amendment": {
     "denominator": 69,
@@ -74,7 +77,6 @@
       "s11-002",
       "s14-023"
     ],
-    "why": "After those typed guards became real sharded executions, the old expected guard digest could not describe the live single-store side. Only those rows were recaptured with contains(); no row changed from fail to pass and every row with a single digest still checks it.",
     "verify_golden": "data/coverage/golden-live.verify.json verdict pass, drift []"
   },
   "verdict": "pass"
