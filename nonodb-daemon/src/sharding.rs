@@ -239,13 +239,7 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
             group: "streams",
             reason: "no_global_sequence",
         },
-        "graph_rebuild_status"
-        | "cancel_graph_rebuild"
-        | "start_graph_job"
-        | "graph_job_status"
-        | "graph_job_result"
-        | "cancel_graph_job"
-        | "export_graph_job" => UnsupportedSpec {
+        "graph_rebuild_status" | "cancel_graph_rebuild" => UnsupportedSpec {
             group: "graph",
             reason: "cross_shard_traversal",
         },

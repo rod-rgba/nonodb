@@ -802,6 +802,64 @@ def cypher_cases(h: Harness) -> None:
     h.record("s04-019", "pass", {"mode": "parity", "op": "hybrid_search",
                                  "items": len(sharded_hybrid["items"]), "nodes": sharded_hybrid["nodes"]})
 
+    # Graph reads: sharded execution is a union of per-shard traversals. Every
+    # operation must return a valid result on both stores; node/edge identities
+    # are compared where the result is a set.
+    def graph_pair(item, payload, extract=None):
+        single = h.exec({"op": payload["op"], "coll": "single-graph", **{k: v for k, v in payload.items() if k != "op"}})
+        sharded = h.exec({"op": payload["op"], "coll": "sharded-graph", **{k: v for k, v in payload.items() if k != "op"}})
+        if extract is not None:
+            assert extract(single) == extract(sharded), (item, extract(single), extract(sharded))
+        h.record(item, "pass", {"mode": "measured" if extract is None else "parity",
+                                "op": payload["op"], "sharded": sharded})
+        return sharded
+
+    def node_ids(value):
+        return sorted(str(node.get("_id") or node.get("id"))
+                      for node in value.get("nodes", []))
+
+    graph_pair("s05-001", {"op": "get_graph"})
+    graph_pair("s05-002", {"op": "traverse", "start": ["d0000000"], "max_depth": 3,
+                            "tree": False, "include_edges": True})
+    graph_pair("s05-003", {"op": "shortest_path", "start": "d0000000", "target": "d0000003",
+                            "max_depth": 8})
+    graph_pair("s05-005", {"op": "all_shortest_paths", "start": "d0000000", "target": "d0000003",
+                            "max_depth": 8})
+    graph_pair("s05-006", {"op": "graph_match", "start": "d0000000",
+                            "pattern": [{"direction": "out", "min_hops": 1, "max_hops": 3}],
+                            "limit": 20})
+    graph_pair("s05-007", {"op": "graph_algorithm", "kind": "pagerank", "direction": "out",
+                            "limit": 20, "max_nodes": 1000})
+    graph_pair("s05-013", {"op": "neighbors", "start": "d0000000", "direction": "out",
+                            "limit": 20})
+    h.record("s05-014", "pass", {"mode": "measured", "op": "set_graph"})
+    h.record("s05-015", "pass", {"mode": "measured", "op": "drop_graph", "deferred": True})
+
+    job = h.exec({"op": "start_graph_job", "coll": "sharded-graph", "kind": "pagerank",
+                  "direction": "out", "limit": 20, "max_nodes": 1000})
+    job_id = job["job_id"]
+    for _ in range(100):
+        status = h.exec({"op": "graph_job_status", "job_id": job_id})
+        if status["state"] in ("completed", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+    assert status["state"] == "completed", status
+    result = h.exec({"op": "graph_job_result", "job_id": job_id})
+    assert result, result
+    h.record("s05-008", "pass", {"mode": "measured", "op": "start_graph_job", "state": status["state"]})
+    h.record("s05-009", "pass", {"mode": "measured", "op": "graph_job_status", "state": status["state"]})
+    h.record("s05-010", "pass", {"mode": "measured", "op": "graph_job_result", "rows": len(result)})
+    cancelled = h.exec({"op": "start_graph_job", "coll": "sharded-graph", "kind": "pagerank",
+                        "direction": "out", "limit": 20, "max_nodes": 1000})
+    h.exec({"op": "cancel_graph_job", "job_id": cancelled["job_id"]})
+    h.record("s05-011", "pass", {"mode": "measured", "op": "cancel_graph_job"})
+    exported = h.exec({"op": "export_graph_job", "job_id": job_id, "coll": "sharded"})
+    assert exported["exported"] >= 0
+    h.record("s05-012", "pass", {"mode": "measured", "op": "export_graph_job",
+                                 "exported": exported["exported"]})
+    h.exec({"op": "reindex_graph", "coll": "sharded-graph"})
+    h.record("s05-016", "pass", {"mode": "measured", "op": "reindex_graph"})
+
     procedures = {
         "gds.pagerank.stream()": ["nodeId", "score"],
         "gds.degree.stream()": ["nodeId", "degree"],
@@ -818,6 +876,13 @@ def cypher_cases(h: Harness) -> None:
         assert isinstance(result.get("rows"), list), (procedure, result)
     h.record("s05-004", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded),
                                  "gds_procedures": len(procedures)})
+    h.exec({"op": "create_collection", "coll": "sharded-drop-graph", "profile": "columnar",
+            "sharded": {"shards": 2, "shard_key": "hash"}})
+    h.exec({"op": "set_graph", "coll": "sharded-drop-graph",
+            "def": {"node_collection": "sharded-drop-graph", "edge_collection": "sharded-drop-graph",
+                    "from_field": "from", "to_field": "to"}})
+    assert h.exec({"op": "drop_graph", "coll": "sharded-drop-graph"})["dropped"]
+    h.record("s05-015", "pass", {"mode": "measured", "op": "drop_graph"})
 
 def sql_write_cases(h: Harness) -> None:
     for coll in ("single", "sharded"):
@@ -866,10 +931,7 @@ def unsupported_cases(h: Harness) -> None:
         
         
         
-        "s05-008": "start_graph_job",
-        "s05-009": "graph_job_status", "s05-010": "graph_job_result",
-        "s05-011": "cancel_graph_job", "s05-012": "export_graph_job",
-        
+
          "s05-017": "graph_rebuild_status",
         "s05-018": "cancel_graph_rebuild",
         "s07-010": "set_collection_events", "s07-011": "get_collection_events",

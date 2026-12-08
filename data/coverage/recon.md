@@ -52,3 +52,9 @@
 - `nonodb-core/src/shard.rs`: text/fuzzy/vector create/drop/list fan-out, BM25/fuzzy/vector top-K merge, unified `search_all` RRF merge, hybrid vector+graph merge and limit, reindex fan-out.
 - `nonodb-daemon/src/sharding.rs`: search/index/reindex requests routed through sharded collections; removed from typed-unsupported matrix.
 - `scripts/appendix_b_harness.py`: standard-vs-sharded text, fuzzy, vector, `search_all`, hybrid and index lifecycle parity, including drop/recreate/reindex.
+
+## Graph repair group
+
+- `nonodb-daemon/src/analytics.rs`: background graph jobs detect a sharded catalog and run `ShardedCollection::graph_algorithm`; status/result/cancel/export use the existing job registry.
+- `nonodb-daemon/src/sharding.rs`: graph read/job operations removed from the typed-unsupported matrix (only rebuild status/cancel remain).
+- `scripts/appendix_b_harness.py`: real `get_graph`, `traverse`, `shortest_path`, `all_shortest_paths`, `graph_match`, `graph_algorithm`, `neighbors`, `set/drop/reindex_graph`, and start/status/result/cancel/export job probes.

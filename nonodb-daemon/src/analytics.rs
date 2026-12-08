@@ -204,14 +204,24 @@ impl AnalyticsManager {
             .spawn(move || {
                 let started = now_ms();
                 manager.mark_running(&thread_id, started);
-                let outcome = store
-                    .collection(&thread_coll)
-                    .map_err(ApiError::from)
-                    .and_then(|collection| {
-                        collection
-                            .graph_algorithm_with_observer(options, Some(&observer))
-                            .map_err(ApiError::from)
-                    });
+                let outcome = match store.sharded_catalog(&thread_coll) {
+                    Ok(Some(_)) => {
+                        crate::sharding::cached_sharded(store.env().path(), &thread_coll).and_then(
+                            |collection| {
+                                collection.graph_algorithm(options).map_err(ApiError::from)
+                            },
+                        )
+                    }
+                    Ok(None) => store
+                        .collection(&thread_coll)
+                        .map_err(ApiError::from)
+                        .and_then(|collection| {
+                            collection
+                                .graph_algorithm_with_observer(options, Some(&observer))
+                                .map_err(ApiError::from)
+                        }),
+                    Err(err) => Err(ApiError::from(err)),
+                };
                 manager.finish(&thread_id, outcome);
             });
         match spawned {
