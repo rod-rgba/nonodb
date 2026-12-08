@@ -2058,31 +2058,35 @@ impl Store {
     /// Creates or replaces a stream definition inside a writer transaction.
     pub fn set_stream_in(&self, wtxn: &mut RwTxn<'_>, def: &StreamDef) -> Result<()> {
         def.validate()?;
-        let Some(profile) = self.collection_profile_in_rw(wtxn, &def.coll)? else {
-            return Err(Error::Query(format!(
-                "collection `{}` does not exist",
-                def.coll
-            )));
-        };
-        // Time-series buckets and vault collections do not store `_seq` on the
-        // documents this feature reads, so a stream over them would silently
-        // deliver nothing (or the wrong rows). Reject instead of lying.
-        if profile != crate::vault::CollectionProfile::Standard {
-            return Err(Error::Query(format!(
-                "collection `{}` cannot back a stream: only standard collections are supported",
-                def.coll
-            )));
+        let sharded = self.sharded_catalog_in(wtxn, &def.coll)?.is_some();
+        if !sharded {
+            let Some(profile) = self.collection_profile_in_rw(wtxn, &def.coll)? else {
+                return Err(Error::Query(format!(
+                    "collection `{}` does not exist",
+                    def.coll
+                )));
+            };
+            // Time-series buckets and vault collections do not store `_seq` on
+            // the documents this feature reads, so a stream over them would
+            // silently deliver nothing (or the wrong rows). Reject instead of
+            // lying.
+            if profile != crate::vault::CollectionProfile::Standard {
+                return Err(Error::Query(format!(
+                    "collection `{}` cannot back a stream: only standard collections are supported",
+                    def.coll
+                )));
+            }
+            let collection = self.collection_in(wtxn, &def.coll)?;
+            collection.create_index_fields_txn(
+                wtxn,
+                std::slice::from_ref(&def.seq_field),
+                false,
+                &[],
+                false,
+                false,
+                None,
+            )?;
         }
-        let collection = self.collection_in(wtxn, &def.coll)?;
-        collection.create_index_fields_txn(
-            wtxn,
-            std::slice::from_ref(&def.seq_field),
-            false,
-            &[],
-            false,
-            false,
-            None,
-        )?;
         let meta = self
             .env
             .create_database::<Bytes, Bytes>(&mut *wtxn, Some(META_DB))?;

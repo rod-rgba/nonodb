@@ -62,7 +62,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-2367787-1796719924828"
+            "_id": "mut-insert-2436991-1796724310827"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -78,8 +78,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-2367787-1796719924828-1",
-                "mut-many-2367787-1796719924828-2"
+                "mut-many-2436991-1796724310827-1",
+                "mut-many-2436991-1796724310827-2"
               ]
             }
           }
@@ -286,6 +286,43 @@
         "sharded_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b"
       }
     },
+    "s03-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "op": "sql",
+        "rows": 1,
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
+      }
+    },
+    "s03-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "op": "explain_sql",
+        "sharded": true,
+        "shards": 3,
+        "single_sha256": "80b9f51dac43b85d5628070eb67b0080e6c885727ef47001ba55ca093ccf220d"
+      }
+    },
+    "s05-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "op": "cypher",
+        "rows": 12,
+        "gds_procedures": 7
+      }
+    },
+    "s05-019": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "op": "cypher",
+        "rows": 12
+      }
+    },
     "s10-001": {
       "status": "pass",
       "evidence": {
@@ -440,9 +477,9 @@
         "sharded_metrics": {
           "buckets": 3,
           "collection": "sharded",
-          "data_bytes": 35861,
-          "id_bytes": 6165,
-          "open_bytes": 35861,
+          "data_bytes": 35896,
+          "id_bytes": 6199,
+          "open_bytes": 35896,
           "rows": 502,
           "sealed_bytes": 0,
           "sharded": true,
@@ -912,10 +949,10 @@
     "s14-004": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
+        "mode": "measured",
         "path": "/v1/exec",
         "op": "sql",
-        "message": "sharded: sql not supported (sql_without_shard_key)"
+        "rows": 5
       }
     },
     "s14-005": {
@@ -1002,10 +1039,8 @@
     "s14-012": {
       "status": "pass",
       "evidence": {
-        "mode": "http_exec_expected_error",
-        "path": "/v1/exec",
-        "op": "get_graph",
-        "message": "sharded: get_graph not supported (cross_shard_traversal)"
+        "mode": "measured",
+        "op": "get_graph"
       }
     },
     "s14-013": {
@@ -1330,28 +1365,6 @@
         "message": "sharded: watch not supported (no_global_sequence)"
       }
     },
-    "s03-002": {
-      "status": "pass",
-      "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "sql",
-        "code": "unsupported_operation",
-        "message": "sharded: sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "e567f4d95404deee038ff398f8714f29c40ab2050c745b7139cb6d23da30ac6f"
-      }
-    },
-    "s03-003": {
-      "status": "pass",
-      "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "explain_sql",
-        "code": "unsupported_operation",
-        "message": "sharded: explain_sql not supported (sql_without_shard_key)",
-        "single_status": "pass",
-        "single_sha256": "da470b193b4c1d29e5adc1ee48aa1c7676410e78f12c01c18328c2be48d26242"
-      }
-    },
     "s04-005": {
       "status": "pass",
       "evidence": {
@@ -1493,71 +1506,6 @@
         "message": "sharded: reindex not supported (merge_or_recall_semantics_undefined)"
       }
     },
-    "s05-001": {
-      "status": "pass",
-      "evidence": {
-        "mode": "single_executed_sharded_guard",
-        "op": "get_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: get_graph not supported (cross_shard_traversal)",
-        "single_status": "pass",
-        "single_sha256": "9b10a923f6d55b443c60c4888f6683adb033105442c63aef634595ea6471518b"
-      }
-    },
-    "s05-002": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "traverse",
-        "code": "unsupported_operation",
-        "message": "sharded: traverse not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-003": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "shortest_path",
-        "code": "unsupported_operation",
-        "message": "sharded: shortest_path not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-004": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-005": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "all_shortest_paths",
-        "code": "unsupported_operation",
-        "message": "sharded: all_shortest_paths not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-006": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "graph_match",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_match not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-007": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "graph_algorithm",
-        "code": "unsupported_operation",
-        "message": "sharded: graph_algorithm not supported (cross_shard_traversal)"
-      }
-    },
     "s05-008": {
       "status": "pass",
       "evidence": {
@@ -1609,42 +1557,6 @@
         "message": "sharded: export_graph_job not supported (cross_shard_traversal)"
       }
     },
-    "s05-013": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "neighbors",
-        "code": "unsupported_operation",
-        "message": "sharded: neighbors not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-014": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "set_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: set_graph not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-015": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "drop_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: drop_graph not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-016": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "reindex_graph",
-        "code": "unsupported_operation",
-        "message": "sharded: reindex_graph not supported (cross_shard_traversal)"
-      }
-    },
     "s05-017": {
       "status": "pass",
       "evidence": {
@@ -1664,15 +1576,6 @@
         "op": "cancel_graph_rebuild",
         "code": "unsupported_operation",
         "message": "sharded: cancel_graph_rebuild not supported (cross_shard_traversal)"
-      }
-    },
-    "s05-019": {
-      "status": "pass",
-      "evidence": {
-        "mode": "expected_error",
-        "op": "cypher",
-        "code": "unsupported_operation",
-        "message": "sharded: cypher not supported (cross_shard_traversal)"
       }
     },
     "s07-010": {
@@ -1935,6 +1838,66 @@
         "op": "create_subscription",
         "code": "unsupported_operation",
         "message": "sharded: create_subscription not supported (no_global_sequence)"
+      }
+    },
+    "s05-001": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-002": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-003": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-005": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-006": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-007": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-013": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-014": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-015": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
+      }
+    },
+    "s05-016": {
+      "status": "pending",
+      "evidence": {
+        "reason": "case not implemented"
       }
     },
     "s15-001": {

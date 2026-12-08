@@ -1,0 +1,317 @@
+{
+  "results": {
+    "s15-007": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test --workspace --quiet",
+        "detail": "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      }
+    },
+    "s15-008": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "fmt": 0,
+        "clippy": 0,
+        "detail": "clean"
+      }
+    },
+    "s16-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_point_ops_and_scatter_find"
+      }
+    },
+    "s16-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_point_ops_and_scatter_find"
+      }
+    },
+    "s16-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_skip_and_limit_are_applied_globally"
+      }
+    },
+    "s16-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_empty_shards_do_not_break_scans_or_reopen"
+      }
+    },
+    "s16-005": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_open_reports_missing_corrupt_and_incomplete_catalogs"
+      }
+    },
+    "s16-006": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_catalog_reopens_and_keeps_shards"
+      }
+    },
+    "s16-007": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_interrupted_batch_can_resume_after_reopen"
+      }
+    },
+    "s16-008": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_insert_many_partial_failure_can_be_retried"
+      }
+    },
+    "s16-009": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_shard_key_change_is_rejected_in_place"
+      }
+    },
+    "s16-010": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test shard",
+        "test": "sharded_add_or_remove_shard_requires_a_new_catalog"
+      }
+    },
+    "gate-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      }
+    },
+    "gate-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      }
+    },
+    "gate-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      }
+    },
+    "gate-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      }
+    },
+    "gate-005": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/shard-gate-1m.json",
+        "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
+        "detail": "shard parity gate status=pass"
+      }
+    },
+    "s15-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      }
+    },
+    "s15-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      }
+    },
+    "s15-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      }
+    },
+    "s15-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      }
+    },
+    "s15-005": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      }
+    },
+    "s15-006": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/parity-gate-final.log",
+        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-001": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-002": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-003": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/functional-1m-final.log",
+        "sha256": "854a8dd53fcc6d48f36765d7d14fbd146c60fd1b2cae7c12e5521790e61ced55",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-004": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-005": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-006-007-shard-write.log",
+        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-006": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-006-007-shard-write.log",
+        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-007": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-006-007-shard-write.log",
+        "sha256": "f56f4c9807efaa5e34ccc092ffa4bb1da7564bb0f3a2caf7a2f200b34989a5c2",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-008": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/functional-1m-final.log",
+        "sha256": "854a8dd53fcc6d48f36765d7d14fbd146c60fd1b2cae7c12e5521790e61ced55",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-009": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/coverage/tier-c.json",
+        "sha256": "fb0844932fce4e63b6a46f7b22a06dfb3587ceecb8584a2e83d95b14bb8055b1",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-010": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/coverage/tier-c.json",
+        "sha256": "fb0844932fce4e63b6a46f7b22a06dfb3587ceecb8584a2e83d95b14bb8055b1",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-011": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-1m.log",
+        "sha256": "ce2dfc046286c0bbeb8ddf25f4b02e15852052e1fa38096d8855fad469c0a57f",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-012": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-011-resources.json",
+        "sha256": "ea1e64cd90744147f8f7e3329fe7ae13d69e16179affc1309f88acb0ce8f6e17",
+        "detail": "threshold log present"
+      }
+    },
+    "s17-013": {
+      "status": "pass",
+      "evidence": {
+        "mode": "measured",
+        "path": "data/appendix-b/s17-001-004-shard-100m.log",
+        "sha256": "012a8e7a49fdaafdb438cc6ddd3f25391b6f15c75bc3a984bfe6ee79c4d9f0b2",
+        "detail": "threshold log present"
+      }
+    }
+  }
+}

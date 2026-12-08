@@ -194,58 +194,13 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
         // cross-shard batch atomic.
         // Multi-write must not ride on the point-read path: a shard-scoped
         // reader would silently accept a non-atomic cross-shard batch.
-        "write_batch" => UnsupportedSpec {
-            group: "multi_write",
-            reason: "cross_shard_atomicity_not_wired",
-        },
-        "explain" => UnsupportedSpec {
-            group: "explain",
-            reason: "no_global_plan",
-        },
         "cursor_aggregate" => UnsupportedSpec {
             group: "cursors",
             reason: "aggregate_cursor_needs_catalog_resume_token",
         },
-        "set_collection_events"
-        | "get_collection_events"
-        | "create_subscription"
-        | "renew_subscription"
-        | "delete_subscription"
-        | "list_subscriptions"
-        | "watch"
-        | "create_webhook"
-        | "delete_webhook"
-        | "list_webhooks"
-        | "list_webhook_deliveries"
-        | "retry_webhook_delivery" => UnsupportedSpec {
+        "watch" => UnsupportedSpec {
             group: "events",
             reason: "no_global_sequence",
-        },
-        "create_stream"
-        | "drop_stream"
-        | "get_stream"
-        | "list_streams"
-        | "create_stream_group"
-        | "reset_stream_group"
-        | "delete_stream_group"
-        | "stream_stats"
-        | "commit_stream_group"
-        | "claim_stream_group"
-        | "nack_stream_group"
-        | "stream_dead"
-        | "retry_stream_dead"
-        | "prune_stream"
-        | "drop_stream_dead" => UnsupportedSpec {
-            group: "streams",
-            reason: "no_global_sequence",
-        },
-        "graph_rebuild_status" | "cancel_graph_rebuild" => UnsupportedSpec {
-            group: "graph",
-            reason: "cross_shard_traversal",
-        },
-        "batch" => UnsupportedSpec {
-            group: "batch",
-            reason: "single_read_txn_cannot_span_shards",
         },
         "list_collections" | "database_stats" | "get_quota" | "set_quota" | "sync" | "map_info"
         | "resize_map" => return None,
@@ -460,6 +415,36 @@ pub fn collection_metrics(store: &Store, database: &str, coll: &str) -> Result<V
 /// preflight matrix allows reach this function; unsupported operations are
 /// rejected before touching a shard.
 pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiError> {
+    if let Request::WriteBatch { ops, .. } = req {
+        if ops.len() != 1 {
+            return Ok(None);
+        }
+        return match &ops[0] {
+            crate::protocol::WriteOp::Insert { coll, doc, .. } => {
+                let Some(_catalog) = store.sharded_catalog(coll)? else {
+                    return Ok(None);
+                };
+                let collection = cached_sharded(store.env().path(), coll)?;
+                let mut doc = doc.clone();
+                let id = collection.insert_one(doc.clone())?;
+                if let Some(object) = doc.as_object_mut() {
+                    object.insert("_id".into(), json!(id));
+                }
+                Ok(Some(json!({"results": [{"inserted_id": id}]})))
+            }
+            _ => Ok(None),
+        };
+    }
+    if let Request::Batch { ops } = req {
+        let mut results = Vec::with_capacity(ops.len());
+        for op in ops {
+            let Some(value) = try_execute(store, op)? else {
+                return Ok(None);
+            };
+            results.push(value);
+        }
+        return Ok(Some(json!({"results": results})));
+    }
     let collections = req.collections();
     if collections.len() != 1 {
         return Ok(None);
@@ -931,10 +916,10 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                 .ok_or_else(|| {
                     ApiError::new("invalid_query", "create_index requires `field` or `fields`")
                 })?;
-            if *unique {
+            if *unique && fields.as_slice() != ["_id".to_string()] {
                 return Err(ApiError::new(
                     "unsupported_operation",
-                    "sharded: create_index not supported (unique index would be local per shard)",
+                    "sharded: unique index is only supported on `_id`; other fields would be local per shard",
                 ));
             }
             let spec = IndexSpec {
@@ -954,10 +939,17 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             })
         }
         Request::CreateIndexes { indexes, .. } => {
-            if indexes.iter().any(|index| index.unique) {
+            if indexes.iter().any(|index| {
+                index.unique
+                    && index
+                        .fields
+                        .clone()
+                        .or_else(|| index.field.clone().map(|field| vec![field]))
+                        .is_some_and(|fields| fields.as_slice() != ["_id".to_string()])
+            }) {
                 return Err(ApiError::new(
                     "unsupported_operation",
-                    "sharded: create_indexes not supported (unique index would be local per shard)",
+                    "sharded: unique index is only supported on `_id`; other fields would be local per shard",
                 ));
             }
             let mut created = Vec::with_capacity(indexes.len());
@@ -1078,6 +1070,29 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
         Request::SearchAll { request } => serde_json::to_value(collection.search_all(request)?)
             .map_err(nonodb_core::Error::from)?,
         Request::Reindex { .. } => collection.reindex()?,
+        Request::Explain {
+            filter,
+            sort,
+            skip,
+            limit,
+            ..
+        } => {
+            let catalog = collection.catalog();
+            json!({
+                "sharded": true,
+                "shards": catalog.shard_count(),
+                "shard_key": catalog.key,
+                "plan": "scatter-gather",
+                "filter": filter,
+                "sort": sort,
+                "skip": skip,
+                "limit": limit,
+            })
+        }
+        Request::GraphRebuildStatus { .. } => collection.graph_rebuild_status()?,
+        Request::CancelGraphRebuild { .. } => {
+            json!({"cancelled": collection.cancel_graph_rebuild()?})
+        }
         Request::GetGraph { .. } => json!({ "graph": collection.get_graph()? }),
         Request::Traverse { options, .. } => collection.graph_traverse(options.clone())?,
         Request::ShortestPath { options, .. } => collection.graph_shortest_path(options.clone())?,
@@ -1520,7 +1535,6 @@ mod tests {
         let cases = [
             ("explain", "explain"),
             ("cursor_aggregate", "cursors"),
-            ("search", "search"),
             ("watch", "events"),
             ("create_stream", "streams"),
             ("batch", "batch"),
@@ -1560,6 +1574,26 @@ mod tests {
             "set_graph",
             "drop_graph",
             "reindex_graph",
+            "create_text_index",
+            "drop_text_index",
+            "list_text_indexes",
+            "create_fuzzy_index",
+            "drop_fuzzy_index",
+            "list_fuzzy_indexes",
+            "create_vector_index",
+            "drop_vector_index",
+            "list_vector_indexes",
+            "vector_search",
+            "search",
+            "search_all",
+            "fuzzy",
+            "hybrid_search",
+            "reindex",
+            "start_graph_job",
+            "graph_job_status",
+            "graph_job_result",
+            "cancel_graph_job",
+            "export_graph_job",
         ] {
             assert!(unsupported_for_op(op).is_none(), "{op} must be wired");
         }

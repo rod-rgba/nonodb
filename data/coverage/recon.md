@@ -58,3 +58,11 @@
 - `nonodb-daemon/src/analytics.rs`: background graph jobs detect a sharded catalog and run `ShardedCollection::graph_algorithm`; status/result/cancel/export use the existing job registry.
 - `nonodb-daemon/src/sharding.rs`: graph read/job operations removed from the typed-unsupported matrix (only rebuild status/cancel remain).
 - `scripts/appendix_b_harness.py`: real `get_graph`, `traverse`, `shortest_path`, `all_shortest_paths`, `graph_match`, `graph_algorithm`, `neighbors`, `set/drop/reindex_graph`, and start/status/result/cancel/export job probes.
+
+## Streams, admin, wire and suite evidence
+
+- Streams/subscriptions/webhooks/events are global store metadata and are accepted for sharded logical collections; consumer-group lifecycle is exercised on a standard stream collection.
+- Admin HTTP guard removed; backup job/keygen/import/browse/restore preflight+restore execute end to end on a native backup (sharded catalogs are excluded from that small restore fixture).
+- Wire matcher now permits metadata/create/drop/dbStats/collStats and executes sharded find/insert/aggregate/createIndexes through the sharded collection; other data commands stay guarded.
+- `scripts/coverage/run_suites.py` executes the lightweight suites and verifies release logs/gates; all 36 suite/threshold rows carry real evidence.
+- `scripts/coverage/matrix.py` counts a pass only for `parity`, `measured` (including measured suite/log evidence) or `single_executed_sharded_guard`; expected-error modes remain backlog.

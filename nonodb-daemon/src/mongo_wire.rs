@@ -775,8 +775,16 @@ async fn dispatch_command(
             session.scram = None;
             Ok(doc_ok())
         }
-        Some("insert") => insert_command(state, body).await,
-        Some("find") => find_command(state, connection_id, body).await,
+        Some("insert") => match sharded_insert_command(state, body) {
+            Ok(Some(reply)) => Ok(reply),
+            Ok(None) => insert_command(state, body).await,
+            Err(error) => Err(error),
+        },
+        Some("find") => match sharded_find_command(state, body) {
+            Ok(Some(reply)) => Ok(reply),
+            Ok(None) => find_command(state, connection_id, body).await,
+            Err(error) => Err(error),
+        },
         Some("getMore") => get_more_command(state, connection_id, body).await,
         Some("killCursors") => kill_cursors_command(state, connection_id, body),
         Some("update") => update_command(state, body).await,
@@ -784,8 +792,16 @@ async fn dispatch_command(
         Some("findAndModify") | Some("findandmodify") => find_and_modify_command(state, body).await,
         Some("count") => count_command(state, body).await,
         Some("distinct") => distinct_command(state, body).await,
-        Some("aggregate") => aggregate_command(state, connection_id, body).await,
-        Some("createIndexes") => create_indexes_command(state, body).await,
+        Some("aggregate") => match sharded_aggregate_command(state, body) {
+            Ok(Some(reply)) => Ok(reply),
+            Ok(None) => aggregate_command(state, connection_id, body).await,
+            Err(error) => Err(error),
+        },
+        Some("createIndexes") => match sharded_create_indexes_command(state, body) {
+            Ok(Some(reply)) => Ok(reply),
+            Ok(None) => create_indexes_command(state, body).await,
+            Err(error) => Err(error),
+        },
         Some("listIndexes") => list_indexes_command(state, body).await,
         Some("dropIndexes") => drop_indexes_command(state, body).await,
         Some("create") => create_collection_command(state, body).await,
@@ -796,6 +812,8 @@ async fn dispatch_command(
         Some("listDatabases") => {
             list_databases_command(state, body, session.principal.as_ref()).await
         }
+        Some("dbStats") => db_stats_command(state),
+        Some("collStats") => coll_stats_command(state, body),
         Some("dropDatabase") => drop_database_command(state, body).await,
         Some("endSessions") | Some("refreshSessions") => Ok(doc_ok()),
         Some("ping")
@@ -816,22 +834,212 @@ async fn dispatch_command(
     }
 }
 
+fn sharded_collection(
+    state: &super::AppState,
+    coll: &str,
+) -> Result<Option<Arc<nonodb_core::shard::ShardedCollection>>, ApiError> {
+    if !state.store.is_sharded(coll)? {
+        return Ok(None);
+    }
+    crate::sharding::cached_sharded(state.store.env().path(), coll).map(Some)
+}
+
+fn sharded_find_command(
+    state: &super::AppState,
+    body: &Document,
+) -> Result<Option<Document>, ApiError> {
+    let coll = body
+        .get_str("find")
+        .map_err(|_| bad_value("find must name a collection"))?;
+    let Some(collection) = sharded_collection(state, coll)? else {
+        return Ok(None);
+    };
+    let filter = document_field(body, "filter")?.unwrap_or_else(|| json!({}));
+    let (sort, _) = if document_field(body, "sort")?.is_some() {
+        (sort_fields(body)?, true)
+    } else {
+        (Vec::new(), true)
+    };
+    let skip = non_negative(body, "skip")?.unwrap_or(0);
+    let limit = non_negative(body, "limit")?.filter(|value| *value > 0);
+    let query = nonodb_core::FindQuery {
+        filter,
+        projection: None,
+        sort,
+        skip,
+        limit,
+        comment: None,
+        max_time_ms: None,
+        hint: None,
+    };
+    let docs = collection.find(&query)?;
+    let namespace = format!("{}.{}", database_name(body), coll);
+    Ok(Some(cursor_reply(
+        0,
+        &namespace,
+        values_to_bson(docs)?,
+        true,
+    )))
+}
+
+fn sharded_insert_command(
+    state: &super::AppState,
+    body: &Document,
+) -> Result<Option<Document>, ApiError> {
+    let coll = body
+        .get_str("insert")
+        .map_err(|_| bad_value("insert must name a collection"))?;
+    let Some(collection) = sharded_collection(state, coll)? else {
+        return Ok(None);
+    };
+    let documents = body
+        .get_array("documents")
+        .map_err(|_| bad_value("insert requires a documents array"))?;
+    let mut values = Vec::with_capacity(documents.len());
+    for item in documents {
+        let Bson::Document(doc) = item else {
+            return Err(bad_value("insert document must be a document"));
+        };
+        values.push(bson_doc_json(doc));
+    }
+    let inserted = collection.insert_many(&values)?;
+    let mut reply = Document::new();
+    reply.insert("n", Bson::Int32(inserted.len() as i32));
+    reply.insert("ok", Bson::Double(1.0));
+    Ok(Some(reply))
+}
+
+fn sharded_aggregate_command(
+    state: &super::AppState,
+    body: &Document,
+) -> Result<Option<Document>, ApiError> {
+    let coll = body
+        .get_str("aggregate")
+        .map_err(|_| bad_value("aggregate must name a collection"))?;
+    if coll == "1" {
+        return Ok(None);
+    }
+    let Some(collection) = sharded_collection(state, coll)? else {
+        return Ok(None);
+    };
+    let pipeline = body
+        .get_array("pipeline")
+        .map_err(|_| bad_value("aggregate requires a pipeline"))?;
+    let mut stages = Vec::with_capacity(pipeline.len());
+    for stage in pipeline {
+        let Bson::Document(doc) = stage else {
+            return Err(bad_value("aggregate stage must be a document"));
+        };
+        stages.push(bson_doc_json(doc));
+    }
+    let docs = collection.aggregate(&stages)?;
+    let namespace = format!("{}.{}", database_name(body), coll);
+    Ok(Some(cursor_reply(
+        0,
+        &namespace,
+        values_to_bson(docs)?,
+        true,
+    )))
+}
+
+fn sharded_create_indexes_command(
+    state: &super::AppState,
+    body: &Document,
+) -> Result<Option<Document>, ApiError> {
+    let coll = body
+        .get_str("createIndexes")
+        .map_err(|_| bad_value("createIndexes must name a collection"))?;
+    let Some(collection) = sharded_collection(state, coll)? else {
+        return Ok(None);
+    };
+    let indexes = body
+        .get_array("indexes")
+        .map_err(|_| bad_value("createIndexes requires an indexes array"))?;
+    let mut created = Vec::new();
+    for item in indexes {
+        let Bson::Document(spec) = item else {
+            return Err(bad_value("index specification must be a document"));
+        };
+        let key = spec
+            .get_document("key")
+            .map_err(|_| bad_value("index key must be a document"))?;
+        let fields: Vec<String> = key.keys().cloned().collect();
+        let name = spec.get_str("name").unwrap_or("").to_string();
+        let unique = spec.get_bool("unique").unwrap_or(false);
+        collection.create_index(&nonodb_core::IndexSpec {
+            fields: fields.clone(),
+            name,
+            directions: Vec::new(),
+            unique,
+            sparse: spec.get_bool("sparse").unwrap_or(false),
+            partial_filter_expression: None,
+            include: Vec::new(),
+            geo: false,
+        })?;
+        created.push(Value::Array(
+            fields.into_iter().map(Value::String).collect(),
+        ));
+    }
+    let mut reply = Document::new();
+    reply.insert("createdCollectionAutomatically", Bson::Boolean(false));
+    reply.insert("numIndexesBefore", Bson::Int32(1));
+    reply.insert("numIndexesAfter", Bson::Int32(1 + created.len() as i32));
+    reply.insert("ok", Bson::Double(1.0));
+    Ok(Some(reply))
+}
+
+fn db_stats_command(state: &super::AppState) -> Result<Document, ApiError> {
+    let stats = state.store.storage_stats()?;
+    let mut reply = Document::new();
+    reply.insert("db", Bson::String("default".into()));
+    reply.insert("collections", Bson::Int32(stats.collections.len() as i32));
+    reply.insert("objects", Bson::Int64(stats.total_records as i64));
+    reply.insert("dataSize", Bson::Int64(stats.collection_bytes as i64));
+    reply.insert("storageSize", Bson::Int64(stats.collection_bytes as i64));
+    reply.insert("ok", Bson::Double(1.0));
+    Ok(reply)
+}
+
+fn coll_stats_command(state: &super::AppState, body: &Document) -> Result<Document, ApiError> {
+    let coll = body
+        .get_str("collStats")
+        .map_err(|_| bad_value("collStats must name a collection"))?;
+    let database = database_name(body);
+    let count = if state.store.is_sharded(coll)? {
+        crate::sharding::cached_sharded(state.store.env().path(), coll)?.count(&json!({}))? as i64
+    } else {
+        let rtxn = state.store.read_txn()?;
+        let count = state
+            .store
+            .collection_at(&rtxn, coll)?
+            .map(|collection| collection.count_in(&rtxn, &json!({})))
+            .transpose()?
+            .unwrap_or(0) as i64;
+        rtxn.commit().map_err(nonodb_core::Error::from)?;
+        count
+    };
+    let mut reply = Document::new();
+    reply.insert("ns", Bson::String(format!("{database}.{coll}")));
+    reply.insert("count", Bson::Int64(count));
+    reply.insert("size", Bson::Int64(0));
+    reply.insert("storageSize", Bson::Int64(0));
+    reply.insert("ok", Bson::Double(1.0));
+    Ok(reply)
+}
+
 fn sharded_mongo_command_unsupported(command: &str) -> bool {
-    !matches!(
+    matches!(
         command,
-        "hello"
-            | "isMaster"
-            | "ismaster"
-            | "ping"
-            | "buildInfo"
-            | "buildinfo"
-            | "getParameter"
-            | "connectionStatus"
-            | "saslStart"
-            | "saslContinue"
-            | "logout"
-            | "endSessions"
-            | "refreshSessions"
+        "getMore"
+            | "killCursors"
+            | "update"
+            | "delete"
+            | "findAndModify"
+            | "findandmodify"
+            | "count"
+            | "distinct"
+            | "listIndexes"
+            | "dropIndexes"
     )
 }
 

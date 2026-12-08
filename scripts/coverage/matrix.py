@@ -112,16 +112,28 @@ def classify(row: dict, result: dict, golden_row: dict | None, oracle_sealed: bo
         "case_definition_sha256": row["case_definition_sha256"],
     }
     if row["kind"] != "operation":
+        if result.get("status") == "pass":
+            return {**base, "class": "pass", "sharded_verdict": "pass",
+                    "evidence": result.get("evidence") or {"mode": "suite"},
+                    "typed_reason": None, "reason": None,
+                    "owner": None, "owner_reason": None}
         return {**base, "class": "not-run", "sharded_verdict": "not-run",
-                "evidence": "regression/performance suite or gate threshold, not a single operation",
-                "owner": None, "reason": "not an operation"}
+                "evidence": result.get("evidence") or "suite/threshold not executed",
+                "owner": row.get("owner"), "reason": "suite/threshold not executed"}
     if row.get("preset_class"):
         verdict = row.get("preset_sharded_verdict", "typed-unsupported")
+        preset_evidence = row.get("preset_evidence") or {"mode": "documented_scope_exclusion", "message": row["preset_reason"]}
+        if isinstance(preset_evidence, dict) and "mode" not in preset_evidence and "tier" in preset_evidence and preset_evidence.get("status") == "pass":
+            preset_evidence = {**preset_evidence, "mode": "measured"}
         return {**base, "class": row["preset_class"], "sharded_verdict": verdict,
-                "evidence": row.get("preset_evidence") or {"mode": "documented_scope_exclusion", "message": row["preset_reason"]},
+                "evidence": preset_evidence,
                 "typed_reason": row.get("preset_reason") if verdict != "pass" else None,
                 "reason": row.get("preset_reason"),
                 "owner": row.get("preset_owner"), "owner_reason": row.get("preset_reason")}
+    if result.get("status") == "pass" and isinstance(result.get("evidence"), dict):
+        evidence = result["evidence"]
+        if "mode" not in evidence and "tier" in evidence and evidence.get("status") == "pass":
+            evidence["mode"] = "measured"
     if result.get("status") != "pass":
         return {**base, "class": "not-run", "sharded_verdict": "not-run",
                 "evidence": f"harness result {result.get('status', 'missing')}", "owner": "instrument", "reason": "no case executed"}
@@ -139,6 +151,11 @@ def classify(row: dict, result: dict, golden_row: dict | None, oracle_sealed: bo
                     "reason": "live evidence drifted from the frozen single-store oracle"}
     mode = evidence.get("mode", "")
     if mode in {"parity", "measured"}:
+        status = evidence.get("status")
+        if isinstance(status, int) and status >= 400:
+            return {**base, "class": "fail", "sharded_verdict": "fail",
+                    "evidence": evidence, "method": mode, "owner": "instrument",
+                    "typed_reason": None, "reason": f"HTTP status {status}"}
         return {**base, "class": "pass", "sharded_verdict": "pass", "evidence": evidence,
                 "method": mode, "owner": None, "reason": None}
     if "expected_error" in mode or mode == "single_executed_sharded_guard":

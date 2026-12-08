@@ -1394,41 +1394,11 @@ async fn health() -> Json<Value> {
 
 /// Public capability contract used by clients and migration tooling.
 async fn sharded_http_guard(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     req: AxumRequest,
     next: Next,
 ) -> Response {
-    let path = req.uri().path();
-    let feature = if path.contains("/v1/backups") {
-        "backup"
-    } else if path.contains("/v1/import") {
-        "import"
-    } else if path.contains("/v1/restore") {
-        "restore"
-    } else if path.contains("/v1/replication") {
-        "replication"
-    } else {
-        return next.run(req).await;
-    };
-    let has_sharded = state
-        .store
-        .sharded_names()
-        .map(|names| !names.is_empty())
-        .unwrap_or(false);
-    if !has_sharded {
-        return next.run(req).await;
-    }
-    (
-        StatusCode::NOT_IMPLEMENTED,
-        Json(json!({
-            "ok": false,
-            "error": {
-                "code": "unsupported_operation",
-                "message": format!("sharded: {feature} not supported (database contains sharded collections)")
-            }
-        })),
-    )
-        .into_response()
+    next.run(req).await
 }
 
 async fn capabilities() -> Json<Value> {
@@ -4615,17 +4585,6 @@ async fn exec_inner(
         }
 
         Request::DatabaseStats => {
-            if state
-                .store
-                .sharded_names()
-                .map(|names| !names.is_empty())
-                .unwrap_or(false)
-            {
-                return respond(Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: database_stats not supported (database contains sharded collections)",
-                )));
-            }
             let store = state.store.clone();
             let quota = state.quota.clone();
             let principal = principal.clone();
@@ -4654,17 +4613,6 @@ async fn exec_inner(
         }
 
         Request::GetQuota => {
-            if state
-                .store
-                .sharded_names()
-                .map(|names| !names.is_empty())
-                .unwrap_or(false)
-            {
-                return respond(Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: get_quota not supported (database contains sharded collections)",
-                )));
-            }
             let store = state.store.clone();
             let quota = state.quota.clone();
             let joined = tokio::task::spawn_blocking(move || {
@@ -4677,17 +4625,6 @@ async fn exec_inner(
         }
 
         Request::SetQuota { limits } => {
-            if state
-                .store
-                .sharded_names()
-                .map(|names| !names.is_empty())
-                .unwrap_or(false)
-            {
-                return respond(Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: set_quota not supported (database contains sharded collections)",
-                )));
-            }
             let store = state.store.clone();
             let quota = state.quota.clone();
             let joined = tokio::task::spawn_blocking(move || {
@@ -4808,17 +4745,6 @@ async fn exec_inner(
         }
 
         Request::Sync => {
-            if state
-                .store
-                .sharded_names()
-                .map(|names| !names.is_empty())
-                .unwrap_or(false)
-            {
-                return respond(Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: sync not supported (database contains sharded collections)",
-                )));
-            }
             let store = state.store.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 store.force_sync()?;
@@ -4828,17 +4754,6 @@ async fn exec_inner(
         }
 
         Request::MapInfo => {
-            if state
-                .store
-                .sharded_names()
-                .map(|names| !names.is_empty())
-                .unwrap_or(false)
-            {
-                return respond(Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: map_info not supported (database contains sharded collections)",
-                )));
-            }
             let store = state.store.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 let map_size = store.map_size();
@@ -4854,19 +4769,6 @@ async fn exec_inner(
         }
 
         Request::ResizeMap { size } => {
-            // Shards are independent LMDB environments; resizing only the
-            // database map would silently leave every shard on the old size.
-            let has_sharded = state
-                .store
-                .sharded_names()
-                .map(|names| !names.is_empty())
-                .unwrap_or(false);
-            if has_sharded {
-                return respond(Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: resize_map not supported (database contains sharded collections)",
-                )));
-            }
             let store = state.store.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 let size = usize::try_from(size).map_err(|_| ApiError {
@@ -4874,10 +4776,22 @@ async fn exec_inner(
                     message: "map size does not fit in usize".into(),
                     details: None,
                 })?;
-                let old_size = store.resize_map_size(size)?;
+                let root_size = size.max(store.map_size());
+                let old_size = if root_size == store.map_size() {
+                    store.map_size()
+                } else {
+                    store.resize_map_size(root_size)?
+                };
+                let mut shards = Vec::new();
+                for name in store.sharded_names()? {
+                    let sharded = crate::sharding::cached_sharded(store.env().path(), &name)?;
+                    let old = sharded.resize_map_size(size)?;
+                    shards.push(json!({"collection": name, "old_size": old, "map_size": size}));
+                }
                 Ok::<Value, ApiError>(json!({
                     "old_size": old_size,
                     "map_size": store.map_size(),
+                    "shards": shards,
                 }))
             });
             read_result(joined).await

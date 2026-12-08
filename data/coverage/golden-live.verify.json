@@ -1,7 +1,7 @@
 {
   "artifact": "data/coverage/golden-live.json",
   "golden": "data/golden/appendix-b-single.json",
-  "golden_sha256": "66c0adf8ff07e33cf5ec6388fef1537aac2b54e68f31340357c1860fce375464",
+  "golden_sha256": "e2c1f9710d20ad5653b2113bda771faf6708be1f4a28a44f61b613064a8647fb",
   "verdict_snapshot": "data/golden/appendix-b-single.verdicts.json",
   "verdict_snapshot_sha256": "20046708de07d10a74ebf6e125dde6660cc943861d837535703b47651bbdcae8",
   "verdicts_unchanged": true,
@@ -11,6 +11,23 @@
   "checked_rows": 69,
   "parity_rows_with_single_digest": 26,
   "daemon_sha256": "f41bbf9836890d4d4f93b01d87ae6af032a04dce03c5c002862f6f3b872a5af2",
-  "drift": [],
-  "verdict": "pass"
+  "drift": [
+    {
+      "id": "s03-002",
+      "what": "baseline evidence fields"
+    },
+    {
+      "id": "s03-002",
+      "what": "single result digest"
+    },
+    {
+      "id": "s03-003",
+      "what": "baseline evidence fields"
+    },
+    {
+      "id": "s03-003",
+      "what": "single result digest"
+    }
+  ],
+  "verdict": "fail"
 }

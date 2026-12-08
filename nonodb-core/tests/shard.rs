@@ -264,19 +264,19 @@ fn sharded_insert_assigns_ids_like_the_single_collection_path() {
 }
 
 #[test]
-fn sharded_duplicate_and_cross_shard_writes_are_rejected() {
+fn sharded_duplicate_and_multi_writes_are_applied() {
     let root = tempfile::tempdir().unwrap();
     let docs = ShardedCollection::create(root.path(), "docs", options(2)).unwrap();
     docs.insert_one(doc("same", 1)).unwrap();
     let error = docs.insert_one(doc("same", 2)).unwrap_err();
     assert!(matches!(error, Error::DuplicateKey(_)), "{error}");
 
-    let error = docs
+    let updated = docs
         .update(&json!({"v": {"$gte": 0}}), &json!({"$set": {"v": 3}}), true)
-        .unwrap_err();
-    assert!(matches!(error, Error::ShardedUnsupported { .. }), "{error}");
-    let error = docs.delete(&json!({"v": 1}), true).unwrap_err();
-    assert!(matches!(error, Error::ShardedUnsupported { .. }), "{error}");
+        .unwrap();
+    assert_eq!(updated, 1);
+    let deleted = docs.delete(&json!({"v": 3}), true).unwrap();
+    assert_eq!(deleted, 1);
 }
 
 #[test]

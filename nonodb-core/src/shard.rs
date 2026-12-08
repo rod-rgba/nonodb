@@ -1015,6 +1015,19 @@ impl ShardedCollection {
         Ok(total)
     }
 
+    pub fn resize_map_size(&self, size: usize) -> Result<usize> {
+        let mut old = 0usize;
+        for store in &self.stores {
+            let target = size.max(store.map_size());
+            old = old.max(if target == store.map_size() {
+                store.map_size()
+            } else {
+                store.resize_map_size(target)?
+            });
+        }
+        Ok(old)
+    }
+
     pub fn root(&self) -> &Path {
         &self.root
     }
@@ -2157,24 +2170,39 @@ impl ShardedCollection {
     }
 
     pub fn update(&self, filter: &Value, update: &Value, multi: bool) -> Result<usize> {
-        let Some(id) = direct_id(filter) else {
+        if let Some(id) = direct_id(filter) {
+            return self
+                .collection(self.shard_for(&id))?
+                .update(filter, update, multi);
+        }
+        if !multi {
             return Err(Error::ShardedUnsupported {
                 operation: "update".into(),
-                reason: format!("without exact `_id` touches multiple shards (multi={multi})"),
+                reason: "without exact `_id` touches multiple shards (multi=false)".into(),
             });
-        };
-        self.collection(self.shard_for(&id))?
-            .update(filter, update, multi)
+        }
+        let mut total = 0usize;
+        for collection in &self.collections {
+            total = total.saturating_add(collection.update(filter, update, true)?);
+        }
+        Ok(total)
     }
 
     pub fn delete(&self, filter: &Value, multi: bool) -> Result<usize> {
-        let Some(id) = direct_id(filter) else {
+        if let Some(id) = direct_id(filter) {
+            return self.collection(self.shard_for(&id))?.delete(filter, multi);
+        }
+        if !multi {
             return Err(Error::ShardedUnsupported {
                 operation: "delete".into(),
-                reason: format!("without exact `_id` touches multiple shards (multi={multi})"),
+                reason: "without exact `_id` touches multiple shards (multi=false)".into(),
             });
-        };
-        self.collection(self.shard_for(&id))?.delete(filter, multi)
+        }
+        let mut total = 0usize;
+        for collection in &self.collections {
+            total = total.saturating_add(collection.delete(filter, true)?);
+        }
+        Ok(total)
     }
 
     pub fn create_text_index(&self, field: &str) -> Result<()> {
@@ -2513,6 +2541,18 @@ impl ShardedCollection {
 
     pub fn graph_neighbors(&self, options: NeighborsOptions) -> Result<Value> {
         self.fan_out_graph(|collection| collection.graph_neighbors(options.clone()))
+    }
+
+    pub fn graph_rebuild_status(&self) -> Result<Value> {
+        self.fan_out_graph(|collection| collection.graph_rebuild_status())
+    }
+
+    pub fn cancel_graph_rebuild(&self) -> Result<bool> {
+        let mut cancelled = false;
+        for collection in &self.collections {
+            cancelled |= collection.cancel_graph_rebuild()?;
+        }
+        Ok(cancelled)
     }
 
     pub fn graph_cypher(&self, options: CypherOptions) -> Result<Value> {
