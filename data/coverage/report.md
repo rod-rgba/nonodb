@@ -26,6 +26,20 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 | vault | 0 | 0 | 0 | 0 | 0 | 100.00% | yes |
 | wire | 1 | 1 | 0 | 0 | 1 | 100.00% | yes |
 
+All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:
+
+| surface | operations | pass | unsupported | not-run | fail |
+|---|---:|---:|---:|---:|---:|
+| api | 144 | 45 | 99 | 0 | 0 |
+| cli | 49 | 24 | 25 | 0 | 0 |
+| client | 30 | 24 | 6 | 0 | 0 |
+| cypher | 20 | 0 | 20 | 0 | 0 |
+| gui | 30 | 14 | 16 | 0 | 0 |
+| http | 30 | 14 | 16 | 0 | 0 |
+| sql | 5 | 0 | 5 | 0 | 0 |
+| vault | 7 | 0 | 7 | 0 | 0 |
+| wire | 9 | 1 | 8 | 0 | 0 |
+
 All classes: `{"not-run": 36, "pass": 66, "unsupported-by-design": 155}`; total **257**, unaccounted **0**; covered golden operations **69**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the executed single-store denominator.
 Delta against before: **0** verdict changes (none).
 

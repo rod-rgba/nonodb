@@ -107,6 +107,15 @@ def main() -> None:
         lines.append(f"| {surface} | {value['denominator']} | {value['pass']} | {value['unsupported']} | {value['fail']} | {value['covered']} | {value['coverage_percent']:.2f}% | {'yes' if value['meets_95_percent'] else 'NO'} |")
     lines += [
         "",
+        "All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:",
+        "",
+        "| surface | operations | pass | unsupported | not-run | fail |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for surface, value in after.get("surface_operations", {}).items():
+        lines.append(f"| {surface} | {value['operations']} | {value['pass']} | {value['unsupported']} | {value.get('not_run', 0)} | {value['fail']} |")
+    lines += [
+        "",
         f"All classes: `{json.dumps(after['counts'], sort_keys=True)}`; total **{after['total']}**, unaccounted **{after['unaccounted']}**; covered golden operations **{after.get('covered_golden_operations')}**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the executed single-store denominator.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",

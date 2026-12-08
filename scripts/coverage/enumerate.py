@@ -245,6 +245,10 @@ def main() -> int:
             "case_definition_sha256": hashlib.sha256(f"{doc}:{identity}".encode()).hexdigest(),
         }
 
+    cypher_doc_text = (ROOT / "docs/cypher.md").read_text()
+    doc_gds = set(re.findall(r"`(gds\.[a-zA-Z]+\.stream\(\))`", cypher_doc_text))
+    if doc_gds != set(GDS):
+        raise SystemExit(f"docs/cypher.md GDS procedure table changed: {sorted(doc_gds)} vs {sorted(GDS)}")
     sql_doc_text = (ROOT / "docs/sql.md").read_text()
     doc_statements = {
         heading.strip()
