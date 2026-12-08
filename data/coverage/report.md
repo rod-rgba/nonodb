@@ -8,7 +8,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 - Golden: `data/golden/appendix-b-single.json` sha256 `f26033aef2c242cdfd20cae6c7cb0f66f7d8704709ffa0096642a73724ae89a1`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **183** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `be94b9c5b5055bf6d38263e996f410996a5159e29fec7ca8cc60d4c2a87f5d18`.
-- 1M fixture: `data/comparable-1m` manifest sha256 `65b44bafac5a4927f69b311ba94d3b7b98e6a7ad5445b9263adfb6437f9b2444`, 1000000 documents, 10 shards, key `suffix`, storage `segment (legacy implicit)`, map_size 34359738368.
+- 1M fixture: `data/comparable-1m` manifest sha256 `3db693f6188a775be8a0dcb0d6c6314d969fcdef6a20d6b4579ff97e9f25dc3d`, 1000000 documents, 10 shards, key `suffix`, storage `segment (legacy implicit)`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.
 - The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.
 
