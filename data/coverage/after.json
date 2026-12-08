@@ -2,7 +2,7 @@
   "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "48deee82d79f2221c6bdbd4c2fac249c6e566e0adc018fa2f64af3f4d29e0d21",
+  "raw_sha256": "b819eed5f92331ca11ccc6d4218175b07ddeb93ccd19a002dce899f2b237d36e",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
@@ -19,7 +19,8 @@
     "profile": "columnar/appendix-b"
   },
   "counts": {
-    "pass": 245,
+    "not-run": 1,
+    "pass": 244,
     "unsupported-by-design": 12
   },
   "total": 257,
@@ -1368,14 +1369,6 @@
       ]
     },
     {
-      "id": "s17-003",
-      "before": "not-run",
-      "after": "pass",
-      "surfaces": [
-        "performance"
-      ]
-    },
-    {
       "id": "s17-004",
       "before": "not-run",
       "after": "pass",
@@ -1656,7 +1649,7 @@
       ]
     }
   ],
-  "delta_count": 179,
+  "delta_count": 178,
   "rows": [
     {
       "id": "gate-001",
@@ -1680,7 +1673,13 @@
         "mode": "measured",
         "path": "data/appendix-b/shard-gate-1m.json",
         "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
-        "detail": "shard parity gate status=pass"
+        "check_id": "point_p50_ms",
+        "class": "targeted",
+        "measured": 0.032,
+        "ratio": 0.091,
+        "threshold": 1.1,
+        "label": "targeted median",
+        "detail": "point_p50_ms ratio=0.091 threshold=1.1"
       },
       "typed_reason": null,
       "reason": null,
@@ -1709,7 +1708,13 @@
         "mode": "measured",
         "path": "data/appendix-b/shard-gate-1m.json",
         "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
-        "detail": "shard parity gate status=pass"
+        "check_id": "find_filter_sort_ms",
+        "class": "scatter",
+        "measured": 444.898,
+        "ratio": 0.4616,
+        "threshold": 1.25,
+        "label": "scatter/merge",
+        "detail": "find_filter_sort_ms ratio=0.4616 threshold=1.25"
       },
       "typed_reason": null,
       "reason": null,
@@ -1738,7 +1743,13 @@
         "mode": "measured",
         "path": "data/appendix-b/shard-gate-1m.json",
         "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
-        "detail": "shard parity gate status=pass"
+        "check_id": "point_p95_ms",
+        "class": "targeted",
+        "measured": 15.973,
+        "ratio": 0.9765,
+        "threshold": 1.5,
+        "label": "targeted p95",
+        "detail": "point_p95_ms ratio=0.9765 threshold=1.5"
       },
       "typed_reason": null,
       "reason": null,
@@ -1767,7 +1778,13 @@
         "mode": "measured",
         "path": "data/appendix-b/shard-gate-1m.json",
         "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
-        "detail": "shard parity gate status=pass"
+        "check_id": "point_p95_ms",
+        "class": "targeted",
+        "measured": 15.973,
+        "ratio": 0.9765,
+        "threshold": 2.0,
+        "label": "global fail band",
+        "detail": "point_p95_ms ratio=0.9765 threshold=2.0"
       },
       "typed_reason": null,
       "reason": null,
@@ -1796,7 +1813,21 @@
         "mode": "measured",
         "path": "data/appendix-b/shard-gate-1m.json",
         "sha256": "5cc197741984ce4e99451dffd3c13b7f903297cc51c4dd4e42b2d48de74b4291",
-        "detail": "shard parity gate status=pass"
+        "check_ids": [
+          "bench.run.1.exit",
+          "bench.run.2.exit",
+          "bench.run.3.exit",
+          "bench.metrics"
+        ],
+        "statuses": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "failures": [],
+        "warnings": [],
+        "detail": "checks=['bench.run.1.exit', 'bench.run.2.exit', 'bench.run.3.exit', 'bench.metrics'] failures=0 warnings=0"
       },
       "typed_reason": null,
       "reason": null,
@@ -9148,9 +9179,10 @@
       "evidence": {
         "mode": "measured",
         "command": "parity_gate.py",
-        "gate": "all metrics within configured thresholds",
-        "log": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
+        "summary": "data/appendix-b/parity-gate-summary.md",
+        "sha256": "74a47ed4c9e85c92a95cf4a24cf0c2c95eaaba1c16dd45b3ea3e1fa6058713c3",
+        "rows": 30,
+        "detail": "api rows=30 failures=0"
       },
       "typed_reason": null,
       "reason": null,
@@ -9177,10 +9209,13 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "command": "parity_gate.py",
-        "gate": "all metrics within configured thresholds",
-        "log": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
+        "command": "parity_ops_bench",
+        "log": "data/appendix-b/section15-parity-ops.log",
+        "check": "backup_reopen",
+        "measured_ratio": 0.742,
+        "threshold": 1.25,
+        "sha256": "7376b9c759c983fd2962c654ad9651df99c1214892c9774647151b3bcaf866c9",
+        "detail": "backup_reopen ratio=0.742 threshold=1.25"
       },
       "typed_reason": null,
       "reason": null,
@@ -9207,10 +9242,12 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "command": "parity_gate.py",
-        "gate": "all metrics within configured thresholds",
-        "log": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
+        "command": "mutation_matrix",
+        "summary": "data/appendix-b/parity-gate-summary.md",
+        "delete_multi_1000_ratio": 1.112,
+        "update_multi_1000_ratio": 1.101,
+        "threshold": 1.25,
+        "detail": "delete_multi_1000=1.112 update_multi_1000=1.101 threshold=1.25"
       },
       "typed_reason": null,
       "reason": null,
@@ -9237,10 +9274,10 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "command": "parity_gate.py",
-        "gate": "all metrics within configured thresholds",
-        "log": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
+        "command": "cargo test -p nonodb-core --test columnar_operations segment_exact_delete_and_deep_nested_mutation_work_after_compaction -- --exact",
+        "exact_test": "segment_exact_delete_and_deep_nested_mutation_work_after_compaction",
+        "passed": 1,
+        "detail": "deep nested set/unset and exact delete return exactly one document"
       },
       "typed_reason": null,
       "reason": null,
@@ -9267,10 +9304,12 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "command": "parity_gate.py",
-        "gate": "all metrics within configured thresholds",
-        "log": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
+        "command": "find_filter_probe",
+        "standard_rows": 100,
+        "standard_ms": 33.004,
+        "columnar_rows": 100,
+        "columnar_ms": 16.425,
+        "detail": "std rows=100 col rows=100"
       },
       "typed_reason": null,
       "reason": null,
@@ -9298,9 +9337,9 @@
       "evidence": {
         "mode": "measured",
         "command": "parity_gate.py",
-        "gate": "all metrics within configured thresholds",
-        "log": "data/appendix-b/parity-gate-final.log",
-        "sha256": "6ea8009f9654de93fe9ec725b87149447e5f6bb520426e0691b014d6fae46873"
+        "summary": "data/appendix-b/parity-gate-summary.md",
+        "failures": 0,
+        "detail": "parity gate Failures: 0"
       },
       "typed_reason": null,
       "reason": null,
@@ -9725,19 +9764,20 @@
       ],
       "matrix_id": "s17-003",
       "case_definition_sha256": "82997a854222f79fd78c58b21c8d9defa331ed516f977281c9cf49f31aac7018",
-      "class": "pass",
-      "sharded_verdict": "pass",
+      "class": "not-run",
+      "sharded_verdict": "not-run",
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 2798.415505,
         "100m_ms": null,
-        "100m_error": "timeout: request timed out"
+        "100m_error": "timeout: request timed out",
+        "owner": "T19d",
+        "reason": "100M cursor drain timed out; only the 1M side completed",
+        "detail": "1m=2798.415505 100m_error=timeout: request timed out"
       },
-      "typed_reason": null,
-      "reason": null,
       "owner": null,
-      "owner_reason": null
+      "reason": "suite/threshold not executed"
     },
     {
       "id": "s17-004",
@@ -9970,9 +10010,19 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "peak_rss_bytes": 351113216,
-        "read_bytes": 0,
-        "write_bytes": 0
+        "one_m": {
+          "exit": 0,
+          "peak_rss_bytes": 351113216,
+          "read_bytes": 0,
+          "write_bytes": 0
+        },
+        "one_hundred_m": {
+          "exit": 0,
+          "cpu_total_seconds": 5242.44,
+          "peak_rss_mb": 6440.4,
+          "wall_seconds": 763.771
+        },
+        "detail": "100m exit=0 peak_rss_mb=6440.4"
       },
       "typed_reason": null,
       "reason": null,
@@ -9999,12 +10049,11 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "oom": false,
-        "output_tail": [
-          "point p50=0.023ms p95=16.604ms n=10",
-          "find_filter_sort rows=100 ms=489.112",
-          "aggregate_group rows=1 docs=1000000 ms=42.763 p50=42.763 min=42.763 max=42.763 ns_doc=42.763 runs=1"
-        ]
+        "one_m_oom": false,
+        "one_hundred_m_oom": false,
+        "one_m_exit": 0,
+        "one_hundred_m_exit": 0,
+        "detail": "1M and 100M shard_bench both exit 0 under the memory limit"
       },
       "typed_reason": null,
       "reason": null,

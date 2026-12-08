@@ -46,6 +46,8 @@ FILES = [
     "data/coverage/replication/lookup-sharded-1m-sync.json",
     "data/coverage/replication/shard-perf-write-status-100m.json",
     "data/coverage/regression-gate.json",
+    "data/appendix-b/s17-011-resources-100m.json",
+    "data/appendix-b/parity-gate-summary.md",
     "data/coverage/cargo-shard-tests.log",
     "data/coverage/replication/failover-100m.json",
     "data/coverage/replication/failover-1m.json",

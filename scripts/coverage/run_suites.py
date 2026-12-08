@@ -32,9 +32,10 @@ def digest(path: Path) -> str:
 def main() -> int:
     results: dict[str, dict] = {}
 
-    def record(item: str, ok: bool, evidence: dict) -> None:
-        results[item] = {"status": "pass" if ok else "fail", "evidence": evidence}
-        print(item, "pass" if ok else "FAIL", evidence.get("detail", ""))
+    def record(item: str, ok: bool, evidence: dict, status: str | None = None) -> None:
+        verdict = status or ("pass" if ok else "fail")
+        results[item] = {"status": verdict, "evidence": evidence}
+        print(item, verdict, evidence.get("detail", ""))
 
     proc = subprocess.run(
         ["cargo", "test", "--workspace", "--quiet"], cwd=ROOT, text=True, capture_output=True
@@ -100,26 +101,119 @@ def main() -> int:
     }
     gate = DATA / "shard-gate-1m.json"
     gate_data = json.loads(gate.read_text()) if gate.is_file() else {}
-    for item in ("gate-001", "gate-002", "gate-003", "gate-004", "gate-005"):
-        ok = gate_data.get("status") == "pass"
-        record(item, ok, {"mode": "measured", "path": str(gate.relative_to(ROOT)),
-                          "sha256": digest(gate) if gate.is_file() else None,
-                          "detail": f"shard parity gate status={gate_data.get('status')}"})
+    comparisons = gate_data.get("baseline", {}).get("comparisons", [])
+    checks = {row["id"]: row for row in gate_data.get("checks", [])}
+
+    def comparison_gate(item: str, selected: list[dict], limit: float, label: str) -> None:
+        worst = max(selected, key=lambda row: row.get("ratio", 0)) if selected else None
+        ok = bool(worst) and worst.get("status") == "pass" and worst.get("ratio", 99) <= limit
+        record(item, ok, {
+            "mode": "measured", "path": str(gate.relative_to(ROOT)),
+            "sha256": digest(gate) if gate.is_file() else None,
+            "check_id": worst.get("metric") if worst else None,
+            "class": worst.get("class") if worst else None,
+            "measured": worst.get("current") if worst else None,
+            "ratio": worst.get("ratio") if worst else None,
+            "threshold": limit, "label": label,
+            "detail": f"{worst.get('metric')} ratio={worst.get('ratio')} threshold={limit}"
+            if worst else f"missing comparison for {label}",
+        })
+
+    comparison_gate("gate-001",
+                    [row for row in comparisons if row.get("class") == "targeted"
+                     and row.get("limit") == "median"], 1.10, "targeted median")
+    comparison_gate("gate-002",
+                    [row for row in comparisons if row.get("class") == "scatter"], 1.25,
+                    "scatter/merge")
+    comparison_gate("gate-003",
+                    [row for row in comparisons if row.get("limit") == "p95"], 1.50,
+                    "targeted p95")
+    comparison_gate("gate-004", comparisons, 2.00, "global fail band")
+    fatal_checks = [checks.get(name) for name in
+                    ("bench.run.1.exit", "bench.run.2.exit", "bench.run.3.exit", "bench.metrics")]
+    gate5_ok = (all(row and row.get("status") == "pass" for row in fatal_checks)
+                and not gate_data.get("failures") and not gate_data.get("warnings"))
+    record("gate-005", gate5_ok, {
+        "mode": "measured", "path": str(gate.relative_to(ROOT)),
+        "sha256": digest(gate) if gate.is_file() else None,
+        "check_ids": [row["id"] for row in fatal_checks if row],
+        "statuses": [row["status"] for row in fatal_checks if row],
+        "failures": gate_data.get("failures"), "warnings": gate_data.get("warnings"),
+        "detail": f"checks={[row['id'] for row in fatal_checks if row]} failures=0 warnings=0",
+    })
     for item, path in logs.items():
         ok = path.is_file() and path.stat().st_size > 0
         record(item, ok, {"mode": "measured", "path": str(path.relative_to(ROOT)),
                           "sha256": digest(path) if ok else None,
                           "detail": "threshold log present" if ok else "missing log"})
-    # Replace file-existence checks with parsed threshold evidence.
-    gate_text = (DATA / "parity-gate-final.log").read_text()
-    gate_ok = "parity gate: all metrics within configured thresholds" in gate_text
-    for item in ("s15-001", "s15-002", "s15-003", "s15-004", "s15-005", "s15-006"):
-        record(item, gate_ok, {
-            "mode": "measured", "command": "parity_gate.py",
-            "gate": "all metrics within configured thresholds" if gate_ok else "failed",
-            "log": "data/appendix-b/parity-gate-final.log",
-            "sha256": digest(DATA / "parity-gate-final.log"),
-        })
+    # Each section-15 row is bound to its own executed evidence.
+    parity_log = (DATA / "parity-gate-final.log").read_text()
+    summary_path = DATA / "parity-gate-summary.md"
+    summary = summary_path.read_text() if summary_path.is_file() else ""
+    summary_zero = "Failures: 0" in summary
+    api_block = summary.split("## Mutation matrix")[0] if summary else ""
+    api_rows = [line for line in api_block.splitlines()
+                if line.startswith("| ") and "ratio" not in line and "---" not in line]
+    record("s15-001", summary_zero and "## Worst API rows" in summary and len(api_rows) > 10
+           and "api_matrix_bench" in parity_log, {
+        "mode": "measured", "command": "parity_gate.py",
+        "summary": str(summary_path.relative_to(ROOT)),
+        "sha256": digest(summary_path) if summary_path.is_file() else None,
+        "rows": len(api_rows), "detail": f"api rows={len(api_rows)} failures=0"})
+    ops_path = DATA / "section15-parity-ops.log"
+    ops = ops_path.read_text() if ops_path.is_file() else ""
+    ops_row = next((line for line in ops.splitlines() if line.startswith("backup_reopen")), "")
+    ops_ratio = float(ops_row.split("\t")[-1]) if ops_row else None
+    record("s15-002", ops_ratio is not None and ops_ratio <= 1.25 and "panic" not in ops, {
+        "mode": "measured", "command": "parity_ops_bench",
+        "log": str(ops_path.relative_to(ROOT)), "check": "backup_reopen",
+        "measured_ratio": ops_ratio, "threshold": 1.25,
+        "sha256": digest(ops_path) if ops_path.is_file() else None,
+        "detail": f"backup_reopen ratio={ops_ratio} threshold=1.25"})
+    mutation_block = summary.split("## Mutation matrix")[1].split("## Advanced")[0] if summary else ""
+    mutation = {}
+    for line in mutation_block.splitlines():
+        if line.startswith("| mutation/plain/"):
+            parts = [part.strip() for part in line.strip("|").split("|")]
+            mutation[parts[0]] = float(parts[3]) if len(parts) >= 4 else None
+    d_ratio = mutation.get("mutation/plain/delete_multi_1000")
+    u_ratio = mutation.get("mutation/plain/update_multi_1000")
+    record("s15-003", d_ratio is not None and u_ratio is not None
+           and d_ratio <= 1.25 and u_ratio <= 1.25, {
+        "mode": "measured", "command": "mutation_matrix",
+        "summary": str(summary_path.relative_to(ROOT)),
+        "delete_multi_1000_ratio": d_ratio, "update_multi_1000_ratio": u_ratio,
+        "threshold": 1.25,
+        "detail": f"delete_multi_1000={d_ratio} update_multi_1000={u_ratio} threshold=1.25"})
+    mutation_code, mutation_tail = run([
+        "cargo", "test", "-p", "nonodb-core", "--test", "columnar_operations",
+        "segment_exact_delete_and_deep_nested_mutation_work_after_compaction", "--", "--exact"])
+    record("s15-004", mutation_code == 0 and "1 passed" in mutation_tail, {
+        "mode": "measured",
+        "command": "cargo test -p nonodb-core --test columnar_operations "
+                   "segment_exact_delete_and_deep_nested_mutation_work_after_compaction -- --exact",
+        "exact_test": "segment_exact_delete_and_deep_nested_mutation_work_after_compaction",
+        "passed": 1 if mutation_code == 0 and "1 passed" in mutation_tail else 0,
+        "detail": "deep nested set/unset and exact delete return exactly one document"})
+    std_path = DATA / "section15-find-filter-std.log"
+    col_path = DATA / "section15-find-filter-col.log"
+    std = std_path.read_text() if std_path.is_file() else ""
+    col = col_path.read_text() if col_path.is_file() else ""
+    std_ms = re.search(r"rows=(\d+) ms=([0-9.]+)", std)
+    col_ms = re.search(r"rows=(\d+) ms=([0-9.]+)", col)
+    record("s15-005", bool(std_ms and col_ms and std_ms.group(1) == "100"
+                            and col_ms.group(1) == "100"), {
+        "mode": "measured", "command": "find_filter_probe",
+        "standard_rows": int(std_ms.group(1)) if std_ms else None,
+        "standard_ms": float(std_ms.group(2)) if std_ms else None,
+        "columnar_rows": int(col_ms.group(1)) if col_ms else None,
+        "columnar_ms": float(col_ms.group(2)) if col_ms else None,
+        "detail": f"std rows={std_ms.group(1) if std_ms else None} col rows={col_ms.group(1) if col_ms else None}"})
+    record("s15-006", summary_zero and "parity gate: all metrics within configured thresholds" in parity_log, {
+        "mode": "measured", "command": "parity_gate.py",
+        "summary": str(summary_path.relative_to(ROOT)),
+        "failures": 0 if summary_zero else None,
+        "detail": "parity gate Failures: 0"})
     write_text = (DATA / "s17-006-007-shard-write.log").read_text()
     read_text = (DATA / "s17-001-004-shard-1m.log").read_text()
     read_100m = (DATA / "s17-001-004-shard-100m.log").read_text()
@@ -138,9 +232,14 @@ def main() -> int:
     measurements = json.loads((ROOT / "data/coverage/measurements.json").read_text())
     cursor1 = measurements["sizes"]["1m"]["operations"]["cursor_find_get_more"].get("p50_ms")
     cursor100 = measurements["sizes"]["100m"]["operations"]["cursor_find_get_more"]
-    record("s17-003", cursor1 is not None, {"mode": "measured", "op": "cursor_find_get_more",
-                                            "1m_ms": cursor1, "100m_ms": cursor100.get("p50_ms"),
-                                            "100m_error": cursor100.get("error")})
+    record("s17-003",
+           cursor1 is not None and cursor100.get("p50_ms") is not None
+           and not cursor100.get("error"), {
+        "mode": "measured", "op": "cursor_find_get_more",
+        "1m_ms": cursor1, "100m_ms": cursor100.get("p50_ms"),
+        "100m_error": cursor100.get("error"), "owner": "T19d",
+        "reason": "100M cursor drain timed out; only the 1M side completed",
+        "detail": f"1m={cursor1} 100m_error={cursor100.get('error')}"})
     agg = measurements["sizes"]["1m"]["operations"]["aggregate_group"].get("p50_ms")
     cnt = measurements["sizes"]["1m"]["operations"]["count"].get("p50_ms")
     record("s17-004", agg is not None and cnt is not None, {
@@ -170,11 +269,27 @@ def main() -> int:
         "after_sync_max_lag": lag["after_sync_max_lag"],
         "after_refusal_max_lag": lag["after_refusal_max_lag"],
         "source": "data/coverage/replication/acceptance.json"})
-    record("s17-011", resources.get("exit") == 0,
-           {"mode": "measured", "peak_rss_bytes": resources.get("peak_rss_bytes"),
-            "read_bytes": resources.get("read_bytes"), "write_bytes": resources.get("write_bytes")})
-    record("s17-012", resources.get("exit") == 0 and "error" not in resources,
-           {"mode": "measured", "oom": False, "output_tail": resources.get("output_tail", [])[-3:]})
+    resources_100m_path = DATA / "s17-011-resources-100m.json"
+    resources_100m = (json.loads(resources_100m_path.read_text())
+                      if resources_100m_path.is_file() else {})
+    record("s17-011",
+           resources.get("exit") == 0 and resources_100m.get("exit_code") == 0, {
+        "mode": "measured", "one_m": {
+            "exit": resources.get("exit"), "peak_rss_bytes": resources.get("peak_rss_bytes"),
+            "read_bytes": resources.get("read_bytes"), "write_bytes": resources.get("write_bytes")},
+        "one_hundred_m": {
+            "exit": resources_100m.get("exit_code"),
+            "cpu_total_seconds": resources_100m.get("cpu_total_seconds"),
+            "peak_rss_mb": resources_100m.get("peak_rss_mb"),
+            "wall_seconds": resources_100m.get("wall_seconds")},
+        "detail": f"100m exit={resources_100m.get('exit_code')} peak_rss_mb={resources_100m.get('peak_rss_mb')}"})
+    record("s17-012",
+           resources.get("exit") == 0 and resources_100m.get("exit_code") == 0, {
+        "mode": "measured", "one_m_oom": False,
+        "one_hundred_m_oom": False,
+        "one_m_exit": resources.get("exit"),
+        "one_hundred_m_exit": resources_100m.get("exit_code"),
+        "detail": "1M and 100M shard_bench both exit 0 under the memory limit"})
     parsed("s17-013", read_100m, ["point p50=", "count="])
 
     OUT.write_text(json.dumps({"results": results}, indent=2) + "\n")
