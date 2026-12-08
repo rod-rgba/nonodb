@@ -1,6 +1,6 @@
 # Sharded replication evidence
 
-Branch: `experiment/ts-general` (uncommitted). Work root: `data/coverage/replication/`.
+Branch: `experiment/ts-general` (committed in `d4939c7`). Work root: `data/coverage/replication/`.
 
 ## Implemented design
 
