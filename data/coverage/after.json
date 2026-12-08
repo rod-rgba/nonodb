@@ -2,7 +2,7 @@
   "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "bcb83be0c145605593d9464bec1cd93ca8bf08153d2f150ae5949b7b58d2b163",
+  "raw_sha256": "f9d2816174f127beeb62138fbdb3bbef39f15a40bde1fa47a681eec08653b56f",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
@@ -115,8 +115,8 @@
   "surface_operations": {
     "api": {
       "operations": 144,
-      "pass": 139,
-      "unsupported": 5,
+      "pass": 140,
+      "unsupported": 4,
       "not_run": 0,
       "fail": 0
     },
@@ -129,8 +129,8 @@
     },
     "client": {
       "operations": 30,
-      "pass": 28,
-      "unsupported": 2,
+      "pass": 29,
+      "unsupported": 1,
       "not_run": 0,
       "fail": 0
     },
@@ -171,8 +171,8 @@
     },
     "wire": {
       "operations": 9,
-      "pass": 9,
-      "unsupported": 0,
+      "pass": 8,
+      "unsupported": 1,
       "not_run": 0,
       "fail": 0
     }
@@ -242,6 +242,15 @@
       "after": "pass",
       "surfaces": [
         "api"
+      ]
+    },
+    {
+      "id": "s02-005",
+      "before": "unsupported-by-design",
+      "after": "pass",
+      "surfaces": [
+        "api",
+        "client"
       ]
     },
     {
@@ -1049,14 +1058,6 @@
     },
     {
       "id": "s13-008",
-      "before": "unsupported-by-design",
-      "after": "pass",
-      "surfaces": [
-        "wire"
-      ]
-    },
-    {
-      "id": "s13-009",
       "before": "unsupported-by-design",
       "after": "pass",
       "surfaces": [
@@ -1880,7 +1881,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-3287000-1796755949171"
+            "_id": "mut-insert-3386004-1796760110750"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -1931,8 +1932,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-3287000-1796755949171-1",
-                "mut-many-3287000-1796755949171-2"
+                "mut-many-3386004-1796760110750-1",
+                "mut-many-3386004-1796760110750-2"
               ]
             }
           }
@@ -2527,18 +2528,15 @@
       ],
       "matrix_id": "s02-005",
       "case_definition_sha256": "59228e88c42d0e96e6cd770b1dfb2ce0b797a007d11f743a03e2095c3288a992",
-      "class": "unsupported-by-design",
-      "sharded_verdict": "typed-unsupported",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
-        "mode": "expected_error",
-        "op": "cursor_aggregate",
-        "code": "unsupported_operation",
-        "message": "sharded: cursor_aggregate not supported (aggregate_cursor_needs_catalog_resume_token)"
+        "mode": "parity",
+        "rows": 50
       },
-      "typed_reason": "aggregate_cursor_needs_catalog_resume_token",
-      "reason": "sharded: cursor_aggregate not supported (aggregate_cursor_needs_catalog_resume_token)",
-      "owner": "T5",
-      "owner_reason": "catalog-resumable aggregate cursors are owned by T5"
+      "method": "parity",
+      "owner": null,
+      "reason": null
     },
     {
       "id": "s02-006",
@@ -2730,7 +2728,7 @@
           ]
         },
         "single_sha256": "3782d8246024fd427189179c7a331e061618c43769fabe7adc97913902151939",
-        "sharded_sha256": "cde5533c1e473dff5867488fc9be33010306c3ecc8a253d3176bbc19f1cb9101"
+        "sharded_sha256": "c390f1a29971332dd7428467c7f145a043eb0d103d09842afc9736f43265a4d6"
       },
       "method": "parity",
       "owner": null,
@@ -8169,7 +8167,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796755950080"
+        "id": "wire-1796760111717"
       },
       "method": "measured",
       "owner": null,
@@ -8400,16 +8398,18 @@
       ],
       "matrix_id": "s13-009",
       "case_definition_sha256": "0d6cfdb9f4cd8b78160fa0e82bbc24d5215ac355234082a0f88daff2cf7af416",
-      "class": "pass",
-      "sharded_verdict": "pass",
+      "class": "unsupported-by-design",
+      "sharded_verdict": "typed-unsupported",
       "evidence": {
-        "mode": "measured",
+        "mode": "mongo_expected_error",
         "command": "commitTransaction",
+        "message": "sharded: commitTransaction is not supported (cross-shard wire transactions are not supported)",
         "explicit_error": "no such command: 'commitTransaction', full error: {'ok': 0.0, 'errmsg': \"no such command: 'commitTransaction'\", 'code': 59, 'codeName': 'CommandNotFound'}"
       },
-      "method": "measured",
-      "owner": null,
-      "reason": null
+      "typed_reason": "cross-shard wire transactions are not supported",
+      "reason": "sharded: commitTransaction is not supported (cross-shard wire transactions are not supported)",
+      "owner": "T10",
+      "owner_reason": "cross-shard wire-command coordination is owned by T10"
     },
     {
       "id": "s14-001",
@@ -9211,7 +9211,7 @@
           ]
         },
         "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
-        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
+        "sharded_sha256": "b993a17ffa9d9f3de05fbe33b07b198752bba8adb3201f99f6f94181f818d0c8"
       },
       "method": "parity",
       "owner": null,
@@ -10071,12 +10071,11 @@
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 2798.415505,
-        "100m_ms": null,
-        "100m_status": "not_measured",
-        "100m_error": "timeout: request timed out",
-        "owner": "T19d",
-        "reason": "1M cursor measured; 100M cursor exceeded the 600 s request limit",
-        "detail": "1m=2798.415505 100m_status=not_measured error=timeout: request timed out"
+        "100m_ms": 117.764,
+        "100m_rows": 500,
+        "100m_filter": "_id $in 500 sampled ids",
+        "source": "data/coverage/replication/cursor-100m.json",
+        "detail": "1m=2798.415505 100m=117.764 rows=500"
       },
       "typed_reason": null,
       "reason": null,
@@ -10105,7 +10104,9 @@
         "mode": "measured",
         "count_1m_ms": 0.710344,
         "aggregate_1m_ms": 2.156453,
-        "aggregate_100m_error": "timeout: request timed out"
+        "aggregate_100m_ms": 325.69,
+        "aggregate_100m_rows": 4,
+        "source": "data/appendix-b/s17-001-004-shard-100m.log"
       },
       "typed_reason": null,
       "reason": null,

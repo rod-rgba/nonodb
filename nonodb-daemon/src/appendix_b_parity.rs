@@ -419,7 +419,7 @@ fn appendix_b_unsupported_table_returns_exact_typed_error_prefix() {
     crate::sharding::create_sharded(&store, "docs", &plan, Default::default()).unwrap();
     let catalog = store.sharded_catalog("docs").unwrap().unwrap();
 
-    let unsupported = ["cursor_aggregate", "watch"];
+    let unsupported = ["watch"];
     for op in unsupported {
         assert!(unsupported_for_op(op).is_some(), "{op} must be guarded");
         let error = unsupported_op_error(op, &catalog);

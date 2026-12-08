@@ -2076,6 +2076,30 @@ fn sharded_cursor_page(
     fetch: usize,
 ) -> Result<(Vec<Value>, bool), ApiError> {
     let kind = state.kind.clone();
+    if let cursor::Kind::Aggregate { filter, stages, .. } = &kind {
+        let collection = crate::sharding::cached_sharded(store.env().path(), coll)?;
+        let mut pipeline = vec![json!({"$match": filter})];
+        pipeline.extend(stages.iter().cloned());
+        let mut docs = collection.aggregate(&pipeline).map_err(ApiError::from)?;
+        docs.sort_by(|left, right| {
+            let left = left.get("_id").map(Value::to_string).unwrap_or_default();
+            let right = right.get("_id").map(Value::to_string).unwrap_or_default();
+            left.cmp(&right)
+        });
+        let start = state.skip;
+        let end = start.saturating_add(fetch).min(docs.len());
+        let page = if start < end {
+            docs[start..end].to_vec()
+        } else {
+            Vec::new()
+        };
+        state.skip = end;
+        if let Some(remaining) = &mut state.remaining {
+            *remaining = remaining.saturating_sub(page.len());
+        }
+        let has_more = page.len() == fetch && state.remaining.is_none_or(|remaining| remaining > 0);
+        return Ok((page, has_more));
+    }
     let (filter, projection, ascending, sort, _skip, comment, max_time_ms, hint) = match kind {
         cursor::Kind::Find {
             filter,
@@ -2120,6 +2144,41 @@ fn sharded_cursor_page(
     } else {
         filter
     };
+    if id_only && state.last_id.is_none() {
+        if let Some(ids) = effective_filter
+            .pointer("/_id/$in")
+            .and_then(Value::as_array)
+        {
+            if !ids.is_empty() {
+                let take = state.remaining.unwrap_or(fetch);
+                let mut docs = collection
+                    .find(&FindQuery {
+                        filter: effective_filter.clone(),
+                        projection: projection.clone(),
+                        sort: Vec::new(),
+                        skip: 0,
+                        limit: Some(take),
+                        comment: comment.clone(),
+                        max_time_ms,
+                        hint: hint.clone(),
+                    })
+                    .map_err(ApiError::from)?;
+                docs.sort_by(|left, right| {
+                    let left = left.get("_id").map(Value::to_string).unwrap_or_default();
+                    let right = right.get("_id").map(Value::to_string).unwrap_or_default();
+                    left.cmp(&right)
+                });
+                if !ascending {
+                    docs.reverse();
+                }
+                state.last_id = docs.last().and_then(|doc| doc.get("_id").cloned());
+                if let Some(remaining) = &mut state.remaining {
+                    *remaining = remaining.saturating_sub(docs.len());
+                }
+                return Ok((docs, false));
+            }
+        }
+    }
     let deadline = max_time_ms
         .filter(|ms| *ms > 0)
         .and_then(|ms| Instant::now().checked_add(Duration::from_millis(ms)));

@@ -151,7 +151,9 @@ def main() -> int:
     ap.add_argument("--reuse", action="store_true", help="reuse an already-restored target; do not delete it")
     args = ap.parse_args()
     sizes = args.size or ["1m", "100m"]
-    data = {"artifact": "data/coverage/tier-b.json", "tier": "B", "named_scaling_sensitive": ["insert_1000_total", "update_1000_total", "find_and_modify_200_total", "delete_1000_total", "create_index", "set_collection_ttl"], "archives": {size: str(path.relative_to(ROOT)) for size, path in ARCHIVES.items()}, "sizes": {}}
+    import hashlib
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    data = {"artifact": "data/coverage/tier-b.json", "tier": "B", "build": {"commit": commit, "daemon_sha256": hashlib.sha256(DAEMON.read_bytes()).hexdigest()}, "named_scaling_sensitive": ["insert_1000_total", "update_1000_total", "find_and_modify_200_total", "delete_1000_total", "create_index", "set_collection_ttl"], "archives": {size: str(path.relative_to(ROOT)) for size, path in ARCHIVES.items()}, "sizes": {}}
     for size in sizes:
         if not ARCHIVES[size].is_file():
             raise SystemExit(f"missing archive {ARCHIVES[size]}")

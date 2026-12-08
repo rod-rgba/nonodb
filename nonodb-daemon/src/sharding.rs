@@ -189,12 +189,9 @@ pub struct UnsupportedSpec {
 /// create validation that is explicitly handled elsewhere.
 pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
     let spec = match op {
-        // A shard-scoped stream/aggregate cursor cannot produce a global resume
-        // token or a single global event order without a coordinator.
-        "cursor_aggregate" => UnsupportedSpec {
-            group: "cursors",
-            reason: "aggregate_cursor_needs_catalog_resume_token",
-        },
+        // A shard-scoped stream cursor cannot produce a single global event
+        // order without a coordinator. Aggregate cursors are materialized per
+        // page and do not need a cross-shard resume token.
         "watch" => UnsupportedSpec {
             group: "events",
             reason: "no_global_sequence",
@@ -1620,7 +1617,7 @@ mod tests {
     fn p0_unsupported_matrix_has_one_assertion_per_group() {
         // Keep this list aligned with the contract table. Adding a new group
         // without a test is a deliberate review failure.
-        let cases = [("cursor_aggregate", "cursors"), ("watch", "events")];
+        let cases = [("watch", "events")];
         for (op, group) in cases {
             let found = spec(op);
             assert_eq!(found.group, group, "op {op}");

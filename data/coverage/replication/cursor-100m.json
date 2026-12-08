@@ -1,0 +1,10 @@
+{
+  "dataset": "data/shard-perf-write",
+  "rows": 100000045,
+  "filter": "_id $in 500 sampled ids",
+  "find_ms": 14.445,
+  "cursor_ms": 117.764,
+  "drained": 500,
+  "batch_size": 100,
+  "limit": 500
+}

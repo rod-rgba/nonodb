@@ -232,18 +232,25 @@ def main() -> int:
     measurements = json.loads((ROOT / "data/coverage/measurements.json").read_text())
     cursor1 = measurements["sizes"]["1m"]["operations"]["cursor_find_get_more"].get("p50_ms")
     cursor100 = measurements["sizes"]["100m"]["operations"]["cursor_find_get_more"]
-    record("s17-003", cursor1 is not None, {
+    cursor_drill_path = ROOT / "data/coverage/replication/cursor-100m.json"
+    cursor_drill = (json.loads(cursor_drill_path.read_text())
+                    if cursor_drill_path.is_file() else {})
+    record("s17-003",
+           cursor1 is not None and cursor_drill.get("drained") == 500, {
         "mode": "measured", "op": "cursor_find_get_more",
-        "1m_ms": cursor1, "100m_ms": cursor100.get("p50_ms"),
-        "100m_status": "not_measured", "100m_error": cursor100.get("error"),
-        "owner": "T19d",
-        "reason": "1M cursor measured; 100M cursor exceeded the 600 s request limit",
-        "detail": f"1m={cursor1} 100m_status=not_measured error={cursor100.get('error')}"})
+        "1m_ms": cursor1, "100m_ms": cursor_drill.get("cursor_ms"),
+        "100m_rows": cursor_drill.get("drained"), "100m_filter": cursor_drill.get("filter"),
+        "source": "data/coverage/replication/cursor-100m.json",
+        "detail": f"1m={cursor1} 100m={cursor_drill.get('cursor_ms')} rows={cursor_drill.get('drained')}"})
     agg = measurements["sizes"]["1m"]["operations"]["aggregate_group"].get("p50_ms")
     cnt = measurements["sizes"]["1m"]["operations"]["count"].get("p50_ms")
-    record("s17-004", agg is not None and cnt is not None, {
+    agg100_match = re.search(r"aggregate_group rows=(\d+) docs=(\d+) ms=([0-9.]+)", read_100m)
+    agg100 = float(agg100_match.group(3)) if agg100_match else None
+    record("s17-004", agg is not None and cnt is not None and agg100 is not None, {
         "mode": "measured", "count_1m_ms": cnt, "aggregate_1m_ms": agg,
-        "aggregate_100m_error": measurements["sizes"]["100m"]["operations"]["aggregate_group"].get("error")})
+        "aggregate_100m_ms": agg100,
+        "aggregate_100m_rows": int(agg100_match.group(1)) if agg100_match else None,
+        "source": "data/appendix-b/s17-001-004-shard-100m.log"})
     parsed("s17-005", write_text, ["write_insert_single p50=", "write_insert_many docs="])
     parsed("s17-006", write_text, ["write_delete_multi docs=", "write_update_multi docs="])
     record("s17-006", ("error=" not in write_text) and all(

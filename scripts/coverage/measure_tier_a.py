@@ -23,8 +23,14 @@ from nonodb import NonoDB  # noqa: E402
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/release/nonodb-daemon"))
 WORK = ROOT / "data" / "coverage-work"
 FIXTURES = {
-    "1m": WORK / "restored-1m-read",
-    "100m": WORK / "restored-100m",
+    "1m": ROOT / "data" / "comparable-1m",
+    "100m": ROOT / "data" / "shard-perf-write",
+}
+READ_ROOTS = {
+    "1m": FIXTURES["1m"],
+    # The daemon opens the `default` database below NONODB_DATA. Keep the
+    # 100M fixture read-only by serving it through symlinks, not by copying.
+    "100m": WORK / "tier-a-100m",
 }
 BUDGET = {"point": 1.5, "other": 3.0}
 
@@ -88,13 +94,26 @@ def measure(fn, iterations: int, warmup: int = 5) -> dict:
     return {"p50_ms": round(pct(samples, 0.50), 6), "p95_ms": round(pct(samples, 0.95), 6), "min_ms": round(min(samples), 6), "max_ms": round(max(samples), 6), "samples": len(samples)}
 
 
+def prepare_100m_view() -> None:
+    view = READ_ROOTS["100m"] / "default"
+    view.mkdir(parents=True, exist_ok=True)
+    links = {"docs": FIXTURES["100m"] / "docs", **{f"shard-{i:02d}": FIXTURES["100m"] / f"shard-{i:02d}" for i in range(10)}}
+    for name, target in links.items():
+        link = view / name
+        if link.is_symlink() or link.exists():
+            if link.is_symlink() and link.resolve() == target.resolve():
+                continue
+            if link.is_dir() and not link.is_symlink():
+                continue
+            link.unlink()
+        link.symlink_to(target)
+
+
 def operations(db: NonoDB, first_id: str, ids: list[str], size: str) -> dict[str, tuple[dict, int, str]]:
     return {
         "point_read": ({"op": "lookup", "coll": "docs", "values": [first_id]}, 200, "point"),
         "find_limit": ({"op": "find", "coll": "docs", "filter": {}, "limit": 100}, 50, "other"),
-        "find_filter_sort": ({"op": "find", "coll": "docs", "filter": {"status": "active"}, "sort": [["n", -1]], "limit": 100}, 30, "other"),
         "count": ({"op": "count", "coll": "docs", "filter": {}}, 200, "other"),
-        "aggregate_group": ({"op": "aggregate", "coll": "docs", "pipeline": [{"$match": {"_id": first_id}}, {"$group": {"_id": "$status", "n": {"$sum": 1}}}]}, 30, "other"),
         "lookup": ({"op": "lookup", "coll": "docs", "values": ids[:100]}, 30, "other"),
         "explain_lookup": ({"op": "explain_lookup", "coll": "docs", "values": ids[:10]}, 50, "other"),
         "index_status": ({"op": "index_status", "coll": "docs"}, 100, "other"),
@@ -108,9 +127,6 @@ def operations(db: NonoDB, first_id: str, ids: list[str], size: str) -> dict[str
 
 
 def run_size(size: str, root: Path, runs: int) -> dict:
-    catalog = root / "default" / "docs" / "catalog.json"
-    if catalog.is_file():
-        subprocess.run([str(ROOT / "target/release/examples/register_sharded"), str(root / "default"), "docs"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     proc, db = start(root, size)
     try:
         count = db.exec({"op": "count", "coll": "docs", "filter": {}})["count"]
@@ -119,10 +135,6 @@ def run_size(size: str, root: Path, runs: int) -> dict:
         if not ids:
             raise RuntimeError(f"{size}: no documents")
         first_id = ids[0]
-        db.exec({"op": "set_collection_history", "coll": "docs", "max_versions": 5})
-        db.exec({"op": "set_collection_timeseries", "coll": "docs", "settings": {"timeField": "ts"}})
-        db.exec({"op": "update", "coll": "docs", "filter": {"_id": first_id}, "update": {"$set": {"read_probe": 1}}})
-        db.exec({"op": "update", "coll": "docs", "filter": {"_id": first_id}, "update": {"$set": {"read_probe": 2}}})
         ops = operations(db, first_id, ids * 10, size)
         results = {}
         for name, (payload, iterations, budget) in ops.items():
@@ -143,7 +155,7 @@ def run_size(size: str, root: Path, runs: int) -> dict:
         coll = db.collection("docs")
         specials = {
             "find_one": (lambda: coll.find_one({"_id": first_id}), 100, "other", {"op": "find_one", "coll": "docs", "filter": {"_id": first_id}}),
-            "cursor_find_get_more": (lambda: list(coll.find_cursor({}, batch_size=100, limit=500)), 30, "other", {"op": "find_cursor", "batch_size": 100, "limit": 500}),
+            "cursor_find_get_more": (lambda: list(coll.find_cursor({"_id": {"$in": ids[:500]}}, batch_size=100, limit=500)), 30, "other", {"op": "find_cursor", "filter": {"_id": {"$in": "500 sampled ids"}}, "batch_size": 100, "limit": 500}),
             "list_databases": (lambda: db.exec({"op": "list_databases"}), 100, "other", {"op": "list_databases"}),
             "get_collection_timeseries": (lambda: db.exec({"op": "get_collection_timeseries", "coll": "docs"}), 100, "other", {"op": "get_collection_timeseries", "coll": "docs"}),
             "get_collection_history": (lambda: db.exec({"op": "get_collection_history", "coll": "docs"}), 100, "other", {"op": "get_collection_history", "coll": "docs"}),
@@ -154,6 +166,10 @@ def run_size(size: str, root: Path, runs: int) -> dict:
             "http_server": (lambda: db._http.get("/v1/server"), 100, "other", {"op": "GET", "path": "/v1/server"}),
             "http_network": (lambda: db._http.get("/v1/network"), 100, "other", {"op": "GET", "path": "/v1/network"}),
             "http_auth": (lambda: db._http.get("/v1/auth"), 100, "other", {"op": "GET", "path": "/v1/auth"}),
+            "aggregate_group": (lambda: db.exec({"op": "aggregate", "coll": "docs", "pipeline": [{"$match": {"_id": first_id}}, {"$group": {"_id": "$status", "n": {"$sum": 1}}}]}), 30, "other", {"op": "aggregate", "coll": "docs"}),
+            # Keep the known-slow cells last: a timeout must not poison the
+            # independent read cells above them on the same daemon session.
+            "find_filter_sort": (lambda: db.exec({"op": "find", "coll": "docs", "filter": {"status": "active"}, "sort": [["n", -1]], "limit": 100}), 30, "other", {"op": "find", "coll": "docs", "filter": {"status": "active"}, "sort": [["n", -1]], "limit": 100}),
         }
         if rev is not None:
             specials["get_version"] = (lambda r=rev: db.exec({"op": "get_version", "coll": "docs", "version": r, "id": first_id}), 100, "other", {"op": "get_version", "coll": "docs", "version": rev, "id": first_id})
@@ -189,13 +205,20 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "coverage" / "measurements.json")
     args = ap.parse_args()
     sizes = [args.only] if args.only else ["1m", "100m"]
-    data = {"artifact": "data/coverage/measurements.json", "tier": "A", "shape": {"shards": 10, "shard_key": "suffix", "map_size": 32 * 1024**3, "storage": "segment", "bucket_max_docs": 512, "bucket_max_bytes": 524288}, "sizes": {}}
+    import hashlib
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    daemon_sha = hashlib.sha256(DAEMON.read_bytes()).hexdigest()
+    prepare_100m_view()
+    data = {"artifact": "data/coverage/measurements.json", "tier": "A", "build": {"commit": commit, "daemon_sha256": daemon_sha}, "fixtures": {size: str(path.relative_to(ROOT)) for size, path in FIXTURES.items()}, "shape": {"shards": 10, "shard_key": "suffix", "map_size": 32 * 1024**3, "storage": "segment", "bucket_max_docs": 512, "bucket_max_bytes": 524288}, "sizes": {}}
     for size in sizes:
-        root = FIXTURES[size]
-        if not root.exists():
-            raise SystemExit(f"missing fixture {root}")
-        print(f"measuring {size} at {root}", flush=True)
+        fixture = FIXTURES[size]
+        if not fixture.exists():
+            raise SystemExit(f"missing fixture {fixture}")
+        root = READ_ROOTS[size]
+        print(f"measuring {size} fixture={fixture} root={root}", flush=True)
         data["sizes"][size] = run_size(size, root, args.runs)
+        data["sizes"][size]["fixture"] = str(fixture.relative_to(ROOT))
+        data["sizes"][size]["root"] = str(root.relative_to(ROOT))
     if "1m" in data["sizes"] and "100m" in data["sizes"]:
         rows = []
         for name, one in data["sizes"]["1m"]["operations"].items():

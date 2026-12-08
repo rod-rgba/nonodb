@@ -1,31 +1,25 @@
 {
   "artifact": "data/coverage/measure-wire.json",
   "tier": "A",
+  "build": {
+    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+  },
   "sizes": {
     "1m": {
-      "root": "data/coverage-work/restored-1m-read",
+      "root": "data/comparable-1m",
       "documents": 1000000,
-      "runs": 3,
+      "runs": 1,
       "operations": {
         "wire_hello_buildInfo_getParameter": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.136787,
-          "p95_ms": 0.284238,
+          "p50_ms": 0.135549,
+          "p95_ms": 0.853582,
           "runs": [
             {
-              "p50_ms": 0.16569966666666666,
-              "p95_ms": 1.4197676666666668,
-              "samples": 20
-            },
-            {
-              "p50_ms": 0.13678733333333334,
-              "p95_ms": 0.28423766666666667,
-              "samples": 20
-            },
-            {
-              "p50_ms": 0.12483633333333333,
-              "p95_ms": 0.20243966666666668,
+              "p50_ms": 0.13554866666666668,
+              "p95_ms": 0.853582,
               "samples": 20
             }
           ],
@@ -42,29 +36,19 @@
       }
     },
     "100m": {
-      "root": "data/coverage-work/restored-100m",
+      "root": "data/coverage-work/tier-a-100m",
       "documents": 100000045,
-      "runs": 3,
+      "runs": 1,
       "operations": {
         "wire_hello_buildInfo_getParameter": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.151277,
-          "p95_ms": 0.238312,
+          "p50_ms": 0.122207,
+          "p95_ms": 0.511448,
           "runs": [
             {
-              "p50_ms": 0.19631266666666666,
-              "p95_ms": 0.541042,
-              "samples": 20
-            },
-            {
-              "p50_ms": 0.151277,
-              "p95_ms": 0.23831233333333335,
-              "samples": 20
-            },
-            {
-              "p50_ms": 0.123253,
-              "p95_ms": 0.19034600000000002,
+              "p50_ms": 0.122207,
+              "p95_ms": 0.5114483333333334,
               "samples": 20
             }
           ],

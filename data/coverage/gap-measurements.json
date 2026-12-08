@@ -1,0 +1,797 @@
+{
+  "artifact": "data/coverage/gap-measurements.json",
+  "build": {
+    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+  },
+  "sizes": {
+    "1m": {
+      "root": "data/comparable-1m",
+      "fixture": "data/comparable-1m",
+      "documents": 1000000,
+      "operations": {
+        "s01-003": {
+          "kind": "read",
+          "p50_ms": 1.197568,
+          "p95_ms": 5.623565,
+          "runs": [
+            {
+              "p50_ms": 1.197568,
+              "p95_ms": 5.623565
+            }
+          ],
+          "iterations": 20
+        },
+        "s01-004": {
+          "kind": "read",
+          "p50_ms": 0.78127,
+          "p95_ms": 0.905616,
+          "runs": [
+            {
+              "p50_ms": 0.78127,
+              "p95_ms": 0.905616
+            }
+          ],
+          "iterations": 50
+        },
+        "s01-008": {
+          "kind": "read",
+          "p50_ms": 110.819958,
+          "p95_ms": 122.109843,
+          "runs": [
+            {
+              "p50_ms": 110.819958,
+              "p95_ms": 122.109843
+            }
+          ],
+          "iterations": 100
+        },
+        "s02-001": {
+          "kind": "read",
+          "p50_ms": 1.606288,
+          "p95_ms": 2.159251,
+          "runs": [
+            {
+              "p50_ms": 1.606288,
+              "p95_ms": 2.159251
+            }
+          ],
+          "iterations": 20
+        },
+        "s02-002": {
+          "kind": "read",
+          "p50_ms": 0.753909,
+          "p95_ms": 1.301967,
+          "runs": [
+            {
+              "p50_ms": 0.753909,
+              "p95_ms": 1.301967
+            }
+          ],
+          "iterations": 20
+        },
+        "s02-004": {
+          "kind": "read",
+          "p50_ms": 17.222716,
+          "p95_ms": 26.740065,
+          "runs": [
+            {
+              "p50_ms": 17.222716,
+              "p95_ms": 26.740065
+            }
+          ],
+          "iterations": 5
+        },
+        "s02-006": {
+          "kind": "read",
+          "p50_ms": 17.081506,
+          "p95_ms": 17.737699,
+          "runs": [
+            {
+              "p50_ms": 17.081506,
+              "p95_ms": 17.737699
+            }
+          ],
+          "iterations": 5
+        },
+        "s02-007": {
+          "kind": "read",
+          "p50_ms": 2.339757,
+          "p95_ms": 2.390082,
+          "runs": [
+            {
+              "p50_ms": 2.339757,
+              "p95_ms": 2.390082
+            }
+          ],
+          "iterations": 10
+        },
+        "s03-001": {
+          "kind": "read",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "group_sidecar_not_materialized: group spec not materialized: filtered `$match` + `$group` cannot use the unfiltered materialized sidecar; remove the filter, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan"
+        },
+        "s04-008": {
+          "kind": "read",
+          "p50_ms": 0.691414,
+          "p95_ms": 0.854315,
+          "runs": [
+            {
+              "p50_ms": 0.691414,
+              "p95_ms": 0.854315
+            }
+          ],
+          "iterations": 50
+        },
+        "s06-001": {
+          "kind": "read",
+          "p50_ms": 0.651992,
+          "p95_ms": 0.759246,
+          "runs": [
+            {
+              "p50_ms": 0.651992,
+              "p95_ms": 0.759246
+            }
+          ],
+          "iterations": 50
+        },
+        "s06-004": {
+          "kind": "read",
+          "p50_ms": 0.647209,
+          "p95_ms": 0.758564,
+          "runs": [
+            {
+              "p50_ms": 0.647209,
+              "p95_ms": 0.758564
+            }
+          ],
+          "iterations": 50
+        },
+        "s07-002": {
+          "kind": "read",
+          "p50_ms": 0.73636,
+          "p95_ms": 0.88481,
+          "runs": [
+            {
+              "p50_ms": 0.73636,
+              "p95_ms": 0.88481
+            }
+          ],
+          "iterations": 50
+        },
+        "s07-012": {
+          "kind": "read",
+          "p50_ms": 0.854391,
+          "p95_ms": 1.229561,
+          "runs": [
+            {
+              "p50_ms": 0.854391,
+              "p95_ms": 1.229561
+            }
+          ],
+          "iterations": 50
+        },
+        "s10-001": {
+          "kind": "read",
+          "p50_ms": 0.818492,
+          "p95_ms": 1.117551,
+          "runs": [
+            {
+              "p50_ms": 0.818492,
+              "p95_ms": 1.117551
+            }
+          ],
+          "iterations": 50
+        },
+        "s10-007": {
+          "kind": "read",
+          "p50_ms": 0.741929,
+          "p95_ms": 0.978206,
+          "runs": [
+            {
+              "p50_ms": 0.741929,
+              "p95_ms": 0.978206
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-001": {
+          "kind": "http",
+          "p50_ms": 0.477189,
+          "p95_ms": 0.50902,
+          "runs": [
+            {
+              "p50_ms": 0.477189,
+              "p95_ms": 0.50902
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-002": {
+          "kind": "http",
+          "p50_ms": 0.832857,
+          "p95_ms": 0.959818,
+          "runs": [
+            {
+              "p50_ms": 0.832857,
+              "p95_ms": 0.959818
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-003": {
+          "kind": "http",
+          "p50_ms": 0.548436,
+          "p95_ms": 0.703663,
+          "runs": [
+            {
+              "p50_ms": 0.548436,
+              "p95_ms": 0.703663
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-004": {
+          "kind": "http",
+          "p50_ms": 0.487643,
+          "p95_ms": 0.587632,
+          "runs": [
+            {
+              "p50_ms": 0.487643,
+              "p95_ms": 0.587632
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-005": {
+          "kind": "http",
+          "p50_ms": 4.932152,
+          "p95_ms": 5.170631,
+          "runs": [
+            {
+              "p50_ms": 4.932152,
+              "p95_ms": 5.170631
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-006": {
+          "kind": "http",
+          "p50_ms": 0.636328,
+          "p95_ms": 0.799824,
+          "runs": [
+            {
+              "p50_ms": 0.636328,
+              "p95_ms": 0.799824
+            }
+          ],
+          "iterations": 50
+        },
+        "s14-001": {
+          "kind": "http",
+          "p50_ms": 0.671656,
+          "p95_ms": 0.764679,
+          "runs": [
+            {
+              "p50_ms": 0.671656,
+              "p95_ms": 0.764679
+            }
+          ],
+          "iterations": 50
+        },
+        "s14-015": {
+          "kind": "http",
+          "p50_ms": 4.967611,
+          "p95_ms": 5.131428,
+          "runs": [
+            {
+              "p50_ms": 4.967611,
+              "p95_ms": 5.131428
+            }
+          ],
+          "iterations": 50
+        },
+        "s14-016": {
+          "kind": "http",
+          "p50_ms": 0.518751,
+          "p95_ms": 0.771576,
+          "runs": [
+            {
+              "p50_ms": 0.518751,
+              "p95_ms": 0.771576
+            }
+          ],
+          "iterations": 50
+        },
+        "s01-001": {
+          "kind": "write",
+          "p50_ms": 1.618506,
+          "p95_ms": 2.012458,
+          "runs": [
+            {
+              "p50_ms": 1.618506,
+              "p95_ms": 2.012458
+            }
+          ],
+          "iterations": 20
+        },
+        "s01-002": {
+          "kind": "write",
+          "p50_ms": 2.743557,
+          "p95_ms": 3.23666,
+          "runs": [
+            {
+              "p50_ms": 2.743557,
+              "p95_ms": 3.23666
+            }
+          ],
+          "iterations": 20
+        },
+        "s01-005": {
+          "kind": "write",
+          "p50_ms": 1.551289,
+          "p95_ms": 2.051155,
+          "runs": [
+            {
+              "p50_ms": 1.551289,
+              "p95_ms": 2.051155
+            }
+          ],
+          "iterations": 20
+        },
+        "s01-006": {
+          "kind": "write",
+          "p50_ms": 1.5387,
+          "p95_ms": 2.02957,
+          "runs": [
+            {
+              "p50_ms": 1.5387,
+              "p95_ms": 2.02957
+            }
+          ],
+          "iterations": 20
+        },
+        "s01-007": {
+          "kind": "write",
+          "p50_ms": 1.492052,
+          "p95_ms": 1.953388,
+          "runs": [
+            {
+              "p50_ms": 1.492052,
+              "p95_ms": 1.953388
+            }
+          ],
+          "iterations": 20
+        },
+        "s04-001": {
+          "kind": "write",
+          "p50_ms": 1.914013,
+          "p95_ms": 2.226088,
+          "runs": [
+            {
+              "p50_ms": 1.914013,
+              "p95_ms": 2.226088
+            }
+          ],
+          "iterations": 10
+        },
+        "s04-002": {
+          "kind": "write",
+          "p50_ms": 1.883284,
+          "p95_ms": 2.659804,
+          "runs": [
+            {
+              "p50_ms": 1.883284,
+              "p95_ms": 2.659804
+            }
+          ],
+          "iterations": 10
+        },
+        "s04-003": {
+          "kind": "write",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "invalid_response: HTTP 422: Failed to deserialize the JSON body into the target type: missing field `field`"
+        },
+        "s06-003": {
+          "kind": "write",
+          "p50_ms": 2.892959,
+          "p95_ms": 3.200461,
+          "runs": [
+            {
+              "p50_ms": 2.892959,
+              "p95_ms": 3.200461
+            }
+          ],
+          "iterations": 10
+        },
+        "s07-003": {
+          "kind": "write",
+          "p50_ms": 2.996351,
+          "p95_ms": 3.184598,
+          "runs": [
+            {
+              "p50_ms": 2.996351,
+              "p95_ms": 3.184598
+            }
+          ],
+          "iterations": 10
+        },
+        "s07-004": {
+          "kind": "write",
+          "p50_ms": 3.031696,
+          "p95_ms": 3.178113,
+          "runs": [
+            {
+              "p50_ms": 3.031696,
+              "p95_ms": 3.178113
+            }
+          ],
+          "iterations": 5
+        },
+        "s07-005": {
+          "kind": "write",
+          "p50_ms": 3.065455,
+          "p95_ms": 3.477984,
+          "runs": [
+            {
+              "p50_ms": 3.065455,
+              "p95_ms": 3.477984
+            }
+          ],
+          "iterations": 10
+        },
+        "s07-006": {
+          "kind": "write",
+          "p50_ms": 2.905165,
+          "p95_ms": 3.410068,
+          "runs": [
+            {
+              "p50_ms": 2.905165,
+              "p95_ms": 3.410068
+            }
+          ],
+          "iterations": 10
+        },
+        "s07-007": {
+          "kind": "write",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "invalid_response: HTTP 422: Failed to deserialize the JSON body into the target type: missing field `before`"
+        },
+        "s07-008": {
+          "kind": "write",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "invalid_response: HTTP 422: Failed to deserialize the JSON body into the target type: missing field `field`"
+        },
+        "s07-009": {
+          "kind": "read",
+          "p50_ms": 0.656792,
+          "p95_ms": 0.874025,
+          "runs": [
+            {
+              "p50_ms": 0.656792,
+              "p95_ms": 0.874025
+            }
+          ],
+          "iterations": 20
+        },
+        "s10-005": {
+          "kind": "write",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "collection_exists: collection `gap_tmp` already exists"
+        },
+        "s10-006": {
+          "kind": "write",
+          "p50_ms": 0.880493,
+          "p95_ms": 1.083416,
+          "runs": [
+            {
+              "p50_ms": 0.880493,
+              "p95_ms": 1.083416
+            }
+          ],
+          "iterations": 5
+        },
+        "s10-008": {
+          "kind": "write",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "invalid_response: HTTP 422: Failed to deserialize the JSON body into the target type: missing field `name`"
+        },
+        "s10-009": {
+          "kind": "write",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "invalid_response: HTTP 422: Failed to deserialize the JSON body into the target type: missing field `name`"
+        }
+      }
+    },
+    "100m": {
+      "root": "data/coverage-work/tier-a-100m",
+      "fixture": "data/shard-perf-write",
+      "documents": 100000045,
+      "operations": {
+        "s01-003": {
+          "kind": "read",
+          "p50_ms": 19.534306,
+          "p95_ms": 20.540115,
+          "runs": [
+            {
+              "p50_ms": 19.534306,
+              "p95_ms": 20.540115
+            }
+          ],
+          "iterations": 20
+        },
+        "s01-004": {
+          "kind": "read",
+          "p50_ms": 16.357113,
+          "p95_ms": 21.71674,
+          "runs": [
+            {
+              "p50_ms": 16.357113,
+              "p95_ms": 21.71674
+            }
+          ],
+          "iterations": 50
+        },
+        "s01-008": {
+          "kind": "read",
+          "p50_ms": 0.648371,
+          "p95_ms": 0.872023,
+          "runs": [
+            {
+              "p50_ms": 0.648371,
+              "p95_ms": 0.872023
+            }
+          ],
+          "iterations": 100
+        },
+        "s02-001": {
+          "kind": "read",
+          "p50_ms": 2.138488,
+          "p95_ms": 2.52575,
+          "runs": [
+            {
+              "p50_ms": 2.138488,
+              "p95_ms": 2.52575
+            }
+          ],
+          "iterations": 20
+        },
+        "s02-002": {
+          "kind": "read",
+          "p50_ms": 0.979093,
+          "p95_ms": 1.192087,
+          "runs": [
+            {
+              "p50_ms": 0.979093,
+              "p95_ms": 1.192087
+            }
+          ],
+          "iterations": 20
+        },
+        "s04-008": {
+          "kind": "read",
+          "p50_ms": 0.759301,
+          "p95_ms": 0.976358,
+          "runs": [
+            {
+              "p50_ms": 0.759301,
+              "p95_ms": 0.976358
+            }
+          ],
+          "iterations": 50
+        },
+        "s06-001": {
+          "kind": "read",
+          "p50_ms": 0.703627,
+          "p95_ms": 0.880173,
+          "runs": [
+            {
+              "p50_ms": 0.703627,
+              "p95_ms": 0.880173
+            }
+          ],
+          "iterations": 50
+        },
+        "s06-004": {
+          "kind": "read",
+          "p50_ms": 0.688086,
+          "p95_ms": 0.81191,
+          "runs": [
+            {
+              "p50_ms": 0.688086,
+              "p95_ms": 0.81191
+            }
+          ],
+          "iterations": 50
+        },
+        "s07-002": {
+          "kind": "read",
+          "p50_ms": 1.070633,
+          "p95_ms": 1.503109,
+          "runs": [
+            {
+              "p50_ms": 1.070633,
+              "p95_ms": 1.503109
+            }
+          ],
+          "iterations": 50
+        },
+        "s07-012": {
+          "kind": "read",
+          "p50_ms": 0.743797,
+          "p95_ms": 0.896011,
+          "runs": [
+            {
+              "p50_ms": 0.743797,
+              "p95_ms": 0.896011
+            }
+          ],
+          "iterations": 50
+        },
+        "s10-001": {
+          "kind": "read",
+          "p50_ms": 1.019571,
+          "p95_ms": 1.233605,
+          "runs": [
+            {
+              "p50_ms": 1.019571,
+              "p95_ms": 1.233605
+            }
+          ],
+          "iterations": 50
+        },
+        "s10-007": {
+          "kind": "read",
+          "p50_ms": 0.553357,
+          "p95_ms": 0.707154,
+          "runs": [
+            {
+              "p50_ms": 0.553357,
+              "p95_ms": 0.707154
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-001": {
+          "kind": "http",
+          "p50_ms": 0.46574,
+          "p95_ms": 0.501093,
+          "runs": [
+            {
+              "p50_ms": 0.46574,
+              "p95_ms": 0.501093
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-002": {
+          "kind": "http",
+          "p50_ms": 1.067196,
+          "p95_ms": 1.443375,
+          "runs": [
+            {
+              "p50_ms": 1.067196,
+              "p95_ms": 1.443375
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-003": {
+          "kind": "http",
+          "p50_ms": 0.737484,
+          "p95_ms": 0.876685,
+          "runs": [
+            {
+              "p50_ms": 0.737484,
+              "p95_ms": 0.876685
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-004": {
+          "kind": "http",
+          "p50_ms": 0.64486,
+          "p95_ms": 0.788156,
+          "runs": [
+            {
+              "p50_ms": 0.64486,
+              "p95_ms": 0.788156
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-005": {
+          "kind": "http",
+          "p50_ms": 5.041198,
+          "p95_ms": 5.635991,
+          "runs": [
+            {
+              "p50_ms": 5.041198,
+              "p95_ms": 5.635991
+            }
+          ],
+          "iterations": 50
+        },
+        "s11-006": {
+          "kind": "http",
+          "p50_ms": 0.497028,
+          "p95_ms": 0.583008,
+          "runs": [
+            {
+              "p50_ms": 0.497028,
+              "p95_ms": 0.583008
+            }
+          ],
+          "iterations": 50
+        },
+        "s14-001": {
+          "kind": "http",
+          "p50_ms": 0.487107,
+          "p95_ms": 0.55318,
+          "runs": [
+            {
+              "p50_ms": 0.487107,
+              "p95_ms": 0.55318
+            }
+          ],
+          "iterations": 50
+        },
+        "s14-015": {
+          "kind": "http",
+          "p50_ms": 4.862601,
+          "p95_ms": 5.210273,
+          "runs": [
+            {
+              "p50_ms": 4.862601,
+              "p95_ms": 5.210273
+            }
+          ],
+          "iterations": 50
+        },
+        "s14-016": {
+          "kind": "http",
+          "p50_ms": 0.502007,
+          "p95_ms": 0.72214,
+          "runs": [
+            {
+              "p50_ms": 0.502007,
+              "p95_ms": 0.72214
+            }
+          ],
+          "iterations": 50
+        },
+        "s02-004": {
+          "kind": "read",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "timeout: request timed out"
+        },
+        "s02-006": {
+          "kind": "read",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "timeout: request timed out"
+        },
+        "s02-007": {
+          "kind": "read",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "timeout: request timed out"
+        },
+        "s03-001": {
+          "kind": "read",
+          "p50_ms": null,
+          "p95_ms": null,
+          "error": "group_sidecar_not_materialized: group spec not materialized: filtered `$match` + `$group` cannot use the unfiltered materialized sidecar; remove the filter, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan"
+        }
+      }
+    }
+  }
+}

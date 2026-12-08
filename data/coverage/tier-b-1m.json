@@ -1,6 +1,10 @@
 {
   "artifact": "data/coverage/tier-b.json",
   "tier": "B",
+  "build": {
+    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+  },
   "named_scaling_sensitive": [
     "insert_1000_total",
     "update_1000_total",
@@ -18,58 +22,18 @@
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 2.405,
+          "restore_seconds": 2.416,
           "documents_before": 1000000,
-          "free_before_gib": 83.24,
+          "free_before_gib": 118.08,
           "ms": {
-            "insert_200_single": 2801.618,
-            "insert_800_batch": 22.311,
-            "insert_1000_total": 2823.929,
-            "update_1000_total": 2450.295,
-            "find_and_modify_200_total": 604.589,
-            "delete_1000_total": 2766.91,
-            "create_index": 1559.235,
-            "set_collection_ttl": 27.619
-          },
-          "not_measured": {},
-          "attempted": {
-            "create_index": true
-          }
-        },
-        {
-          "run": 2,
-          "restore_seconds": 2.477,
-          "documents_before": 1000000,
-          "free_before_gib": 83.24,
-          "ms": {
-            "insert_200_single": 590.957,
-            "insert_800_batch": 16.165,
-            "insert_1000_total": 607.122,
-            "update_1000_total": 3376.96,
-            "find_and_modify_200_total": 507.295,
-            "delete_1000_total": 2972.76,
-            "create_index": 1552.049,
-            "set_collection_ttl": 19.748
-          },
-          "not_measured": {},
-          "attempted": {
-            "create_index": true
-          }
-        },
-        {
-          "run": 3,
-          "restore_seconds": 2.463,
-          "documents_before": 1000000,
-          "free_before_gib": 83.24,
-          "ms": {
-            "insert_200_single": 1814.844,
-            "insert_800_batch": 15.93,
-            "insert_1000_total": 1830.774,
-            "update_1000_total": 2144.445,
-            "find_and_modify_200_total": 409.517,
-            "delete_1000_total": 1878.158,
-            "create_index": 1560.872,
-            "set_collection_ttl": 12.772
+            "insert_200_single": 364.656,
+            "insert_800_batch": 11.464,
+            "insert_1000_total": 376.12,
+            "update_1000_total": 1735.282,
+            "find_and_modify_200_total": 346.717,
+            "delete_1000_total": 1763.853,
+            "create_index": 1661.966,
+            "set_collection_ttl": 13.4
           },
           "not_measured": {},
           "attempted": {
@@ -79,83 +43,67 @@
       ],
       "medians": {
         "insert_200_single": {
-          "median": 1814.844,
-          "min": 590.957,
-          "max": 2801.618,
+          "median": 364.656,
+          "min": 364.656,
+          "max": 364.656,
           "runs": [
-            2801.618,
-            590.957,
-            1814.844
+            364.656
           ]
         },
         "insert_800_batch": {
-          "median": 16.165,
-          "min": 15.93,
-          "max": 22.311,
+          "median": 11.464,
+          "min": 11.464,
+          "max": 11.464,
           "runs": [
-            22.311,
-            16.165,
-            15.93
+            11.464
           ]
         },
         "insert_1000_total": {
-          "median": 1830.774,
-          "min": 607.122,
-          "max": 2823.929,
+          "median": 376.12,
+          "min": 376.12,
+          "max": 376.12,
           "runs": [
-            2823.929,
-            607.122,
-            1830.774
+            376.12
           ]
         },
         "update_1000_total": {
-          "median": 2450.295,
-          "min": 2144.445,
-          "max": 3376.96,
+          "median": 1735.282,
+          "min": 1735.282,
+          "max": 1735.282,
           "runs": [
-            2450.295,
-            3376.96,
-            2144.445
+            1735.282
           ]
         },
         "find_and_modify_200_total": {
-          "median": 507.295,
-          "min": 409.517,
-          "max": 604.589,
+          "median": 346.717,
+          "min": 346.717,
+          "max": 346.717,
           "runs": [
-            604.589,
-            507.295,
-            409.517
+            346.717
           ]
         },
         "delete_1000_total": {
-          "median": 2766.91,
-          "min": 1878.158,
-          "max": 2972.76,
+          "median": 1763.853,
+          "min": 1763.853,
+          "max": 1763.853,
           "runs": [
-            2766.91,
-            2972.76,
-            1878.158
+            1763.853
           ]
         },
         "create_index": {
-          "median": 1559.235,
-          "min": 1552.049,
-          "max": 1560.872,
+          "median": 1661.966,
+          "min": 1661.966,
+          "max": 1661.966,
           "runs": [
-            1559.235,
-            1552.049,
-            1560.872
+            1661.966
           ]
         },
         "set_collection_ttl": {
-          "median": 19.748,
-          "min": 12.772,
-          "max": 27.619,
+          "median": 13.4,
+          "min": 13.4,
+          "max": 13.4,
           "runs": [
-            27.619,
-            19.748,
-            12.772
+            13.4
           ]
         }
       },

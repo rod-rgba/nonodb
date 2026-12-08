@@ -1,93 +1,39 @@
 {
   "artifact": "data/coverage/tier-b.json",
   "tier": "B",
+  "build": {
+    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+  },
   "named_scaling_sensitive": [
     "insert_1000_total",
     "update_1000_total",
     "find_and_modify_200_total",
     "delete_1000_total",
     "create_index",
-    "set_collection_ttl",
-    "insert_800_batch"
+    "set_collection_ttl"
   ],
   "archives": {
     "1m": "data/fixtures/comparable-1m-root.clean",
     "100m": "data/fixtures/shard-perf-write.clean.zst"
-  },
-  "runs": {
-    "1m": 3,
-    "100m": 3
-  },
-  "restore_seconds": {
-    "1m": [
-      2.405,
-      2.477,
-      2.463
-    ],
-    "100m": [
-      686.851,
-      667.171,
-      637.809
-    ],
-    "100m_note": "wall times of the three independent 100M restores recorded in data/coverage/tier-b-100m.log; each target was restored independently before its measurement run"
   },
   "sizes": {
     "1m": {
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 2.405,
+          "restore_seconds": 2.416,
           "documents_before": 1000000,
-          "free_before_gib": 83.24,
+          "free_before_gib": 118.08,
           "ms": {
-            "insert_200_single": 2801.618,
-            "insert_800_batch": 22.311,
-            "insert_1000_total": 2823.929,
-            "update_1000_total": 2450.295,
-            "find_and_modify_200_total": 604.589,
-            "delete_1000_total": 2766.91,
-            "create_index": 1559.235,
-            "set_collection_ttl": 27.619
-          },
-          "not_measured": {},
-          "attempted": {
-            "create_index": true
-          }
-        },
-        {
-          "run": 2,
-          "restore_seconds": 2.477,
-          "documents_before": 1000000,
-          "free_before_gib": 83.24,
-          "ms": {
-            "insert_200_single": 590.957,
-            "insert_800_batch": 16.165,
-            "insert_1000_total": 607.122,
-            "update_1000_total": 3376.96,
-            "find_and_modify_200_total": 507.295,
-            "delete_1000_total": 2972.76,
-            "create_index": 1552.049,
-            "set_collection_ttl": 19.748
-          },
-          "not_measured": {},
-          "attempted": {
-            "create_index": true
-          }
-        },
-        {
-          "run": 3,
-          "restore_seconds": 2.463,
-          "documents_before": 1000000,
-          "free_before_gib": 83.24,
-          "ms": {
-            "insert_200_single": 1814.844,
-            "insert_800_batch": 15.93,
-            "insert_1000_total": 1830.774,
-            "update_1000_total": 2144.445,
-            "find_and_modify_200_total": 409.517,
-            "delete_1000_total": 1878.158,
-            "create_index": 1560.872,
-            "set_collection_ttl": 12.772
+            "insert_200_single": 364.656,
+            "insert_800_batch": 11.464,
+            "insert_1000_total": 376.12,
+            "update_1000_total": 1735.282,
+            "find_and_modify_200_total": 346.717,
+            "delete_1000_total": 1763.853,
+            "create_index": 1661.966,
+            "set_collection_ttl": 13.4
           },
           "not_measured": {},
           "attempted": {
@@ -97,325 +43,159 @@
       ],
       "medians": {
         "insert_200_single": {
-          "median": 1814.844,
-          "min": 590.957,
-          "max": 2801.618,
+          "median": 364.656,
+          "min": 364.656,
+          "max": 364.656,
           "runs": [
-            2801.618,
-            590.957,
-            1814.844
+            364.656
           ]
         },
         "insert_800_batch": {
-          "median": 16.165,
-          "min": 15.93,
-          "max": 22.311,
+          "median": 11.464,
+          "min": 11.464,
+          "max": 11.464,
           "runs": [
-            22.311,
-            16.165,
-            15.93
+            11.464
           ]
         },
         "insert_1000_total": {
-          "median": 1830.774,
-          "min": 607.122,
-          "max": 2823.929,
+          "median": 376.12,
+          "min": 376.12,
+          "max": 376.12,
           "runs": [
-            2823.929,
-            607.122,
-            1830.774
+            376.12
           ]
         },
         "update_1000_total": {
-          "median": 2450.295,
-          "min": 2144.445,
-          "max": 3376.96,
+          "median": 1735.282,
+          "min": 1735.282,
+          "max": 1735.282,
           "runs": [
-            2450.295,
-            3376.96,
-            2144.445
+            1735.282
           ]
         },
         "find_and_modify_200_total": {
-          "median": 507.295,
-          "min": 409.517,
-          "max": 604.589,
+          "median": 346.717,
+          "min": 346.717,
+          "max": 346.717,
           "runs": [
-            604.589,
-            507.295,
-            409.517
+            346.717
           ]
         },
         "delete_1000_total": {
-          "median": 2766.91,
-          "min": 1878.158,
-          "max": 2972.76,
+          "median": 1763.853,
+          "min": 1763.853,
+          "max": 1763.853,
           "runs": [
-            2766.91,
-            2972.76,
-            1878.158
+            1763.853
           ]
         },
         "create_index": {
-          "median": 1559.235,
-          "min": 1552.049,
-          "max": 1560.872,
+          "median": 1661.966,
+          "min": 1661.966,
+          "max": 1661.966,
           "runs": [
-            1559.235,
-            1552.049,
-            1560.872
+            1661.966
           ]
         },
         "set_collection_ttl": {
-          "median": 19.748,
-          "min": 12.772,
-          "max": 27.619,
+          "median": 13.4,
+          "min": 13.4,
+          "max": 13.4,
           "runs": [
-            27.619,
-            19.748,
-            12.772
+            13.4
           ]
         }
       },
       "documents": 1000000
     },
     "100m": {
-      "runs": [
-        {
-          "run": 1,
-          "restore_seconds": 0.0,
-          "documents_before": 100000045,
-          "free_before_gib": 86.01,
-          "ms": {
-            "insert_200_single": 1201.56,
-            "insert_800_batch": 19.063,
-            "insert_1000_total": 1220.623,
-            "update_1000_total": 2140.802,
-            "find_and_modify_200_total": 553.146,
-            "delete_1000_total": 2678.106,
-            "create_index": null,
-            "set_collection_ttl": 12.077
-          },
-          "not_measured": {
-            "create_index": "create_index attempt failed after 30.002s: timeout: request timed out"
-          },
-          "attempted": {
-            "create_index": true
-          }
-        },
-        {
-          "run": 1,
-          "restore_seconds": 0.0,
-          "documents_before": 100000045,
-          "free_before_gib": 85.86,
-          "ms": {
-            "insert_200_single": 493.247,
-            "insert_800_batch": 14.259,
-            "insert_1000_total": 507.506,
-            "update_1000_total": 2723.593,
-            "find_and_modify_200_total": 562.089,
-            "delete_1000_total": 2634.848,
-            "create_index": null,
-            "set_collection_ttl": 12.642
-          },
-          "not_measured": {
-            "create_index": "create_index attempt failed after 30.002s: timeout: request timed out"
-          },
-          "attempted": {
-            "create_index": true
-          }
-        },
-        {
-          "run": 1,
-          "restore_seconds": 0.0,
-          "documents_before": 100000045,
-          "free_before_gib": 86.02,
-          "ms": {
-            "insert_200_single": 754.557,
-            "insert_800_batch": 14.047,
-            "insert_1000_total": 768.604,
-            "update_1000_total": 2081.746,
-            "find_and_modify_200_total": 548.247,
-            "delete_1000_total": 2475.613,
-            "create_index": null,
-            "set_collection_ttl": 11.576
-          },
-          "not_measured": {
-            "create_index": "create_index attempt failed after 30.002s: timeout: request timed out"
-          },
-          "attempted": {
-            "create_index": true
-          }
-        }
-      ],
-      "medians": {
-        "insert_200_single": {
-          "median": 754.557,
-          "min": 493.247,
-          "max": 1201.56,
-          "runs": [
-            1201.56,
-            493.247,
-            754.557
-          ]
-        },
-        "insert_800_batch": {
-          "median": 14.259,
-          "min": 14.047,
-          "max": 19.063,
-          "runs": [
-            19.063,
-            14.259,
-            14.047
-          ]
-        },
-        "insert_1000_total": {
-          "median": 768.604,
-          "min": 507.506,
-          "max": 1220.623,
-          "runs": [
-            1220.623,
-            507.506,
-            768.604
-          ]
-        },
-        "update_1000_total": {
-          "median": 2140.802,
-          "min": 2081.746,
-          "max": 2723.593,
-          "runs": [
-            2140.802,
-            2723.593,
-            2081.746
-          ]
-        },
-        "find_and_modify_200_total": {
-          "median": 553.146,
-          "min": 548.247,
-          "max": 562.089,
-          "runs": [
-            553.146,
-            562.089,
-            548.247
-          ]
-        },
-        "delete_1000_total": {
-          "median": 2634.848,
-          "min": 2475.613,
-          "max": 2678.106,
-          "runs": [
-            2678.106,
-            2634.848,
-            2475.613
-          ]
-        },
-        "create_index": {
-          "median": null,
-          "min": null,
-          "max": null,
-          "runs": []
-        },
-        "set_collection_ttl": {
-          "median": 12.077,
-          "min": 11.576,
-          "max": 12.642,
-          "runs": [
-            12.077,
-            12.642,
-            11.576
-          ]
-        }
-      },
-      "documents": 100000045
+      "runs": [],
+      "medians": {},
+      "documents": null,
+      "error": "restore killed by host OOM; not measured"
     }
   },
   "table": [
     {
       "op": "insert_1000_total",
-      "1m_ms": 1830.774,
-      "100m_ms": 768.604,
-      "1m_p50_ms": 1830.774,
-      "1m_p95_ms": 2823.929,
-      "100m_p50_ms": 768.604,
-      "100m_p95_ms": 1220.623,
-      "ratio": 0.42,
-      "budget": 3.0,
-      "verdict": "PASS"
-    },
-    {
-      "op": "update_1000_total",
-      "1m_ms": 2450.295,
-      "100m_ms": 2140.802,
-      "1m_p50_ms": 2450.295,
-      "1m_p95_ms": 3376.96,
-      "100m_p50_ms": 2140.802,
-      "100m_p95_ms": 2723.593,
-      "ratio": 0.874,
-      "budget": 3.0,
-      "verdict": "PASS"
-    },
-    {
-      "op": "find_and_modify_200_total",
-      "1m_ms": 507.295,
-      "100m_ms": 553.146,
-      "1m_p50_ms": 507.295,
-      "1m_p95_ms": 604.589,
-      "100m_p50_ms": 553.146,
-      "100m_p95_ms": 562.089,
-      "ratio": 1.09,
-      "budget": 3.0,
-      "verdict": "PASS"
-    },
-    {
-      "op": "delete_1000_total",
-      "1m_ms": 2766.91,
-      "100m_ms": 2634.848,
-      "1m_p50_ms": 2766.91,
-      "1m_p95_ms": 2972.76,
-      "100m_p50_ms": 2634.848,
-      "100m_p95_ms": 2678.106,
-      "ratio": 0.952,
-      "budget": 3.0,
-      "verdict": "PASS"
-    },
-    {
-      "op": "create_index",
-      "1m_ms": 1559.235,
-      "100m_ms": null,
-      "1m_p50_ms": 1559.235,
-      "1m_p95_ms": 1560.872,
+      "1m_p50_ms": 376.12,
+      "1m_p95_ms": 376.12,
       "100m_p50_ms": null,
       "100m_p95_ms": null,
       "ratio": null,
       "budget": 3.0,
       "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "create_index attempt failed after 30.002s: timeout: request timed out"
+      "reason": "100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run"
+    },
+    {
+      "op": "update_1000_total",
+      "1m_p50_ms": 1735.282,
+      "1m_p95_ms": 1735.282,
+      "100m_p50_ms": null,
+      "100m_p95_ms": null,
+      "ratio": null,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run"
+    },
+    {
+      "op": "find_and_modify_200_total",
+      "1m_p50_ms": 346.717,
+      "1m_p95_ms": 346.717,
+      "100m_p50_ms": null,
+      "100m_p95_ms": null,
+      "ratio": null,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run"
+    },
+    {
+      "op": "delete_1000_total",
+      "1m_p50_ms": 1763.853,
+      "1m_p95_ms": 1763.853,
+      "100m_p50_ms": null,
+      "100m_p95_ms": null,
+      "ratio": null,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run"
+    },
+    {
+      "op": "create_index",
+      "1m_p50_ms": 1661.966,
+      "1m_p95_ms": 1661.966,
+      "100m_p50_ms": null,
+      "100m_p95_ms": null,
+      "ratio": null,
+      "budget": 3.0,
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run"
     },
     {
       "op": "set_collection_ttl",
-      "1m_ms": 19.748,
-      "100m_ms": 12.077,
-      "1m_p50_ms": 19.748,
-      "1m_p95_ms": 27.619,
-      "100m_p50_ms": 12.077,
-      "100m_p95_ms": 12.642,
-      "ratio": 0.612,
+      "1m_p50_ms": 13.4,
+      "1m_p95_ms": 13.4,
+      "100m_p50_ms": null,
+      "100m_p95_ms": null,
+      "ratio": null,
       "budget": 3.0,
-      "verdict": "PASS"
-    },
-    {
-      "op": "insert_800_batch",
-      "1m_ms": 16.165,
-      "100m_ms": 14.259,
-      "1m_p50_ms": 16.165,
-      "1m_p95_ms": 22.311,
-      "100m_p50_ms": 14.259,
-      "100m_p95_ms": 19.063,
-      "ratio": 0.882,
-      "budget": 3.0,
-      "verdict": "PASS"
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run"
     }
   ],
-  "over_budget": 1
+  "over_budget": 6,
+  "restore_seconds": {
+    "1m": [
+      2.416
+    ],
+    "100m": []
+  },
+  "note": "The 100M restore was killed by host memory pressure before it completed; Tier B 100M is explicitly not measured in this build."
 }

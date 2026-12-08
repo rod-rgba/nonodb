@@ -325,6 +325,11 @@ def supported_cases(h: Harness) -> None:
     h.record("s02-004", "pass", {"mode": "parity", "pages": len(single_ids)})
     h.record("s02-006", "pass", {"mode": "parity", "rows": len(single_ids)})
     h.record("s02-007", "pass", {"mode": "parity", "rows": len(single_ids)})
+    cursor_pipeline = [{"$match": {"_id": {"$regex": "^d0000"}}}]
+    single_agg = list(h.db.collection("single").aggregate_cursor(cursor_pipeline, batch_size=17, limit=50))
+    shard_agg = list(h.db.collection("sharded").aggregate_cursor(cursor_pipeline, batch_size=17, limit=50))
+    assert single_agg == shard_agg, f"cursor_aggregate differs: {single_agg[:2]!r} {shard_agg[:2]!r}"
+    h.record("s02-005", "pass", {"mode": "parity", "rows": len(shard_agg)})
 
     history_meta = {"op": "set_collection_history", "max_versions": 5}
     single_meta, sharded_meta = h.both(
@@ -683,7 +688,8 @@ def mongo_cases(h: Harness) -> None:
         transaction_error = str(exc)
     else:
         transaction_error = "no-op"
-    h.record("s13-009", "pass", {"mode": "measured", "command": "commitTransaction",
+    h.record("s13-009", "pass", {"mode": "mongo_expected_error", "command": "commitTransaction",
+                                 "message": "sharded: commitTransaction is not supported (cross-shard wire transactions are not supported)",
                                  "explicit_error": transaction_error})
     client.close()
 
@@ -1133,7 +1139,7 @@ def unsupported_cases(h: Harness) -> None:
     # typed, documented error per matrix row without inventing a fake payload
     # for every feature.
     simple = {
-        "s02-005": "cursor_aggregate", "s02-008": "watch",
+        "s02-008": "watch",
         
         
         

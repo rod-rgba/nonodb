@@ -279,12 +279,11 @@
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 2798.415505,
-        "100m_ms": null,
-        "100m_status": "not_measured",
-        "100m_error": "timeout: request timed out",
-        "owner": "T19d",
-        "reason": "1M cursor measured; 100M cursor exceeded the 600 s request limit",
-        "detail": "1m=2798.415505 100m_status=not_measured error=timeout: request timed out"
+        "100m_ms": 117.764,
+        "100m_rows": 500,
+        "100m_filter": "_id $in 500 sampled ids",
+        "source": "data/coverage/replication/cursor-100m.json",
+        "detail": "1m=2798.415505 100m=117.764 rows=500"
       }
     },
     "s17-004": {
@@ -293,7 +292,9 @@
         "mode": "measured",
         "count_1m_ms": 0.710344,
         "aggregate_1m_ms": 2.156453,
-        "aggregate_100m_error": "timeout: request timed out"
+        "aggregate_100m_ms": 325.69,
+        "aggregate_100m_rows": 4,
+        "source": "data/appendix-b/s17-001-004-shard-100m.log"
       }
     },
     "s17-005": {

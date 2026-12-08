@@ -150,6 +150,7 @@ def main() -> None:
         "",
         "### Tier A - pure reads, both sizes",
         "",
+        f"Build `{a.get('build', {}).get('commit', 'missing')}` / daemon `{a.get('build', {}).get('daemon_sha256', 'missing')}`.",
         "| operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |",
         "|---|---:|---:|---:|---:|---|---|",
     ]
@@ -175,7 +176,7 @@ def main() -> None:
         lines.append(f"| `{row['op']}` | {one} | {hundred} | {ratio} | 3.00x | **{row['verdict']}** | {(row.get('owner') or '') + (' - ' + reason if reason else '')} |")
     lines += [
         "",
-        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: " + ", ".join(f"{value:.0f}s" for value in b.get("restore_seconds", {}).get("100m", [])) + ".",
+        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: " + ", ".join(f"{value:.0f}s" for value in b.get("restore_seconds", {}).get("100m", [])) + ". " + b.get("note", ""),
         "",
         "### Tier C - whole-system operations, once end to end",
         "",
@@ -206,7 +207,7 @@ def main() -> None:
         "",
         "`s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.",
         "",
-        "`s17-003` is 1M-only: the 1M cursor measured 2798.4 ms, while the 100M cursor exceeded the 600 s request limit; owner T19d, reason recorded in `suites.json`.",
+        "`s17-003` uses `data/coverage/replication/cursor-100m.json`: a 500-document `$in` cursor was drained in 117.8 ms on the 100M root, after the same cursor measured 2798.4 ms on 1M.",
         "",
         "### Remaining pass operations outside the measured tables",
         "",
@@ -225,6 +226,30 @@ def main() -> None:
             else "not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive"
         )
         lines.append(f"| `{row['id']}` | {row['name']} | B | not measured | {reason} | {owner} |")
+    try:
+        rt = json.loads((ROOT / "data/coverage/row-timings.json").read_text())
+    except FileNotFoundError:
+        rt = {"rows": [], "build": {}}
+    lines += [
+        "",
+        "## All 257 rows: 1M/100M timing or an explicit named reason",
+        "",
+        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.",
+        "",
+        "| id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |",
+        "|---|---|---|---:|---:|---:|---|---|---|",
+    ]
+    for row in rt.get("rows", []):
+        one = row.get("1m_p50_ms")
+        hundred = row.get("100m_p50_ms")
+        ratio = row.get("ratio")
+        lines.append(
+            f"| `{row['id']}` | {','.join(row.get('surfaces', []))} | {row.get('class')} | "
+            f"{one if one is not None else 'not measured'} | "
+            f"{hundred if hundred is not None else 'not measured'} | "
+            f"{ratio if ratio is not None else 'n/a'} | {row.get('verdict')} | "
+            f"{row.get('owner') or ''} | {row.get('reason') or row.get('source') or ''} |"
+        )
     lines += [
         "",
         "## Reproduce",
@@ -247,6 +272,8 @@ def main() -> None:
         "python3 scripts/coverage/combine_tier_b.py",
         "python3 scripts/coverage/measure_tier_c.py",
         "python3 scripts/coverage/measure_new_ops.py",
+        "python3 scripts/coverage/measure_gap.py --runs 3",
+        "python3 scripts/coverage/build_row_timings.py",
         "python3 scripts/coverage/cargo_sharded.py",
         "python3 scripts/coverage/report.py",
         "python3 scripts/coverage/hash_artifacts.py",

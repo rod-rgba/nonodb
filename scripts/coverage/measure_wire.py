@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import socket
@@ -15,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "data" / "coverage-work"
 DAEMON = ROOT / "target" / "release" / "nonodb-daemon"
-ROOTS = {"1m": WORK / "restored-1m-read", "100m": WORK / "restored-100m"}
+ROOTS = {"1m": ROOT / "data/comparable-1m", "100m": WORK / "tier-a-100m"}
 sys.path.insert(0, str(ROOT / "client"))
 from nonodb import NonoDB  # noqa: E402
 
@@ -101,7 +102,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=WORK / "wire.json")
     args = ap.parse_args()
     sizes = [args.only] if args.only else ["1m", "100m"]
-    payload = {"artifact": "data/coverage/measure-wire.json", "tier": "A", "sizes": {}}
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    payload = {"artifact": "data/coverage/measure-wire.json", "tier": "A", "build": {"commit": commit, "daemon_sha256": hashlib.sha256(DAEMON.read_bytes()).hexdigest()}, "sizes": {}}
     for size in sizes:
         payload["sizes"][size] = run(size, args.runs)
     args.out.write_text(json.dumps(payload, indent=2) + "\n")

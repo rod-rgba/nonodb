@@ -1,0 +1,14 @@
+{
+  "1m": {
+    "ms": 171.8132,
+    "rows": 1,
+    "sample": "u0000002",
+    "root": "data/comparable-1m"
+  },
+  "100m": {
+    "ms": 76106.482018,
+    "rows": 1,
+    "sample": "gh-34495359374-s00",
+    "root": "data/coverage-work/root100"
+  }
+}
