@@ -1,0 +1,391 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.32s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (target/debug/build/nonodb-auth/5c993a7dfbb0e46d/out/nonodb_auth-5c993a7dfbb0e46d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/nonodb-cli/826b29efdff0819f/out/nonodb_cli-826b29efdff0819f)
+
+running 1 test
+test shard_replication::tests::lagging_shard_key_is_stable ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
+
+     Running tests/archive_root.rs (target/debug/build/nonodb-cli/2814762407aa5568/out/archive_root-2814762407aa5568)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/backup_root.rs (target/debug/build/nonodb-cli/06b018c3ac0ac197/out/backup_root-06b018c3ac0ac197)
+
+running 1 test
+test backup_walks_mixed_root_with_readers_and_hashes_every_shard ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.17s
+
+     Running tests/restore_root.rs (target/debug/build/nonodb-cli/19f5b8debdc3322d/out/restore_root-19f5b8debdc3322d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/nonodb-client/ad6c1cb7602066b5/out/nonodb_client-ad6c1cb7602066b5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/nonodb-core/42deda15e022a9fc/out/nonodb_core-42deda15e022a9fc)
+
+running 22 tests
+test progress::tests::shard_scope_tags_the_build_and_restores_the_previous_value ... ok
+test shard::tests::catalog_v2_json_round_trips ... ok
+test shard::tests::publish_catalog_bumps_version_and_is_durable ... ok
+test shard::tests::catalog_info_never_opens_shards_and_reports_missing_ones ... ok
+test shard::tests::catalog_v2_writes_relative_paths_and_healthy_metadata ... ok
+test shard::tests::legacy_schema_one_catalog_with_absolute_paths_still_opens ... ok
+test shard::tests::index_status_lists_each_shard_instead_of_intersecting_them ... ok
+test shard::tests::route_shard_is_deterministic_and_in_range ... ok
+test shard_replication::tests::lag_math_reports_max_and_watermark ... ok
+test shard_replication::tests::discovers_per_shard_local_sequences ... ok
+test shard_replication::tests::full_root_copy_includes_catalog_lock_and_sidecars ... ok
+test shard_replication::tests::apply_resumes_from_last_applied_seq_per_shard ... ok
+test store::tests::drop_collection_on_sharded_name_removes_registration ... ok
+test shard_replication::tests::promotion_refuses_lagging_shard_and_requires_fencing ... ok
+test store::tests::sharded_registration_requires_matching_name_and_shards ... ok
+test store::tests::sharded_registration_is_listed_and_survives_reopen ... ok
+test shard_replication::tests::hard_resync_removes_stale_shard_directories ... ok
+test shard_replication::tests::promotion_bumps_epoch_and_fences_when_caught_up ... ok
+test shard_replication::tests::prune_watermark_is_min_applied_and_never_above_it ... ok
+test shard::tests::write_profile_is_catalog_authoritative_for_all_ten_shards ... ok
+test shard::tests::retain_timeseries_deletes_the_same_cutoff_on_every_shard ... ok
+test shard::tests::metadata_reads_stay_within_a_constant_document_budget ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 346 filtered out; finished in 5.03s
+
+     Running tests/array_updates.rs (target/debug/build/nonodb-core/fdad713316b190c4/out/array_updates-fdad713316b190c4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/arrays.rs (target/debug/build/nonodb-core/0e8f45b0d2754487/out/arrays-0e8f45b0d2754487)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/bson_types.rs (target/debug/build/nonodb-core/3575309b78b05e81/out/bson_types-3575309b78b05e81)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/columnar_aggregation.rs (target/debug/build/nonodb-core/6b272e08e404b947/out/columnar_aggregation-6b272e08e404b947)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/columnar_concurrency.rs (target/debug/build/nonodb-core/c16e27977b57c2d6/out/columnar_concurrency-c16e27977b57c2d6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_crash.rs (target/debug/build/nonodb-core/2b7180372116a7b3/out/columnar_crash-2b7180372116a7b3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_crud.rs (target/debug/build/nonodb-core/f4c22ebe1a99ae5f/out/columnar_crud-f4c22ebe1a99ae5f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/columnar_export_rollback.rs (target/debug/build/nonodb-core/a11f5761a0e39cc0/out/columnar_export_rollback-a11f5761a0e39cc0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_failpoints.rs (target/debug/build/nonodb-core/8c27e9f5faf49e8d/out/columnar_failpoints-8c27e9f5faf49e8d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_indexes.rs (target/debug/build/nonodb-core/5cb2e4b72a515441/out/columnar_indexes-5cb2e4b72a515441)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/columnar_large_json.rs (target/debug/build/nonodb-core/0cf852986501ece5/out/columnar_large_json-0cf852986501ece5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/columnar_lifecycle.rs (target/debug/build/nonodb-core/c0342f6f907db76a/out/columnar_lifecycle-c0342f6f907db76a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/columnar_migration.rs (target/debug/build/nonodb-core/53985e72c07b0eb2/out/columnar_migration-53985e72c07b0eb2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_operations.rs (target/debug/build/nonodb-core/12a34196214ba75a/out/columnar_operations-12a34196214ba75a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/columnar_parity.rs (target/debug/build/nonodb-core/8c6503ddfdafab87/out/columnar_parity-8c6503ddfdafab87)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/columnar_properties.rs (target/debug/build/nonodb-core/cddb658a3ad1088e/out/columnar_properties-cddb658a3ad1088e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_query.rs (target/debug/build/nonodb-core/793d337a1a2056fa/out/columnar_query-793d337a1a2056fa)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/columnar_search_graph.rs (target/debug/build/nonodb-core/4bd16059ced8832c/out/columnar_search_graph-4bd16059ced8832c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/columnar_security.rs (target/debug/build/nonodb-core/0e75257aa050b6d3/out/columnar_security-0e75257aa050b6d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/columnar_writes.rs (target/debug/build/nonodb-core/ba28d92aab4eb668/out/columnar_writes-ba28d92aab4eb668)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/cypher.rs (target/debug/build/nonodb-core/a9f658df3b215949/out/cypher-a9f658df3b215949)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.00s
+
+     Running tests/dates.rs (target/debug/build/nonodb-core/b22b23977d35f825/out/dates-b22b23977d35f825)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+     Running tests/db_slots.rs (target/debug/build/nonodb-core/1386734cdd9ad064/out/db_slots-1386734cdd9ad064)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/explain.rs (target/debug/build/nonodb-core/1cec69e9bf1554ac/out/explain-1cec69e9bf1554ac)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/find_and_modify.rs (target/debug/build/nonodb-core/df7efd3fa46db7cc/out/find_and_modify-df7efd3fa46db7cc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/group_sidecar_guard.rs (target/debug/build/nonodb-core/032494f9f0cf9c7c/out/group_sidecar_guard-032494f9f0cf9c7c)
+
+running 1 test
+test sharded_group_without_sidecar_is_explicit_and_then_materializes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/lookup.rs (target/debug/build/nonodb-core/ce1e3964c72499d3/out/lookup-ce1e3964c72499d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+     Running tests/numerics.rs (target/debug/build/nonodb-core/004647bd8413294e/out/numerics-004647bd8413294e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests/properties.rs (target/debug/build/nonodb-core/4befe53edc0a8cb3/out/properties-4befe53edc0a8cb3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/query_operators.rs (target/debug/build/nonodb-core/ff24d6f143e2abed/out/query_operators-ff24d6f143e2abed)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/regex.rs (target/debug/build/nonodb-core/c1c6871ab0b1bfa6/out/regex-c1c6871ab0b1bfa6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/reopen.rs (target/debug/build/nonodb-core/cc0c4e2f02c9d0a9/out/reopen-cc0c4e2f02c9d0a9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/resize.rs (target/debug/build/nonodb-core/f379be622741ec79/out/resize-f379be622741ec79)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/search_repair.rs (target/debug/build/nonodb-core/30a207ae47f9a30b/out/search_repair-30a207ae47f9a30b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/segment.rs (target/debug/build/nonodb-core/5890a3528a0f021e/out/segment-5890a3528a0f021e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+     Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)
+
+running 1 test
+test non_sharded_segment_group_starts_sidecar_and_never_scans_silently ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.11s
+
+     Running tests/shard.rs (target/debug/build/nonodb-core/d5a2011fbf049185/out/shard-d5a2011fbf049185)
+
+running 23 tests
+test sharded_duplicate_and_multi_writes_are_applied ... ok
+test sharded_empty_shards_do_not_break_scans_or_reopen ... ok
+test sharded_find_and_modify_is_shard_atomic_and_upserts ... ok
+test sharded_insert_assigns_ids_like_the_single_collection_path ... ok
+test sharded_history_and_get_version_merge_one_timeline ... ok
+test sharded_insert_many_partial_failure_can_be_retried ... ok
+test sharded_catalog_reopens_from_a_nested_root_after_seal ... ok
+test sharded_find_stream_honours_skip_and_limit ... ok
+test sharded_add_or_remove_shard_requires_a_new_catalog ... ok
+test sharded_catalog_reopens_and_keeps_shards ... ok
+test sharded_aggregation_merges_groups_across_shards ... ok
+test sharded_open_reports_missing_corrupt_and_incomplete_catalogs ... ok
+test sharded_interrupted_batch_can_resume_after_reopen ... ok
+test sharded_shard_key_change_is_rejected_in_place ... ok
+test sharded_point_ops_and_scatter_find ... ok
+test sharded_limit_is_capped_after_the_merge ... ok
+test unsharded_standard_collection_stays_default ... ok
+test sharded_skip_and_limit_are_applied_globally ... ok
+test sharded_secondary_index_fanout_and_sorted_find ... ok
+test sharded_limited_find_stays_bounded_after_deletes ... ok
+test sharded_lookup_matches_single_on_ten_shards ... ok
+test sharded_lookup_enforces_global_64_mib_budget ... ok
+test sharded_sorted_limit_does_not_share_bucket_cache_across_shards has been running for over 60 seconds
+test sharded_sorted_limit_does_not_share_bucket_cache_across_shards ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 92.41s
+
+     Running tests/shard_memory.rs (target/debug/build/nonodb-core/f75df23bf6b1e963/out/shard_memory-f75df23bf6b1e963)
+
+running 1 test
+test standard_store_is_still_available_alongside_sharding ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.02s
+
+     Running tests/sql.rs (target/debug/build/nonodb-core/23d5f0680a9089c7/out/sql-23d5f0680a9089c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 0.00s
+
+     Running tests/sql_fuzz.rs (target/debug/build/nonodb-core/1e1ac868f1534f97/out/sql_fuzz-1e1ac868f1534f97)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/streams.rs (target/debug/build/nonodb-core/564636a86865f079/out/streams-564636a86865f079)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
+
+     Running tests/ttl.rs (target/debug/build/nonodb-core/14ace9cfd5ee9508/out/ttl-14ace9cfd5ee9508)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+     Running tests/vault.rs (target/debug/build/nonodb-core/080e561a61302aca/out/vault-080e561a61302aca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/vector.rs (target/debug/build/nonodb-core/5e48e180b00ad19f/out/vector-5e48e180b00ad19f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/window_fast_float.rs (target/debug/build/nonodb-core/a6006e6952a6be94/out/window_fast_float-a6006e6952a6be94)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/nonodb-daemon/db60919c3cc588c2/out/nonodb_daemon-db60919c3cc588c2)
+
+running 13 tests
+test sharding::tests::p0_unsupported_matrix_has_one_assertion_per_group ... ok
+test protocol::tests::sharding_core_errors_map_to_stable_codes_and_details ... ok
+test sharding::tests::sharded_create_defaults_to_columnar_hash ... ok
+test sharding::tests::sharded_create_rejects_non_columnar_profiles ... ok
+test sharding::tests::sharded_create_rejects_unknown_shard_key ... ok
+test sharding::tests::sharded_create_validates_shard_count_and_map_size ... ok
+test sharding::tests::create_sharded_publishes_catalog_and_is_visible_to_store ... ok
+test sharding::tests::index_status_handler_reads_catalog_and_migrates_legacy_metadata ... ok
+test sharding::tests::point_surface_executes_against_sharded_collection ... ok
+test sharding::tests::non_sharded_group_sidecar_status_and_start_are_routed ... ok
+test sharding::tests::sharded_aggregate_and_indexes_are_user_facing ... ok
+test appendix_b_parity::appendix_b_supported_table_matches_single_and_sharded_json ... ok
+test sharding::tests::metadata_ops_publish_once_and_converge_every_shard ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 1.76s
+

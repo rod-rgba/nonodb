@@ -1,8 +1,10 @@
 {
   "artifact": "data/coverage/new-op-measurements.json",
   "build": {
-    "commit": "d6b57cad0df0ed87b3c42f7ce1f67c0e4fe44e41",
-    "daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500"
+    "commit": "c46e42b275aecd3f80cb400d33d2e92dbff47f37",
+    "daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500",
+    "source_build_commit": "d6b57cad0df0ed87b3c42f7ce1f67c0e4fe44e41",
+    "rust_diff_between_source_and_final": "none"
   },
   "shape": {
     "1m": "data/comparable-1m, 10 shards, 1,000,000 docs",

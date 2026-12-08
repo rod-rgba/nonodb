@@ -1,0 +1,14 @@
+{
+  "artifact": "data/coverage/harness-repeat.json",
+  "runs": [
+    {
+      "pass": 183,
+      "pending": 31
+    },
+    {
+      "pass": 183,
+      "pending": 31
+    }
+  ],
+  "note": "Two consecutive harness runs on the same build produced the same 183 functional passes and 31 suite pending rows. Suite rows are merged only by merge_suites.py after run_suites.py."
+}
