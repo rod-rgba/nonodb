@@ -15,6 +15,7 @@ FILES = [
     "data/comparable-1m/manifest.json",
     "data/fixtures/comparable-1m-root.clean",
     "data/coverage/enumeration.json",
+    "data/coverage/inventory.json",
     "data/coverage/before.json",
     "data/coverage/after.json",
     "data/coverage/after-harness.json",
