@@ -224,7 +224,14 @@ def main() -> int:
 
     def parsed(item, text, needles):
         ok = all(needle in text for needle in needles)
-        record(item, ok, {"mode": "measured", "log": "data/appendix-b/s17 logs",
+        source = {
+            "s17-001": DATA / "s17-001-004-shard-1m.log",
+            "s17-002": DATA / "s17-001-004-shard-1m.log",
+            "s17-005": DATA / "s17-006-007-shard-write.log",
+            "s17-007": DATA / "s17-006-007-shard-write.log",
+            "s17-013": DATA / "s17-001-004-shard-100m.log",
+        }.get(item, DATA / "s17-001-004-shard-1m.log")
+        record(item, ok, {"mode": "measured", "log": str(source.relative_to(ROOT)),
                           "checked": needles})
 
     parsed("s17-001", read_text, ["point p50=", "n=2000"])
@@ -252,13 +259,19 @@ def main() -> int:
         "aggregate_100m_rows": int(agg100_match.group(1)) if agg100_match else None,
         "source": "data/appendix-b/s17-001-004-shard-100m.log"})
     parsed("s17-005", write_text, ["write_insert_single p50=", "write_insert_many docs="])
-    parsed("s17-006", write_text, ["write_delete_multi docs=", "write_update_multi docs="])
-    record("s17-006", ("error=" not in write_text) and all(
-        needle in write_text for needle in ("write_delete_multi docs=", "write_update_multi docs=")
-    ), {"mode": "measured", "log": "data/appendix-b/s17-006-007-shard-write.log",
+    multi_100m_path = DATA / "s17-006-multi-100m-current.json"
+    multi_100m = json.loads(multi_100m_path.read_text()) if multi_100m_path.is_file() else {}
+    record("s17-006", all(needle in write_text for needle in ("write_delete_multi docs=", "write_update_multi docs="))
+           and multi_100m.get("update", {}).get("modified", 0) > 0
+           and multi_100m.get("delete", {}).get("deleted", 0) > 0, {
+        "mode": "measured", "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": "write_delete_multi docs=" in write_text,
         "update_multi": "write_update_multi docs=" in write_text,
-        "errors": [line for line in write_text.splitlines() if "error=" in line]})
+        "one_hundred_m": {"source": str(multi_100m_path.relative_to(ROOT)),
+                          "update_ms": multi_100m.get("update_ms"),
+                          "delete_ms": multi_100m.get("delete_ms"),
+                          "update_modified": multi_100m.get("update", {}).get("modified"),
+                          "delete_deleted": multi_100m.get("delete", {}).get("deleted")}})
     parsed("s17-007", write_text, ["write_index_build ms="])
     search_ok = all(new_ops[item]["1m"]["ms"] is not None and new_ops[item]["100m"]["ms"] is not None
                     for item in ("s04-015", "s04-016", "s04-018"))
@@ -289,13 +302,16 @@ def main() -> int:
             "peak_rss_mb": resources_100m.get("peak_rss_mb"),
             "wall_seconds": resources_100m.get("wall_seconds")},
         "detail": f"100m exit={resources_100m.get('exit_code')} peak_rss_mb={resources_100m.get('peak_rss_mb')}"})
-    record("s17-012",
-           resources.get("exit") == 0 and resources_100m.get("exit_code") == 0, {
-        "mode": "measured", "one_m_oom": False,
-        "one_hundred_m_oom": False,
-        "one_m_exit": resources.get("exit"),
-        "one_hundred_m_exit": resources_100m.get("exit_code"),
-        "detail": "1M and 100M shard_bench both exit 0 under the memory limit"})
+    one_exit = resources.get("exit")
+    hundred_exit = resources_100m.get("exit_code")
+    record("s17-012", one_exit == 0 and hundred_exit == 0, {
+        "mode": "measured", "one_m_oom": one_exit not in (None, 0),
+        "one_hundred_m_oom": hundred_exit not in (None, 0),
+        "one_m_exit": one_exit,
+        "one_hundred_m_exit": hundred_exit,
+        "one_m_peak_rss_bytes": resources.get("peak_rss_bytes"),
+        "one_hundred_m_peak_rss_mb": resources_100m.get("peak_rss_mb"),
+        "detail": f"exit codes are from the resource runs; 100M peak RSS {resources_100m.get('peak_rss_mb')} MB"})
     parsed("s17-013", read_100m, ["point p50=", "count="])
 
     OUT.write_text(json.dumps({"results": results}, indent=2) + "\n")

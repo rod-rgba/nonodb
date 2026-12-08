@@ -239,7 +239,7 @@ def main() -> int:
             raise SystemExit(f"missing matrix parent {parent!r} for {ident}")
         rows[ident] = {
             "id": ident, "kind": "operation", "section": rows[parent_id].get("section"),
-            "name": identity, "matrix_id": parent_id, "surfaces": [surface],
+            "name": identity, "matrix_id": ident, "surfaces": [surface],
             "sources": [{"doc": doc, "ref": identity, "identity": identity}],
             "aliases": [identity], "capability": rows[parent_id].get("capability"),
             "case_definition_sha256": hashlib.sha256(f"{doc}:{identity}".encode()).hexdigest(),

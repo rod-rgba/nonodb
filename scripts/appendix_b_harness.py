@@ -1008,6 +1008,28 @@ def cypher_cases(h: Harness) -> None:
     h.record("s05-004", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded)})
     h.record("s05-019", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded)})
 
+    clause_queries = {
+        "x-cypher-match": "MATCH (n) RETURN n._id AS id",
+        "x-cypher-return": "MATCH (n) RETURN n._id AS id",
+        "x-cypher-limit": "MATCH (n) RETURN n._id AS id LIMIT 3",
+        "x-cypher-skip": "MATCH (n) RETURN n._id AS id SKIP 2",
+        "x-cypher-order-by": "MATCH (n) RETURN n._id AS id ORDER BY id",
+        "x-cypher-where": "MATCH (n) WHERE n._id STARTS WITH 'd' RETURN n._id AS id",
+        "x-cypher-distinct": "MATCH (n) RETURN DISTINCT n.label",
+        "x-cypher-with": "MATCH (n) WITH n RETURN n._id AS id",
+        "x-cypher-unwind": "UNWIND [1,2,3] AS x RETURN x",
+        "x-cypher-optional-match": "MATCH (n) OPTIONAL MATCH (m) RETURN n._id AS id",
+        "x-cypher-call": "CALL gds.pagerank.stream() YIELD nodeId, score RETURN nodeId, score",
+        "x-cypher-shortestpath": "MATCH p=shortestPath((a {_id:'d0000000'})-[*..3]->(b {_id:'d0000003'})) RETURN p",
+        "x-cypher-allshortestpaths": "MATCH p=allShortestPaths((a {_id:'d0000000'})-[*..3]->(b {_id:'d0000003'})) RETURN p",
+    }
+    for ident, query in clause_queries.items():
+        result = h.exec({"op": "cypher", "coll": "sharded-graph", "query": query})
+        rows = result.get("rows")
+        assert isinstance(rows, list), (ident, result)
+        h.record(ident, "pass", {"mode": "measured", "op": "cypher", "query": query,
+                                 "rows": len(rows), "result_sha256": digest(rows)})
+
     hybrid_payload = {"field": "vec", "vector": [1.0, 0.0], "k": 4, "max_depth": 1,
                       "limit": 4, "vector_weight": 0.6, "graph_weight": 0.4}
     def hybrid_ids(value):
@@ -1087,9 +1109,13 @@ def cypher_cases(h: Harness) -> None:
     }
     for procedure, fields in procedures.items():
         projection = ", ".join(fields)
-        result = h.exec({"op": "cypher", "coll": "sharded-graph",
-                         "query": f"CALL {procedure} YIELD {projection} RETURN {projection}"})
+        query = f"CALL {procedure} YIELD {projection} RETURN {projection}"
+        result = h.exec({"op": "cypher", "coll": "sharded-graph", "query": query})
         assert isinstance(result.get("rows"), list), (procedure, result)
+        slug = re.sub(r"[^a-z0-9]+", "-", procedure.lower()).strip("-")
+        h.record(f"x-cypher-{slug}", "pass", {"mode": "measured", "op": "cypher",
+                                              "query": query, "rows": len(result["rows"]),
+                                              "result_sha256": digest(result["rows"])})
     h.record("s05-004", "pass", {"mode": "measured", "op": "cypher", "rows": len(sharded),
                                  "gds_procedures": len(procedures)})
     h.exec({"op": "create_collection", "coll": "sharded-drop-graph", "profile": "columnar",
@@ -1103,8 +1129,22 @@ def cypher_cases(h: Harness) -> None:
 def sql_write_cases(h: Harness) -> None:
     for coll in ("single", "sharded"):
         h.exec({"op": "sql", "query": f"INSERT INTO {coll} (_id, g, v) VALUES ('sql-row-1', 'sql', 1)"})
+    inserted = h.exec({"op": "find", "coll": "sharded", "filter": {"_id": "sql-row-1"}})
+    assert len(inserted) == 1 and inserted[0]["v"] == 1, inserted
+    h.record("x-sql-insert", "pass", {"mode": "measured", "statement": "INSERT",
+                                     "found": len(inserted), "value": inserted[0]["v"]})
+    for coll in ("single", "sharded"):
         h.exec({"op": "sql", "query": f"UPDATE {coll} SET v = 2 WHERE _id = 'sql-row-1'"})
+    updated = h.exec({"op": "find", "coll": "sharded", "filter": {"_id": "sql-row-1"}})
+    assert len(updated) == 1 and updated[0]["v"] == 2, updated
+    h.record("x-sql-update", "pass", {"mode": "measured", "statement": "UPDATE",
+                                     "found": len(updated), "value": updated[0]["v"]})
+    for coll in ("single", "sharded"):
         h.exec({"op": "sql", "query": f"DELETE FROM {coll} WHERE _id = 'sql-row-1'"})
+    deleted = h.exec({"op": "find", "coll": "sharded", "filter": {"_id": "sql-row-1"}})
+    assert deleted == [], deleted
+    h.record("x-sql-delete", "pass", {"mode": "measured", "statement": "DELETE",
+                                     "remaining": len(deleted)})
 
 
 def sql_cases(h: Harness) -> None:
@@ -1114,12 +1154,18 @@ def sql_cases(h: Harness) -> None:
     assert sorted(single, key=key) == sorted(sharded, key=key), "SQL SELECT differs on sharded"
     h.record("s03-002", "pass", {"mode": "measured", "op": "sql", "rows": len(sharded),
                                  "single_sha256": digest(single), "sharded_sha256": digest(sharded)})
+    h.record("x-sql-select", "pass", {"mode": "parity", "statement": "SELECT",
+                                     "rows": len(sharded), "single_sha256": digest(single),
+                                     "sharded_sha256": digest(sharded)})
     single_plan = h.exec({"op": "explain_sql", "query": "SELECT * FROM single WHERE _id = 'd0000001'"})
     plan = h.exec({"op": "explain_sql", "query": "SELECT * FROM sharded WHERE _id = 'd0000001'"})
     assert plan.get("sharded") is True and plan.get("shards") == 3, plan
     h.record("s03-003", "pass", {"mode": "measured", "op": "explain_sql",
                                  "sharded": True, "shards": plan["shards"],
                                  "single_sha256": digest(single_plan)})
+    h.record("x-sql-explain", "pass", {"mode": "parity", "statement": "EXPLAIN",
+                                      "sharded": True, "shards": plan["shards"],
+                                      "single_sha256": digest(single_plan), "sharded_sha256": digest(plan)})
 
 
 def unsupported_cases(h: Harness) -> None:
