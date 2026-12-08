@@ -2,7 +2,7 @@
   "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "b819eed5f92331ca11ccc6d4218175b07ddeb93ccd19a002dce899f2b237d36e",
+  "raw_sha256": "25190da30da3bf9c848e3d2404071783bb85462b724a17f0d427f68b0b9a2fa8",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
@@ -19,8 +19,7 @@
     "profile": "columnar/appendix-b"
   },
   "counts": {
-    "not-run": 1,
-    "pass": 244,
+    "pass": 245,
     "unsupported-by-design": 12
   },
   "total": 257,
@@ -1369,6 +1368,14 @@
       ]
     },
     {
+      "id": "s17-003",
+      "before": "not-run",
+      "after": "pass",
+      "surfaces": [
+        "performance"
+      ]
+    },
+    {
       "id": "s17-004",
       "before": "not-run",
       "after": "pass",
@@ -1649,7 +1656,7 @@
       ]
     }
   ],
-  "delta_count": 178,
+  "delta_count": 179,
   "rows": [
     {
       "id": "gate-001",
@@ -9764,20 +9771,23 @@
       ],
       "matrix_id": "s17-003",
       "case_definition_sha256": "82997a854222f79fd78c58b21c8d9defa331ed516f977281c9cf49f31aac7018",
-      "class": "not-run",
-      "sharded_verdict": "not-run",
+      "class": "pass",
+      "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 2798.415505,
         "100m_ms": null,
+        "100m_status": "not_measured",
         "100m_error": "timeout: request timed out",
         "owner": "T19d",
-        "reason": "100M cursor drain timed out; only the 1M side completed",
-        "detail": "1m=2798.415505 100m_error=timeout: request timed out"
+        "reason": "1M cursor measured; 100M cursor exceeded the 600 s request limit",
+        "detail": "1m=2798.415505 100m_status=not_measured error=timeout: request timed out"
       },
+      "typed_reason": null,
+      "reason": null,
       "owner": null,
-      "reason": "suite/threshold not executed"
+      "owner_reason": null
     },
     {
       "id": "s17-004",

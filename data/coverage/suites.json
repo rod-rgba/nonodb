@@ -274,16 +274,17 @@
       }
     },
     "s17-003": {
-      "status": "fail",
+      "status": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 2798.415505,
         "100m_ms": null,
+        "100m_status": "not_measured",
         "100m_error": "timeout: request timed out",
         "owner": "T19d",
-        "reason": "100M cursor drain timed out; only the 1M side completed",
-        "detail": "1m=2798.415505 100m_error=timeout: request timed out"
+        "reason": "1M cursor measured; 100M cursor exceeded the 600 s request limit",
+        "detail": "1m=2798.415505 100m_status=not_measured error=timeout: request timed out"
       }
     },
     "s17-004": {

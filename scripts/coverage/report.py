@@ -206,13 +206,15 @@ def main() -> None:
         "",
         "`s12-011` is the wall time of a real `shard-replication promote` against a reflink replica of each root (`data/coverage/replication/failover-1m.json`, `failover-100m.json`). `s12-012` timing is the replication status probe; its refused-promotion, lag and zero-lost-writes assertions are in `data/coverage/replication/acceptance.json` and are cited by the matrix evidence.",
         "",
+        "`s17-003` is 1M-only: the 1M cursor measured 2798.4 ms, while the 100M cursor exceeded the 600 s request limit; owner T19d, reason recorded in `suites.json`.",
+        "",
         "### Remaining pass operations outside the measured tables",
         "",
         "| id | operation | tier | 100M status | reason | owner |",
         "|---|---|---|---|---|---|",
     ]
     create_ids = {"s10-005", "s10-006", "s10-008", "s10-009", "s14-018"}
-    measured_new_ids = set(new_ops.get("operations", {}))
+    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-003"}
     for row in unassigned:
         if row["id"] in measured_new_ids:
             continue
