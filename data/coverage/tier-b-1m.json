@@ -18,132 +18,144 @@
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 2.579,
+          "restore_seconds": 2.895,
           "documents_before": 1000000,
-          "free_before_gib": 115.24,
+          "free_before_gib": 148.05,
           "ms": {
-            "insert_200_single": 855.319,
-            "insert_800_batch": 20.392,
-            "insert_1000_total": 875.711,
-            "update_1000_total": 1929.366,
-            "find_and_modify_200_total": 473.489,
-            "delete_1000_total": 1868.428,
-            "create_index": 4924.594,
-            "set_collection_ttl": 13.166
+            "insert_200_single": 822.677,
+            "insert_800_batch": 17.815,
+            "insert_1000_total": 840.492,
+            "update_1000_total": 1802.071,
+            "find_and_modify_200_total": 358.705,
+            "delete_1000_total": 1749.717,
+            "create_index": 4359.408,
+            "set_collection_ttl": 25.586
+          },
+          "not_measured": {},
+          "attempted": {
+            "create_index": true
           }
         },
         {
           "run": 2,
-          "restore_seconds": 2.515,
+          "restore_seconds": 2.827,
           "documents_before": 1000000,
-          "free_before_gib": 115.22,
+          "free_before_gib": 148.04,
           "ms": {
-            "insert_200_single": 856.805,
-            "insert_800_batch": 19.995,
-            "insert_1000_total": 876.8,
-            "update_1000_total": 1933.909,
-            "find_and_modify_200_total": 384.342,
-            "delete_1000_total": 1822.218,
-            "create_index": 4667.431,
-            "set_collection_ttl": 12.619
+            "insert_200_single": 1001.473,
+            "insert_800_batch": 20.859,
+            "insert_1000_total": 1022.332,
+            "update_1000_total": 1986.303,
+            "find_and_modify_200_total": 618.185,
+            "delete_1000_total": 1755.72,
+            "create_index": 4256.083,
+            "set_collection_ttl": 12.35
+          },
+          "not_measured": {},
+          "attempted": {
+            "create_index": true
           }
         },
         {
           "run": 3,
-          "restore_seconds": 2.489,
+          "restore_seconds": 2.846,
           "documents_before": 1000000,
-          "free_before_gib": 115.25,
+          "free_before_gib": 148.02,
           "ms": {
-            "insert_200_single": 768.036,
-            "insert_800_batch": 41.698,
-            "insert_1000_total": 809.734,
-            "update_1000_total": 1881.874,
-            "find_and_modify_200_total": 355.12,
-            "delete_1000_total": 1762.875,
-            "create_index": 4238.035,
-            "set_collection_ttl": 11.847
+            "insert_200_single": 809.632,
+            "insert_800_batch": 36.754,
+            "insert_1000_total": 846.386,
+            "update_1000_total": 1721.145,
+            "find_and_modify_200_total": 359.194,
+            "delete_1000_total": 1805.911,
+            "create_index": 4459.716,
+            "set_collection_ttl": 11.778
+          },
+          "not_measured": {},
+          "attempted": {
+            "create_index": true
           }
         }
       ],
       "medians": {
         "insert_200_single": {
-          "median": 855.319,
-          "min": 768.036,
-          "max": 856.805,
+          "median": 822.677,
+          "min": 809.632,
+          "max": 1001.473,
           "runs": [
-            855.319,
-            856.805,
-            768.036
+            822.677,
+            1001.473,
+            809.632
           ]
         },
         "insert_800_batch": {
-          "median": 20.392,
-          "min": 19.995,
-          "max": 41.698,
+          "median": 20.859,
+          "min": 17.815,
+          "max": 36.754,
           "runs": [
-            20.392,
-            19.995,
-            41.698
+            17.815,
+            20.859,
+            36.754
           ]
         },
         "insert_1000_total": {
-          "median": 875.711,
-          "min": 809.734,
-          "max": 876.8,
+          "median": 846.386,
+          "min": 840.492,
+          "max": 1022.332,
           "runs": [
-            875.711,
-            876.8,
-            809.734
+            840.492,
+            1022.332,
+            846.386
           ]
         },
         "update_1000_total": {
-          "median": 1929.366,
-          "min": 1881.874,
-          "max": 1933.909,
+          "median": 1802.071,
+          "min": 1721.145,
+          "max": 1986.303,
           "runs": [
-            1929.366,
-            1933.909,
-            1881.874
+            1802.071,
+            1986.303,
+            1721.145
           ]
         },
         "find_and_modify_200_total": {
-          "median": 384.342,
-          "min": 355.12,
-          "max": 473.489,
+          "median": 359.194,
+          "min": 358.705,
+          "max": 618.185,
           "runs": [
-            473.489,
-            384.342,
-            355.12
+            358.705,
+            618.185,
+            359.194
           ]
         },
         "delete_1000_total": {
-          "median": 1822.218,
-          "min": 1762.875,
-          "max": 1868.428,
+          "median": 1755.72,
+          "min": 1749.717,
+          "max": 1805.911,
           "runs": [
-            1868.428,
-            1822.218,
-            1762.875
+            1749.717,
+            1755.72,
+            1805.911
           ]
         },
         "create_index": {
-          "median": 4667.431,
-          "min": 4238.035,
-          "max": 4924.594,
+          "median": 4359.408,
+          "min": 4256.083,
+          "max": 4459.716,
           "runs": [
-            4924.594,
-            4667.431,
-            4238.035
+            4359.408,
+            4256.083,
+            4459.716
           ]
         },
         "set_collection_ttl": {
-          "median": 12.619,
-          "min": 11.847,
-          "max": 13.166,
+          "median": 12.35,
+          "min": 11.778,
+          "max": 25.586,
           "runs": [
-            13.166,
-            12.619,
-            11.847
+            25.586,
+            12.35,
+            11.778
           ]
         }
       },

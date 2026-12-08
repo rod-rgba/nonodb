@@ -6,12 +6,11 @@
   "shards": 10,
   "shard_key": "suffix",
   "map_size": 34359738368,
-  "write_profile": "segment",
+  "write_profile": "segment (implicit legacy default)",
   "settings": {
     "bucket_max_docs": 512,
     "bucket_max_bytes": 524288,
-    "compression": "balanced",
-    "storage": "segment"
+    "compression": "balanced"
   },
   "shard_counts": [
     100177,
@@ -27,62 +26,297 @@
   ],
   "reference_fixture": "data/shard-perf-write/docs/catalog.json",
   "shape_comparison": {
-    "shards": [
-      10,
-      10
+    "field_differences": [],
+    "field_types": {
+      "collection": [
+        "str",
+        "str"
+      ],
+      "key": [
+        "str",
+        "str"
+      ],
+      "map_size": [
+        "int",
+        "int"
+      ],
+      "name": [
+        "str",
+        "str"
+      ],
+      "settings": [
+        "dict",
+        "dict"
+      ],
+      "shards": [
+        "list",
+        "list"
+      ],
+      "version": [
+        "int",
+        "int"
+      ]
+    },
+    "settings_differences": [],
+    "shard_key_differences": [],
+    "shard_list_shape": {
+      "same_length": true,
+      "same_ids": true,
+      "keys": [
+        "id",
+        "path"
+      ]
+    },
+    "allowed_path_difference": [
+      "docs/shard-0000",
+      "shard-00"
     ],
-    "map_size": [
-      34359738368,
-      34359738368
-    ],
-    "key": [
-      "suffix",
-      "suffix"
-    ],
-    "collection": [
-      "docs",
-      "docs"
-    ],
-    "bucket_max_docs": [
-      512,
-      512
-    ],
-    "bucket_max_bytes": [
-      524288,
-      524288
-    ],
-    "compression": [
-      "balanced",
-      "balanced"
-    ],
-    "storage": [
-      "segment",
-      "segment"
-    ]
+    "settings": {
+      "bucket_max_bytes": [
+        524288,
+        524288
+      ],
+      "bucket_max_docs": [
+        512,
+        512
+      ],
+      "compression": [
+        "balanced",
+        "balanced"
+      ]
+    },
+    "fields": {
+      "collection": {
+        "comparable": [
+          "docs",
+          "docs"
+        ],
+        "types": [
+          "str",
+          "str"
+        ]
+      },
+      "key": {
+        "comparable": [
+          "suffix",
+          "suffix"
+        ],
+        "types": [
+          "str",
+          "str"
+        ]
+      },
+      "map_size": {
+        "comparable": [
+          34359738368,
+          34359738368
+        ],
+        "types": [
+          "int",
+          "int"
+        ]
+      },
+      "name": {
+        "comparable": [
+          "docs",
+          "docs"
+        ],
+        "types": [
+          "str",
+          "str"
+        ]
+      },
+      "settings": {
+        "comparable": [
+          {
+            "bucket_max_docs": 512,
+            "bucket_max_bytes": 524288,
+            "compression": "balanced"
+          },
+          {
+            "bucket_max_docs": 512,
+            "bucket_max_bytes": 524288,
+            "compression": "balanced"
+          }
+        ],
+        "types": [
+          "dict",
+          "dict"
+        ]
+      },
+      "shards": {
+        "comparable": [
+          [
+            {
+              "id": 0,
+              "path": "docs/shard-0000"
+            },
+            {
+              "id": 1,
+              "path": "docs/shard-0001"
+            },
+            {
+              "id": 2,
+              "path": "docs/shard-0002"
+            },
+            {
+              "id": 3,
+              "path": "docs/shard-0003"
+            },
+            {
+              "id": 4,
+              "path": "docs/shard-0004"
+            },
+            {
+              "id": 5,
+              "path": "docs/shard-0005"
+            },
+            {
+              "id": 6,
+              "path": "docs/shard-0006"
+            },
+            {
+              "id": 7,
+              "path": "docs/shard-0007"
+            },
+            {
+              "id": 8,
+              "path": "docs/shard-0008"
+            },
+            {
+              "id": 9,
+              "path": "docs/shard-0009"
+            }
+          ],
+          [
+            {
+              "id": 0,
+              "path": "shard-00"
+            },
+            {
+              "id": 1,
+              "path": "shard-01"
+            },
+            {
+              "id": 2,
+              "path": "shard-02"
+            },
+            {
+              "id": 3,
+              "path": "shard-03"
+            },
+            {
+              "id": 4,
+              "path": "shard-04"
+            },
+            {
+              "id": 5,
+              "path": "shard-05"
+            },
+            {
+              "id": 6,
+              "path": "shard-06"
+            },
+            {
+              "id": 7,
+              "path": "shard-07"
+            },
+            {
+              "id": 8,
+              "path": "shard-08"
+            },
+            {
+              "id": 9,
+              "path": "shard-09"
+            }
+          ]
+        ],
+        "types": [
+          "list",
+          "list"
+        ]
+      },
+      "version": {
+        "comparable": [
+          1,
+          1
+        ],
+        "types": [
+          "int",
+          "int"
+        ]
+      }
+    }
   },
   "shape_differences": 0,
+  "catalog_schema": {
+    "keys": [
+      "collection",
+      "key",
+      "map_size",
+      "name",
+      "settings",
+      "shards",
+      "version"
+    ],
+    "settings_keys": [
+      "bucket_max_bytes",
+      "bucket_max_docs",
+      "compression"
+    ],
+    "shard_keys": [
+      "id",
+      "path"
+    ]
+  },
+  "reference_catalog_schema": {
+    "keys": [
+      "collection",
+      "key",
+      "map_size",
+      "name",
+      "settings",
+      "shards",
+      "version"
+    ],
+    "settings_keys": [
+      "bucket_max_bytes",
+      "bucket_max_docs",
+      "compression"
+    ],
+    "shard_keys": [
+      "id",
+      "path"
+    ]
+  },
+  "archive_path": "data/fixtures/comparable-1m-root.clean",
+  "archive_sha256": "83c075fbb25262aae8d09264c0d7cd0aac03046e47ca3d4955410b2db075b7e4",
+  "archive_size_bytes": 16436490,
   "source_fixture": "data/lookup-single-1m",
   "source_collection": "lookup_bench",
   "source_count": 1000000,
   "source_jsonl": "data/coverage-build/lookup-bench-1m.jsonl",
   "source_jsonl_sha256": "c78661a310fba37570f8881fc4c996587f2ebc857f3cf1ecb437f558540ec7a8",
-  "catalog_sha256": "7ae269eae6e3bb98d684721152b4d9a14bee47489f7d035ea754827fba12129a",
+  "catalog_sha256": "98135509c567bf239a3d0394859b325d5441186b26fe0fcf9dc4ee59b02b98ef",
+  "indexes": [
+    "perf"
+  ],
+  "reference_indexes": [
+    "perf_idx"
+  ],
   "data_mdb_sha256": {
-    "shard-0000": "230e8f04d8a2a1e5bf1f0e538e27cb517a85f0f75abddffacbc3bcdd6d3993ad",
-    "shard-0001": "8d7d6e3f0b3b19652f64296f6f74a6bb1b17bde5e5df7e9715d59b466fac73b1",
-    "shard-0002": "f2bae96e8e2b61ad0b5095ebf0d93511d5d9378665918d8980989834468e972d",
-    "shard-0003": "fd7550ff7345c571af7e4f4cff4a9cc6c1036c9bfd3e477e582c015576db169b",
-    "shard-0004": "a107a5770379eb0022664e779ff047bf3cbf41d2101db5f0c038a113e370b664",
-    "shard-0005": "28574a3934d6d1ee621e6a36248a05eccb720c2e785f4a533b6f4daf547fe6ec",
-    "shard-0006": "92433587040570d57e0c2963d9ebc935952d4a45665b2fb0656dc3b321473f95",
-    "shard-0007": "e0681fa37e10b4e636f8f919fdd93a5a7c817a3a101a94497adb35e755f2cb65",
-    "shard-0008": "458f1fc0bc1df5666e0c7c569e06049ec4588a3a9c9f36fc1b643ab5c449d010",
-    "shard-0009": "ab863c3e77e321d80f636ee3964e5ed0ede708bcff169c16264b3c66488e5091"
+    "shard-0000": "643f53a2dde57c141dbab269478583b55a8550f20928a713898ccc50aa3dcc22",
+    "shard-0001": "09b93fb22dd9bb66af7868b899f939c2696e02d71f8beaadc60aba4aa874d322",
+    "shard-0002": "38bde1114040a71117ceefd76992e94acc16b04bcc015e3bdc0c53ff9629ea27",
+    "shard-0003": "725931ed46eb84f9282831e7ecb178431a1135e72a2d0e3c0a37557f6612de4d",
+    "shard-0004": "5654f199904c5b3fb2a7acb9d229e6ebf094164791c2b479477bbe2b781e646e",
+    "shard-0005": "c977d8066c5b49cffc0491c6337a6e6ac0803741fd16ddc28dffa0e626616581",
+    "shard-0006": "6dce46285548477f26e63e899ee62e6b4c061116d216d020f1c7edf2d8f4aaf0",
+    "shard-0007": "b0582dcac7523232bb1bc673783102b513dd27705b9b610acb5b7a5a9bd66392",
+    "shard-0008": "10aca774ee6035cb8d95caea982f2bfe66651946aef0afcae660759f291e1466",
+    "shard-0009": "c13aa40e1e28829bf37fbe3a371db3c00263e7cff0c7cd7e5e7d58a6edde68aa"
   },
-  "built_at_unix": 1796690422,
-  "build_commit": "8bec0d2ef0a13677d8ad3508c29877ff5dacfa07",
-  "note": "Built once through the daemon API from the frozen 1M lookup source. Per-shard counts come from shard_bench. Never rebuilt for a measurement.",
-  "archive_path": "data/fixtures/comparable-1m-root.clean",
-  "archive_sha256": "a59224a9c82cfb771a455e2f9bf14045d9ce930569c7711007482324139d2685",
-  "archive_size_bytes": 14346701
+  "built_at_unix": 1796705063,
+  "build_commit": "90586806dfd2b40c86b29f1c0670cb4e4726f685",
+  "note": "Built once through the daemon API from the frozen 1M lookup source. Per-shard counts come from shard_bench. Never rebuilt for a measurement."
 }

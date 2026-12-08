@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import hashlib
 import shutil
 import statistics
 import subprocess
@@ -21,6 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "client"))
 from nonodb import NonoDB  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import fixture_archive  # noqa: E402
 
 CLI = ROOT / "target" / "release" / "nonodb-cli"
 REGISTER = ROOT / "target" / "release" / "examples" / "register_sharded"
@@ -37,11 +41,14 @@ def free() -> int:
 def restore(size: str, target: Path, log: Path) -> float:
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
+    archive = ARCHIVES[size]
+    metadata = {
+        "archive_size_bytes": archive.stat().st_size,
+        "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "documents": 1000000 if size == "1m" else 100000045,
+    }
     started = time.time()
-    with log.open("wb") as fh:
-        proc = subprocess.run([str(CLI), "restore", str(ARCHIVES[size]), str(target / "default"), "--force"], cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT)
-    if proc.returncode != 0:
-        raise RuntimeError(f"restore failed {proc.returncode}: {log}")
+    fixture_archive.restore(archive, target / "default", metadata, database="", log=log, check_sha256=True)
     subprocess.run([str(REGISTER), str(target / "default"), "docs"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     return time.time() - started
 
@@ -52,7 +59,7 @@ def start(root: Path, sock: Path, log: Path) -> subprocess.Popen:
     except FileNotFoundError:
         pass
     env = os.environ.copy()
-    env.update({"NONODB_DATA": str(root), "NONODB_SOCK": str(sock), "NONODB_LOG": "warn", "NONODB_CACHE_TTL": "0", "NONODB_MEMORY_LIMIT_BYTES": str(6 * 1024**3)})
+    env.update({"NONODB_DATA": str(root), "NONODB_SOCK": str(sock), "NONODB_LOG": "warn", "NONODB_CACHE_TTL": "0", "NONODB_MEMORY_LIMIT_BYTES": str(1 * 1024**3)})
     fh = log.open("wb")
     proc = subprocess.Popen([str(DAEMON)], env=env, stdout=fh, stderr=subprocess.STDOUT)
     deadline = time.monotonic() + 30
@@ -81,9 +88,13 @@ def timed(fn) -> float:
     return round((time.perf_counter() - started) * 1000.0, 3)
 
 
-def run_once(size: str, run: int, target: Path) -> dict:
+def run_once(size: str, run: int, target: Path, reuse: bool = False) -> dict:
     log = WORK / f"tier-b-restore-{size}-r{run}.log"
-    restore_seconds = restore(size, target, log)
+    if reuse:
+        subprocess.run([str(REGISTER), str(target / "default"), "docs"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+        restore_seconds = 0.0
+    else:
+        restore_seconds = restore(size, target, log)
     proc = start(target, WORK / f"tier-b-{size}.sock", WORK / f"tier-b-{size}-daemon.log")
     db = NonoDB(str(WORK / f"tier-b-{size}.sock"), cache_ttl=0.0, timeout=300.0)
     try:
@@ -100,13 +111,14 @@ def run_once(size: str, run: int, target: Path) -> dict:
         update_ms = timed(lambda: [db.exec({"op": "update", "coll": "docs", "filter": {"_id": value}, "update": {"$set": {"coverage_mark": run}}}) for value in measure_ids])
         fam_ms = timed(lambda: [db.exec({"op": "find_and_modify", "coll": "docs", "filter": {"_id": value}, "update": {"$set": {"coverage_mark": run}}, "new": True}) for value in fam_ids])
         delete_ms = timed(lambda: [db.exec({"op": "delete", "coll": "docs", "filter": {"_id": value}}) for value in measure_ids])
-        if size == "100m":
-            index_ms = None
-            index_error = "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
-        else:
-            index_ms = timed(lambda: db.exec({"op": "create_index", "coll": "docs", "field": "coverage_mark"}))
-            index_error = None
         ttl_ms = timed(lambda: db.exec({"op": "set_collection_ttl", "coll": "docs", "ttl_seconds": 3600}))
+        index_started = time.perf_counter()
+        index_error = None
+        try:
+            index_ms = timed(lambda: db.exec({"op": "create_index", "coll": "docs", "field": "coverage_mark"}))
+        except Exception as error:  # noqa: BLE001 - a measured timeout is evidence, not a skipped cell
+            index_ms = None
+            index_error = f"create_index attempt failed after {time.perf_counter() - index_started:.3f}s: {error}"
         return {
             "run": run,
             "restore_seconds": round(restore_seconds, 3),
@@ -123,10 +135,12 @@ def run_once(size: str, run: int, target: Path) -> dict:
                 "set_collection_ttl": ttl_ms,
             },
             "not_measured": {"create_index": index_error} if index_error else {},
+            "attempted": {"create_index": True},
         }
     finally:
         stop(proc, db)
-        shutil.rmtree(target, ignore_errors=True)
+        if not reuse:
+            shutil.rmtree(target, ignore_errors=True)
 
 
 def main() -> int:
@@ -134,6 +148,7 @@ def main() -> int:
     ap.add_argument("--size", choices=["1m", "100m"], action="append")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "coverage" / "tier-b.json")
+    ap.add_argument("--reuse", action="store_true", help="reuse an already-restored target; do not delete it")
     args = ap.parse_args()
     sizes = args.size or ["1m", "100m"]
     data = {"artifact": "data/coverage/tier-b.json", "tier": "B", "named_scaling_sensitive": ["insert_1000_total", "update_1000_total", "find_and_modify_200_total", "delete_1000_total", "create_index", "set_collection_ttl"], "archives": {size: str(path.relative_to(ROOT)) for size, path in ARCHIVES.items()}, "sizes": {}}
@@ -146,7 +161,7 @@ def main() -> int:
         runs = []
         for run in range(1, args.runs + 1):
             print(f"{size} run {run}: restore+measure", flush=True)
-            runs.append(run_once(size, run, target))
+            runs.append(run_once(size, run, target, args.reuse))
         med = {}
         for name in runs[0]["ms"]:
             values = [run["ms"][name] for run in runs if run["ms"][name] is not None]
@@ -161,10 +176,15 @@ def main() -> int:
             one = data["sizes"]["1m"]["medians"][name]["median"]
             hundred = data["sizes"]["100m"]["medians"][name]["median"]
             if one is None or hundred is None:
-                table.append({"op": name, "1m_ms": one, "100m_ms": hundred, "ratio": None, "budget": BUDGET, "verdict": "FAIL", "reason": "100M not measured: create_index exceeds the 300 s timeout (owner T19d)" if hundred is None and name == "create_index" else "missing measurement"})
+                reason = "100M create_index was attempted and timed out; owned by T19d" if hundred is None and name == "create_index" else "missing measurement"
+                table.append({"op": name, "1m_ms": one, "100m_ms": hundred, "ratio": None, "budget": BUDGET, "verdict": "FAIL", "owner": "T19d", "reason": reason})
                 continue
             ratio = round(hundred / max(one, 0.001), 3)
-            table.append({"op": name, "1m_ms": one, "100m_ms": hundred, "ratio": ratio, "budget": BUDGET, "verdict": "PASS" if ratio <= BUDGET else "FAIL"})
+            row = {"op": name, "1m_ms": one, "100m_ms": hundred, "ratio": ratio, "budget": BUDGET, "verdict": "PASS" if ratio <= BUDGET else "FAIL"}
+            if row["verdict"] == "FAIL":
+                row["owner"] = "T19d"
+                row["reason"] = f"ratio {ratio:.3f}x exceeds the 3.00x contract budget; write scaling is owned by T19d"
+            table.append(row)
         data["table"] = table
         data["over_budget"] = sum(1 for row in table if row["verdict"] == "FAIL")
     args.out.parent.mkdir(parents=True, exist_ok=True)

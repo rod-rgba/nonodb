@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Write data/coverage/SHA256SUMS over every committed coverage artifact."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FILES = [
+    "data/golden/appendix-b-single.json",
+    "data/golden/appendix-b-single.verdicts.json",
+    "data/golden/harness-baseline.json",
+    "data/golden/harness-live-oracle.json",
+    "data/comparable-1m/manifest.json",
+    "data/fixtures/comparable-1m-root.clean",
+    "data/coverage/enumeration.json",
+    "data/coverage/before.json",
+    "data/coverage/after.json",
+    "data/coverage/measurements.json",
+    "data/coverage/measure-wire.json",
+    "data/coverage/tier-b.json",
+    "data/coverage/tier-b-1m.json",
+    "data/coverage/tier-b-100m-r1.json",
+    "data/coverage/tier-b-100m-r2.json",
+    "data/coverage/tier-b-100m-r3.json",
+    "data/coverage/measure-1m.json",
+    "data/coverage/measure-100m.json",
+    "data/coverage/cargo-sharded.log",
+    "data/coverage/tier-c.json",
+    "data/coverage/cargo-sharded.json",
+    "data/coverage/golden-live.verify.json",
+    "data/coverage/recon.md",
+    "data/coverage/report.md",
+]
+lines = []
+for name in FILES:
+    path = ROOT / name
+    if path.is_file():
+        lines.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {name}\n")
+(ROOT / "data/coverage/SHA256SUMS").write_text("".join(lines))
+print(f"{len(lines)} files -> data/coverage/SHA256SUMS")

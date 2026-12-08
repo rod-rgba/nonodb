@@ -4,8 +4,8 @@
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
   "protocol": "nonodb-daemon/src/protocol.rs",
   "protocol_sha256": "4aa7b7e5a5f9a2e2e3ee08356fca6726352ffff1c9cbe7d84e691b3e73f3a98e",
-  "total_rows": 219,
-  "operation_rows": 183,
+  "total_rows": 251,
+  "operation_rows": 215,
   "suite_or_threshold_rows": 36,
   "surfaces": [
     "api",
@@ -18,33 +18,36 @@
     "performance",
     "regression",
     "sql",
+    "vault",
     "wire"
   ],
   "per_surface": {
     "api": 144,
     "cli": 44,
     "client": 30,
-    "cypher": 1,
+    "cypher": 20,
     "gui": 30,
     "http": 30,
-    "sql": 2,
+    "sql": 5,
+    "vault": 7,
     "wire": 9
   },
   "source_documents": {
-    "docs/appendix-b-matrix.json": 219,
+    "docs/appendix-b-matrix.json": 244,
     "docs/api.md": 111,
     "docs/cli.md": 44,
     "docs/gui.md": 30,
     "docs/mongodb-compatibility.md": 9,
-    "docs/sql.md": 2,
-    "docs/cypher.md": 1,
-    "docs/clients.md": 30
+    "docs/sql.md": 5,
+    "docs/cypher.md": 20,
+    "docs/clients.md": 30,
+    "docs/vault.md": 7
   },
   "orphans": {
     "document_operations_missing_from_matrix": 0,
     "matrix_rows_missing_from_source": 0
   },
-  "case_definition_sha256": "dfd353fb3e5c688d9a8bb327e132170c44d9d3d69a9be8dd782e0099a194b73f",
+  "case_definition_sha256": "be94b9c5b5055bf6d38263e996f410996a5159e29fec7ca8cc60d4c2a87f5d18",
   "rows_detail": [
     {
       "id": "gate-001",
@@ -889,8 +892,7 @@
       "matrix_id": "s03-002",
       "surfaces": [
         "api",
-        "cli",
-        "sql"
+        "cli"
       ],
       "sources": [
         {
@@ -912,35 +914,11 @@
           "doc": "docs/cli.md",
           "ref": "## sql",
           "identity": "cli:sql"
-        },
-        {
-          "doc": "docs/sql.md",
-          "ref": "SELECT",
-          "identity": "sql:SELECT"
-        },
-        {
-          "doc": "docs/sql.md",
-          "ref": "INSERT",
-          "identity": "sql:INSERT"
-        },
-        {
-          "doc": "docs/sql.md",
-          "ref": "UPDATE",
-          "identity": "sql:UPDATE"
-        },
-        {
-          "doc": "docs/sql.md",
-          "ref": "DELETE",
-          "identity": "sql:DELETE"
         }
       ],
       "aliases": [
         "sql",
-        "cli:sql",
-        "sql:SELECT",
-        "sql:INSERT",
-        "sql:UPDATE",
-        "sql:DELETE"
+        "cli:sql"
       ],
       "capability": "nie",
       "case_definition_sha256": "85b2e241ec60a07a10a307df02bed1618058897038fc58e34ceb496024023fd4"
@@ -954,7 +932,6 @@
       "surfaces": [
         "api",
         "cli",
-        "sql",
         "client"
       ],
       "sources": [
@@ -979,11 +956,6 @@
           "identity": "cli:sql"
         },
         {
-          "doc": "docs/sql.md",
-          "ref": "EXPLAIN",
-          "identity": "sql:EXPLAIN"
-        },
-        {
           "doc": "docs/clients.md",
           "ref": "client:explain_sql",
           "identity": "client:explain_sql"
@@ -992,7 +964,6 @@
       "aliases": [
         "explain_sql",
         "cli:sql",
-        "sql:EXPLAIN",
         "client:explain_sql"
       ],
       "capability": "nie",
@@ -1828,8 +1799,7 @@
       "name": "cypher",
       "matrix_id": "s05-004",
       "surfaces": [
-        "api",
-        "cypher"
+        "api"
       ],
       "sources": [
         {
@@ -1846,130 +1816,10 @@
           "doc": "docs/api.md",
           "ref": "## Operations table",
           "identity": "cypher"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "MATCH",
-          "identity": "cypher:MATCH"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "OPTIONAL MATCH",
-          "identity": "cypher:OPTIONAL MATCH"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "WHERE",
-          "identity": "cypher:WHERE"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "RETURN",
-          "identity": "cypher:RETURN"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "WITH",
-          "identity": "cypher:WITH"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "UNWIND",
-          "identity": "cypher:UNWIND"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "ORDER BY",
-          "identity": "cypher:ORDER BY"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "SKIP",
-          "identity": "cypher:SKIP"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "LIMIT",
-          "identity": "cypher:LIMIT"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "DISTINCT",
-          "identity": "cypher:DISTINCT"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "CALL",
-          "identity": "cypher:CALL"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "shortestPath",
-          "identity": "cypher:shortestPath"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "allShortestPaths",
-          "identity": "cypher:allShortestPaths"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.pagerank.stream()",
-          "identity": "cypher:gds.pagerank.stream()"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.degree.stream()",
-          "identity": "cypher:gds.degree.stream()"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.connectedComponents.stream()",
-          "identity": "cypher:gds.connectedComponents.stream()"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.nodeSimilarity.stream()",
-          "identity": "cypher:gds.nodeSimilarity.stream()"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.labelPropagation.stream()",
-          "identity": "cypher:gds.labelPropagation.stream()"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.kCore.stream()",
-          "identity": "cypher:gds.kCore.stream()"
-        },
-        {
-          "doc": "docs/cypher.md",
-          "ref": "gds.degreeDistribution.stream()",
-          "identity": "cypher:gds.degreeDistribution.stream()"
         }
       ],
       "aliases": [
-        "cypher",
-        "cypher:MATCH",
-        "cypher:OPTIONAL MATCH",
-        "cypher:WHERE",
-        "cypher:RETURN",
-        "cypher:WITH",
-        "cypher:UNWIND",
-        "cypher:ORDER BY",
-        "cypher:SKIP",
-        "cypher:LIMIT",
-        "cypher:DISTINCT",
-        "cypher:CALL",
-        "cypher:shortestPath",
-        "cypher:allShortestPaths",
-        "cypher:gds.pagerank.stream()",
-        "cypher:gds.degree.stream()",
-        "cypher:gds.connectedComponents.stream()",
-        "cypher:gds.nodeSimilarity.stream()",
-        "cypher:gds.labelPropagation.stream()",
-        "cypher:gds.kCore.stream()",
-        "cypher:gds.degreeDistribution.stream()"
+        "cypher"
       ],
       "capability": "nie",
       "case_definition_sha256": "097dc45eff9a143f1e39adb1e851d55d87ae19bdb12376f7fe32b4acf7560a5c"
@@ -6963,6 +6813,731 @@
       ],
       "capability": "tak",
       "case_definition_sha256": "79e2b3e7a1c48a5b6acae5b5da52655392d0247627b1ba7d84e0ad94513393dc"
+    },
+    {
+      "id": "x-cypher-allshortestpaths",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:allShortestPaths",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:allShortestPaths",
+          "identity": "cypher:allShortestPaths"
+        }
+      ],
+      "aliases": [
+        "cypher:allShortestPaths"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "f7c2030908efe565a5438e37433449852dcf55119c09e1d32cccb8c96dedba87"
+    },
+    {
+      "id": "x-cypher-call",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:CALL",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:CALL",
+          "identity": "cypher:CALL"
+        }
+      ],
+      "aliases": [
+        "cypher:CALL"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "b04d14bc895945e0fb6c9dbe24f84521e1e98a76fcec836f2fe7800c7629d06a"
+    },
+    {
+      "id": "x-cypher-distinct",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:DISTINCT",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:DISTINCT",
+          "identity": "cypher:DISTINCT"
+        }
+      ],
+      "aliases": [
+        "cypher:DISTINCT"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "3fec6296c34cae5040d521feb1a2df0b52d4234638ac53304fae97f31da29d36"
+    },
+    {
+      "id": "x-cypher-gds-connectedcomponents-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.connectedComponents.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.connectedComponents.stream()",
+          "identity": "cypher:gds.connectedComponents.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.connectedComponents.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "577a5a4e3cd80e488d424d9c33a00e9aa6248d909745ab6b00334fd586ecfba9"
+    },
+    {
+      "id": "x-cypher-gds-degree-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.degree.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.degree.stream()",
+          "identity": "cypher:gds.degree.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.degree.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "b5344bd13ac141b4b9afa361f222e63958784fc4a913db01b56639ac36717710"
+    },
+    {
+      "id": "x-cypher-gds-degreedistribution-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.degreeDistribution.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.degreeDistribution.stream()",
+          "identity": "cypher:gds.degreeDistribution.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.degreeDistribution.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "142f3a4e88b7faa4f3414cca18e6faa48f3c6171560e06bebd7cb8d3a8a89afe"
+    },
+    {
+      "id": "x-cypher-gds-kcore-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.kCore.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.kCore.stream()",
+          "identity": "cypher:gds.kCore.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.kCore.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "88a8e65f18e573d8a0dd09ea47c37942362527f28952a0291cb295b304aa092f"
+    },
+    {
+      "id": "x-cypher-gds-labelpropagation-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.labelPropagation.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.labelPropagation.stream()",
+          "identity": "cypher:gds.labelPropagation.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.labelPropagation.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "d6b3a78050547ce9861994bb230d53488222664aba8e7128dcf588c050b18554"
+    },
+    {
+      "id": "x-cypher-gds-nodesimilarity-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.nodeSimilarity.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.nodeSimilarity.stream()",
+          "identity": "cypher:gds.nodeSimilarity.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.nodeSimilarity.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "b94d4a1dff10e1e99cf0eced77196381fb0addb19f4c73031a25ff0f516e4e61"
+    },
+    {
+      "id": "x-cypher-gds-pagerank-stream",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:gds.pagerank.stream()",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:gds.pagerank.stream()",
+          "identity": "cypher:gds.pagerank.stream()"
+        }
+      ],
+      "aliases": [
+        "cypher:gds.pagerank.stream()"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "808401f8ecb6e56d4fb3f95a4a6f40cd818e7a04832e2c627ebbd0d4b076a2b0"
+    },
+    {
+      "id": "x-cypher-limit",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:LIMIT",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:LIMIT",
+          "identity": "cypher:LIMIT"
+        }
+      ],
+      "aliases": [
+        "cypher:LIMIT"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "228668edab6c00ec62c4de306c1a99b952ce7ed7cbe231580804307215b60e5d"
+    },
+    {
+      "id": "x-cypher-match",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:MATCH",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:MATCH",
+          "identity": "cypher:MATCH"
+        }
+      ],
+      "aliases": [
+        "cypher:MATCH"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "0f65bb713500d11feb217d79aa9ef13ef9ca63c27f6ca46963eb742374b66336"
+    },
+    {
+      "id": "x-cypher-optional-match",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:OPTIONAL MATCH",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:OPTIONAL MATCH",
+          "identity": "cypher:OPTIONAL MATCH"
+        }
+      ],
+      "aliases": [
+        "cypher:OPTIONAL MATCH"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "ac4addefce1b201c1d440d33cf7aa913143d0976091e09c5838eb756cac0888b"
+    },
+    {
+      "id": "x-cypher-order-by",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:ORDER BY",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:ORDER BY",
+          "identity": "cypher:ORDER BY"
+        }
+      ],
+      "aliases": [
+        "cypher:ORDER BY"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "843aa4956ef8276aa6bffbc1441657819c9deeadc08ff19d842dd290ec8380d9"
+    },
+    {
+      "id": "x-cypher-return",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:RETURN",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:RETURN",
+          "identity": "cypher:RETURN"
+        }
+      ],
+      "aliases": [
+        "cypher:RETURN"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "a44148e5fb39f6d36977d919201aa250f3c7e88cc692b60328bd33fb5938e12e"
+    },
+    {
+      "id": "x-cypher-shortestpath",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:shortestPath",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:shortestPath",
+          "identity": "cypher:shortestPath"
+        }
+      ],
+      "aliases": [
+        "cypher:shortestPath"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "3f87932c11d1668e0d320b74d348ac8d97ac0cec1513cc408dc768958b1a9065"
+    },
+    {
+      "id": "x-cypher-skip",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:SKIP",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:SKIP",
+          "identity": "cypher:SKIP"
+        }
+      ],
+      "aliases": [
+        "cypher:SKIP"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "3b7758fcab488d25be8439c67ed1d74159d81a4f45d933d06b8ee9cc33c66d6c"
+    },
+    {
+      "id": "x-cypher-unwind",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:UNWIND",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:UNWIND",
+          "identity": "cypher:UNWIND"
+        }
+      ],
+      "aliases": [
+        "cypher:UNWIND"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "e26bf226a39607772a6e1ce1b8f983005d36991bd9299cb47051f3ffe3bd4fa3"
+    },
+    {
+      "id": "x-cypher-where",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:WHERE",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:WHERE",
+          "identity": "cypher:WHERE"
+        }
+      ],
+      "aliases": [
+        "cypher:WHERE"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "a4c31e4e49efd7284be46d3ddb6281cca4f591594ac42b96a9a9783630dd82eb"
+    },
+    {
+      "id": "x-cypher-with",
+      "kind": "operation",
+      "section": 5,
+      "name": "cypher:WITH",
+      "matrix_id": "s05-004",
+      "surfaces": [
+        "cypher"
+      ],
+      "sources": [
+        {
+          "doc": "docs/cypher.md",
+          "ref": "cypher:WITH",
+          "identity": "cypher:WITH"
+        }
+      ],
+      "aliases": [
+        "cypher:WITH"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "9d98d1f2b37aa11d5356a346faec47977bd8d1bef92da972b443c78bdcd877ef"
+    },
+    {
+      "id": "x-sql-delete",
+      "kind": "operation",
+      "section": 3,
+      "name": "sql:DELETE",
+      "matrix_id": "s03-002",
+      "surfaces": [
+        "sql"
+      ],
+      "sources": [
+        {
+          "doc": "docs/sql.md",
+          "ref": "sql:DELETE",
+          "identity": "sql:DELETE"
+        }
+      ],
+      "aliases": [
+        "sql:DELETE"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "6d9a4e19816c53cd02ca375c9c2397df8e3bf8caa47decf6203b9d8c4e925147"
+    },
+    {
+      "id": "x-sql-explain",
+      "kind": "operation",
+      "section": 3,
+      "name": "sql:EXPLAIN",
+      "matrix_id": "s03-002",
+      "surfaces": [
+        "sql"
+      ],
+      "sources": [
+        {
+          "doc": "docs/sql.md",
+          "ref": "sql:EXPLAIN",
+          "identity": "sql:EXPLAIN"
+        }
+      ],
+      "aliases": [
+        "sql:EXPLAIN"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "c7c65c9ac44f1978857e6f4bdd5f29944bdac4f6cf3ff684fb26eaaeabab028a"
+    },
+    {
+      "id": "x-sql-insert",
+      "kind": "operation",
+      "section": 3,
+      "name": "sql:INSERT",
+      "matrix_id": "s03-002",
+      "surfaces": [
+        "sql"
+      ],
+      "sources": [
+        {
+          "doc": "docs/sql.md",
+          "ref": "sql:INSERT",
+          "identity": "sql:INSERT"
+        }
+      ],
+      "aliases": [
+        "sql:INSERT"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "ca99fea19166bb19c38318625d6c244e3583fc73ed00b9bea46834c30d74c36d"
+    },
+    {
+      "id": "x-sql-select",
+      "kind": "operation",
+      "section": 3,
+      "name": "sql:SELECT",
+      "matrix_id": "s03-002",
+      "surfaces": [
+        "sql"
+      ],
+      "sources": [
+        {
+          "doc": "docs/sql.md",
+          "ref": "sql:SELECT",
+          "identity": "sql:SELECT"
+        }
+      ],
+      "aliases": [
+        "sql:SELECT"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "379183c02ba1a88439a862994e26934e76605edf656669e0dbd55173724fdcff"
+    },
+    {
+      "id": "x-sql-update",
+      "kind": "operation",
+      "section": 3,
+      "name": "sql:UPDATE",
+      "matrix_id": "s03-002",
+      "surfaces": [
+        "sql"
+      ],
+      "sources": [
+        {
+          "doc": "docs/sql.md",
+          "ref": "sql:UPDATE",
+          "identity": "sql:UPDATE"
+        }
+      ],
+      "aliases": [
+        "sql:UPDATE"
+      ],
+      "capability": "nie",
+      "case_definition_sha256": "b363e65b3b18a1108e131b716252c66b8a9b81e469232d09817e7367406af6cb"
+    },
+    {
+      "id": "x-vault-create-collection",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:create_collection",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "create_collection",
+          "identity": "vault:create_collection"
+        }
+      ],
+      "aliases": [
+        "vault:create_collection"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "d7bc5eae9f0de79794650a5bca7b0d470b8c6469067e1dad92b3ab726237d212"
+    },
+    {
+      "id": "x-vault-delete",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:delete",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "delete",
+          "identity": "vault:delete"
+        }
+      ],
+      "aliases": [
+        "vault:delete"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "224b07936136daae2a8bf9026fbe357be81a4d218010891eeb8a18b0631dda89"
+    },
+    {
+      "id": "x-vault-find",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:find",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "find",
+          "identity": "vault:find"
+        }
+      ],
+      "aliases": [
+        "vault:find"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "971d7785d56d9bd01fd3912030a4e72a6a72f6ca53e4172afda37d93fc8c1252"
+    },
+    {
+      "id": "x-vault-history",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:history",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "history",
+          "identity": "vault:history"
+        }
+      ],
+      "aliases": [
+        "vault:history"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "4cdf0e96471be5e7dcd8050cf76a9dd14e9a3963b151f8843a46a442c69add24"
+    },
+    {
+      "id": "x-vault-insert-one",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:insert_one",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "insert_one",
+          "identity": "vault:insert_one"
+        }
+      ],
+      "aliases": [
+        "vault:insert_one"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "2af60b6956cb2089e9f2223116348baa001394f547ea1518f41b628dd62b4ad8"
+    },
+    {
+      "id": "x-vault-ttl",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:ttl",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "ttl",
+          "identity": "vault:ttl"
+        }
+      ],
+      "aliases": [
+        "vault:ttl"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "7629b24c0ffbfc5843e8c8e78ff61955bceff52417751def2a7fe34586977285"
+    },
+    {
+      "id": "x-vault-update",
+      "kind": "operation",
+      "section": null,
+      "name": "vault:update",
+      "matrix_id": null,
+      "surfaces": [
+        "vault"
+      ],
+      "sources": [
+        {
+          "doc": "docs/vault.md",
+          "ref": "update",
+          "identity": "vault:update"
+        }
+      ],
+      "aliases": [
+        "vault:update"
+      ],
+      "capability": "vault",
+      "preset_class": "unsupported-by-design",
+      "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+      "preset_owner": "T5",
+      "case_definition_sha256": "8aa57d3150b0122f9db5d3318dedcaede60fa8e416b80b1a0c12bc5a17cc88d4"
     }
   ]
 }

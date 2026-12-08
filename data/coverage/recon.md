@@ -15,19 +15,24 @@
 
 ## Files and functions extended by this goal
 
-- `scripts/coverage/freeze_golden.py` — freezes `data/golden/appendix-b-single.json` from the pre-change harness capture; `--verify` is read-only.
+- `scripts/coverage/freeze_golden.py` — freezes `data/golden/appendix-b-single.json` from the pre-change harness capture; `--verify` is read-only. It does not regenerate verdicts.
+- `scripts/coverage/verify_golden.py` — reruns the live single-store harness against the frozen release daemon and compares all 183 golden-pass evidence digests plus the 17 parity single-result digests; drift fails the run.
+- `scripts/appendix_b_harness.py` — extended only to record stable single/sharded result digests, typed HTTP bodies and Mongo wire messages; the single-vs-sharded assertions are the existing ones.
 - `scripts/coverage/enumerate.py` — merges matrix, API, CLI, GUI, wire, SQL, Cypher and client documents by operation identity and enforces the two-way orphan guard.
 - `scripts/coverage/matrix.py` — classifies every row from the frozen golden plus the live harness and computes per-surface coverage.
 - `scripts/coverage/export_lookup_jsonl.py` — read-only export of the frozen 1M source.
-- `scripts/coverage/build_comparable.py` — builds `data/comparable-1m` once through the daemon API; writes `manifest.json` with per-shard counts and shape comparison.
+- `scripts/coverage/build_comparable.py` — builds `data/comparable-1m` once through the daemon API; normalizes the final catalog to the legacy field set used by `data/shard-perf-write`, writes `manifest.json` with per-shard counts, field-by-field schema comparison, archive hash and shard hashes.
+- `scripts/coverage/measure_wire.py` — measures the three MongoDB wire read commands on both sizes through the existing wire server.
 - `scripts/coverage/measure_tier_a.py`, `combine_measurements.py` — 1M/100M tier-A reads, three runs, medians.
 - `scripts/coverage/measure_tier_b.py`, `combine_tier_b.py` — named scaling-sensitive writes on disposable archive restores.
 - `scripts/coverage/measure_tier_c.py` — whole-system CLI operations, once end to end.
-- `scripts/coverage/cargo_sharded.py` — runs the existing workspace with `NONODB_TEST_SHARDED=1`.
+- `scripts/coverage/cargo_sharded.py` — runs the existing workspace with `NONODB_TEST_SHARDED=1`; records the global bootstrap catalog, its sha256, shard count and the three required counts.
+- `nonodb-core/src/store.rs` — added the env-gated `sharded_test_bootstrap` called from the existing `Store::open`; it creates one ten-shard catalog at `target/sharded-test-bootstrap` before a suite continues, so all 58 suites run with the sharded bootstrap active. It does not replace the single-store path when the env is unset.
 - `scripts/coverage/report.py` — renders `data/coverage/report.md`.
 - `nonodb-core/examples/register_sharded.rs` — restores the catalog/META registration after an archive restore; it calls the existing `Store::register_sharded`, not a second sharding implementation.
 - `nonodb-core/examples/shard_import.rs` — added `SHARD_KEY` env selection so the existing importer can build the suffix-key fixture.
-- `nonodb-core/src/shard.rs` test `catalog_v2_json_round_trips` — under `NONODB_TEST_SHARDED=1` creates a ten-shard catalog instead of a one-shard smoke.
+- `nonodb-core/src/shard.rs` test `catalog_v2_json_round_trips` — retains its ten-shard branch as a suite-level assertion; the global bootstrap is in `store.rs`.
+- `nonodb-core/examples/shard_list_indexes.rs` — read-only inspector used to confirm both fixtures' index shape; it only opens the existing collection.
 
 ## Reused, not reimplemented
 

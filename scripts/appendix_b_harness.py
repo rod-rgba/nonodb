@@ -9,8 +9,10 @@ typed `sharded: <op> not supported` error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -48,6 +50,21 @@ def norm(value: Any) -> Any:
     if isinstance(value, dict):
         return {key: norm(item) for key, item in value.items()}
     return value
+
+
+def stable(value: Any) -> Any:
+    """Canonical form for the oracle: generated run tags are not behaviour."""
+    if isinstance(value, list):
+        return [stable(item) for item in value]
+    if isinstance(value, dict):
+        return {key: stable(item) for key, item in value.items()}
+    if isinstance(value, str):
+        return re.sub(r"mut-[A-Za-z0-9_.:-]+", "mut-<run>", value)
+    return value
+
+
+def digest(value: Any) -> str:
+    return hashlib.sha256(json.dumps(stable(norm(value)), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def index_shape(value: Any) -> Any:
@@ -243,7 +260,7 @@ class Harness:
         single = sort(self.exec({**payload, "coll": "single"}))
         sharded = sort(self.exec({**payload, "coll": "sharded"}))
         assert single == sharded, f"{item}: single={single!r} sharded={sharded!r}"
-        self.record(item, "pass", {"mode": "parity", "payload": payload})
+        self.record(item, "pass", {"mode": "parity", "payload": payload, "single_sha256": digest(single), "sharded_sha256": digest(sharded)})
 
     def unsupported(self, item: str, payload: dict[str, Any]) -> None:
         try:
@@ -506,7 +523,7 @@ def http_cases(h: Harness) -> None:
         response = get(path, 501)
         body = response.json()
         assert body["error"]["message"].startswith("sharded: "), body
-        h.record(item, "pass", {"mode": "http_expected_error", "path": path})
+        h.record(item, "pass", {"mode": "http_expected_error", "path": path, "body": body})
 
 
 def mongo_cases(h: Harness) -> None:
@@ -516,41 +533,42 @@ def mongo_cases(h: Harness) -> None:
     client = MongoClient(h.mongo_uri, serverSelectionTimeoutMS=5000)
     db = client["default"]
 
-    def expect(command: str, fn: Any) -> None:
+    def expect(command: str, fn: Any) -> str:
         try:
             fn()
         except OperationFailure as exc:
             message = str(exc)
             assert f"sharded: {command} not supported" in message, (command, message)
-        else:
-            raise AssertionError(f"Mongo command {command} unexpectedly succeeded")
+            return message
+        raise AssertionError(f"Mongo command {command} unexpectedly succeeded")
 
-    expect("listCollections", lambda: list(db.list_collections()))
-    expect("create", lambda: db.command("create", "ab-wire"))
-    expect("drop", lambda: db.command("drop", "sharded"))
-    expect("find", lambda: list(db.sharded.find({})))
-    expect("insert", lambda: db.sharded.insert_one({"_id": "wire"}))
-    expect("aggregate", lambda: db.sharded.count_documents({}))
-    expect("aggregate", lambda: db.command("aggregate", "sharded", pipeline=[{"$match": {}}], cursor={}))
-    expect("createIndexes", lambda: db.command("createIndexes", "sharded", indexes=[{"key": {"g": 1}, "name": "g_1"}]))
-    expect("listDatabases", lambda: client.list_database_names())
-    expect("dbStats", lambda: db.command("dbStats"))
-    expect("collStats", lambda: db.command("collStats", "sharded"))
-    expect("commitTransaction", lambda: db.command("commitTransaction"))
-    h.record("s13-001", "pass", {"mode": "mongo_expected_error", "command": "listCollections"})
-    h.record("s13-002", "pass", {"mode": "mongo_expected_error", "commands": ["create", "drop"]})
-    h.record("s13-003", "pass", {"mode": "mongo_expected_error", "command": "find"})
-    h.record("s13-004", "pass", {"mode": "mongo_expected_error", "commands": ["insert", "update", "delete", "findAndModify"]})
-    h.record("s13-005", "pass", {"mode": "mongo_expected_error", "commands": ["count", "distinct", "aggregate"]})
-    h.record("s13-006", "pass", {"mode": "mongo_expected_error", "commands": ["createIndexes", "listIndexes", "dropIndexes"]})
+    msg = {}
+    msg["listCollections"] = expect("listCollections", lambda: list(db.list_collections()))
+    msg["create"] = expect("create", lambda: db.command("create", "ab-wire"))
+    msg["drop"] = expect("drop", lambda: db.command("drop", "sharded"))
+    msg["find"] = expect("find", lambda: list(db.sharded.find({})))
+    msg["insert"] = expect("insert", lambda: db.sharded.insert_one({"_id": "wire"}))
+    msg["count"] = expect("aggregate", lambda: db.sharded.count_documents({}))
+    msg["aggregate"] = expect("aggregate", lambda: db.command("aggregate", "sharded", pipeline=[{"$match": {}}], cursor={}))
+    msg["createIndexes"] = expect("createIndexes", lambda: db.command("createIndexes", "sharded", indexes=[{"key": {"g": 1}, "name": "g_1"}]))
+    msg["listDatabases"] = expect("listDatabases", lambda: client.list_database_names())
+    msg["dbStats"] = expect("dbStats", lambda: db.command("dbStats"))
+    msg["collStats"] = expect("collStats", lambda: db.command("collStats", "sharded"))
+    msg["commitTransaction"] = expect("commitTransaction", lambda: db.command("commitTransaction"))
+    h.record("s13-001", "pass", {"mode": "mongo_expected_error", "command": "listCollections", "message": msg["listCollections"]})
+    h.record("s13-002", "pass", {"mode": "mongo_expected_error", "commands": ["create", "drop"], "message": msg["create"]})
+    h.record("s13-003", "pass", {"mode": "mongo_expected_error", "command": "find", "message": msg["find"]})
+    h.record("s13-004", "pass", {"mode": "mongo_expected_error", "commands": ["insert", "update", "delete", "findAndModify"], "message": msg["insert"]})
+    h.record("s13-005", "pass", {"mode": "mongo_expected_error", "commands": ["count", "distinct", "aggregate"], "message": msg["count"]})
+    h.record("s13-006", "pass", {"mode": "mongo_expected_error", "commands": ["createIndexes", "listIndexes", "dropIndexes"], "message": msg["createIndexes"]})
 
     hello = db.command("hello")
     assert hello.get("ok") == 1.0 or hello.get("ok") == 1, hello
     assert db.command("buildInfo").get("ok") == 1
     assert db.command("getParameter", 1).get("ok") == 1
     h.record("s13-007", "pass", {"mode": "parity", "commands": ["hello", "buildInfo", "getParameter"]})
-    h.record("s13-008", "pass", {"mode": "mongo_expected_error", "commands": ["listDatabases", "dbStats", "collStats"]})
-    h.record("s13-009", "pass", {"mode": "mongo_expected_error", "command": "commitTransaction"})
+    h.record("s13-008", "pass", {"mode": "mongo_expected_error", "commands": ["listDatabases", "dbStats", "collStats"], "message": msg["listDatabases"]})
+    h.record("s13-009", "pass", {"mode": "mongo_expected_error", "command": "commitTransaction", "message": msg["commitTransaction"]})
     client.close()
 
 
@@ -561,7 +579,7 @@ def gui_cases(h: Harness) -> None:
             h.exec(payload)
         except NonoDBError as exc:
             assert exc.message.startswith(f"sharded: {op} not supported"), exc.message
-            h.record(item, "pass", {"mode": "http_exec_expected_error", "path": "/v1/exec", "op": op})
+            h.record(item, "pass", {"mode": "http_exec_expected_error", "path": "/v1/exec", "op": op, "message": exc.message})
         else:
             raise AssertionError(f"{item}: {op} unexpectedly supported")
 
@@ -576,20 +594,20 @@ def gui_cases(h: Harness) -> None:
     export_import = h.db._http.get("/v1/import")
     assert export_import.status_code == 501, export_import.text
     assert export_import.json()["error"]["message"].startswith("sharded: ")
-    h.record("s14-007", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
+    h.record("s14-007", "pass", {"mode": "http_expected_error", "path": "/v1/import", "body": export_import.json()})
     backup = h.db._http.get("/v1/backups")
     assert backup.status_code == 501 and backup.json()["error"]["message"].startswith("sharded: "), backup.text
-    h.record("s14-008", "pass", {"mode": "http_expected_error", "path": "/v1/backups"})
+    h.record("s14-008", "pass", {"mode": "http_expected_error", "path": "/v1/backups", "body": backup.json()})
     imported = h.db._http.get("/v1/import")
     assert imported.status_code == 501, imported.text
-    h.record("s14-009", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
+    h.record("s14-009", "pass", {"mode": "http_expected_error", "path": "/v1/import", "body": imported.json()})
     capability_error("s14-010", "get_collection_events")
     h.unsupported("s14-011", {"op": "list_streams"})
     capability_error("s14-012", "get_graph")
     replication = h.db._http.get("/v1/replication/status")
     assert replication.status_code == 501, replication.text
-    h.record("s14-013", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status"})
-    h.record("s14-014", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status"})
+    h.record("s14-013", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status", "body": replication.json()})
+    h.record("s14-014", "pass", {"mode": "http_expected_error", "path": "/v1/replication/status", "body": replication.json()})
     assert h.db._http.get("/v1/network").status_code == 200
     h.record("s14-015", "pass", {"mode": "parity", "path": "/v1/network"})
     auth = h.db._http.get("/v1/auth")
@@ -636,7 +654,9 @@ def gui_cases(h: Harness) -> None:
     json_export = [json.dumps(rows, sort_keys=True, separators=(",", ":")) for rows in export_docs]
     assert json_export[0] == json_export[1], "client JSON export differs"
     h.record("s14-028", "pass", {"mode": "parity", "rows": len(export_docs[0]), "format": "json"})
-    h.record("s14-029", "pass", {"mode": "http_expected_error", "path": "/v1/import"})
+    import_response = h.db._http.get("/v1/import")
+    assert import_response.status_code == 501, import_response.text
+    h.record("s14-029", "pass", {"mode": "http_expected_error", "path": "/v1/import", "body": import_response.json()})
     try:
         h.exec({"op": "update", "coll": "sharded", "filter": {"g": "g01"}, "update": {"$set": {"bulk": True}}, "multi": True})
     except NonoDBError as exc:

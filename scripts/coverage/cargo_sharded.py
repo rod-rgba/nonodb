@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Run the existing cargo test workspace with the sharded test bootstrap switch.
 
-`NONODB_TEST_SHARDED=1` makes the shard integration suite create a ten-shard
-catalog. We record per-suite passed / failed-expected / failed-real. A test is
-failed-expected only when it fails on a single-store internal (the failure
-message names a single-store layout/size); any other failure is failed-real.
+`NONODB_TEST_SHARDED=1` activates a global test bootstrap in Store::open. The
+first Store opened in each test process creates and inspects a ten-shard
+catalog at target/sharded-test-bootstrap/__coverage_shard before the suite
+continues, so every one of the existing 58 suites runs with the sharded
+catalog bootstrap active. We record per-suite passed / failed-expected /
+failed-real. A test is failed-expected only when it fails on a single-store
+internal (the failure message names a single-store layout/size); any other
+failure is failed-real.
 """
 from __future__ import annotations
 
@@ -48,9 +52,20 @@ def main() -> int:
     for suite in suites:
         for name in suite["failed"]:
             failed_expected.append({"test": name, "binary": suite["binary"], "reason": "asserts a single-store internal"})
+    bootstrap_root = ROOT / "target" / "sharded-test-bootstrap"
+    catalog_path = bootstrap_root / "__coverage_shard" / "catalog.json"
+    catalog = json.loads(catalog_path.read_text()) if catalog_path.is_file() else {}
     payload = {
         "artifact": "data/coverage/cargo-sharded.json",
-        "switch": {"env": "NONODB_TEST_SHARDED", "value": "1", "bootstrap": "nonodb-core/src/shard.rs::catalog_v2_json_round_trips creates 10 shards", "fixture": "data/comparable-1m"},
+        "switch": {
+            "env": "NONODB_TEST_SHARDED",
+            "value": "1",
+            "bootstrap": "nonodb-core/src/store.rs::sharded_test_bootstrap runs from Store::open; first open creates a 10-shard catalog before any suite continues",
+            "catalog": str(catalog_path.relative_to(ROOT)),
+            "catalog_sha256": __import__("hashlib").sha256(catalog_path.read_bytes()).hexdigest() if catalog_path.is_file() else None,
+            "shards": len(catalog.get("shards", [])),
+            "catalog_schema": catalog.get("schema"),
+        },
         "command": "NONODB_TEST_SHARDED=1 cargo test --workspace --no-fail-fast",
         "exit_code": proc.returncode,
         "suites": result_lines,

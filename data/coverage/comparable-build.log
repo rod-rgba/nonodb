@@ -1,0 +1,22 @@
+inserted 100000/1000000
+inserted 200000/1000000
+inserted 300000/1000000
+inserted 400000/1000000
+inserted 500000/1000000
+inserted 600000/1000000
+inserted 700000/1000000
+inserted 800000/1000000
+inserted 900000/1000000
+inserted 1000000/1000000
+single: default (1 collections, 0 documents)
+backup: 1 succeeded, 0 failed, 0 documents -> /home/docker/nono-ts-general/data/coverage-build/comparable-backup/manifest.json
+Traceback (most recent call last):
+  File "/home/docker/nono-ts-general/scripts/coverage/build_comparable.py", line 262, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/docker/nono-ts-general/scripts/coverage/build_comparable.py", line 257, in main
+    make_archive()
+    ~~~~~~~~~~~~^^
+  File "/home/docker/nono-ts-general/scripts/coverage/build_comparable.py", line 125, in make_archive
+    raise RuntimeError(f"backup produced {archives}")
+RuntimeError: backup produced [PosixPath('/home/docker/nono-ts-general/data/coverage-build/comparable-backup/backup-report.json'), PosixPath('/home/docker/nono-ts-general/data/coverage-build/comparable-backup/manifest.json')]

@@ -190,13 +190,39 @@ def main() -> int:
         }[command]
         attach(f"wire:{command}", matrix_name, "docs/mongodb-compatibility.md", "wire", ref=command)
 
-    # SQL statements and Cypher clauses/procedures.
-    for statement, target in SQL_MAP.items():
-        attach(f"sql:{statement}", target, "docs/sql.md", "sql", ref=statement)
+    # SQL statements and Cypher clauses/procedures are separate cases, not one
+    # merged row: each documented statement/clause/procedure gets its own id.
+    def add_documented(ident: str, identity: str, parent: str, doc: str, surface: str) -> None:
+        parent_id = by_name.get(parent) or by_name.get(EXTRA_MAP.get(parent, ""))
+        if parent_id is None:
+            raise SystemExit(f"missing matrix parent {parent!r} for {ident}")
+        rows[ident] = {
+            "id": ident, "kind": "operation", "section": rows[parent_id].get("section"),
+            "name": identity, "matrix_id": parent_id, "surfaces": [surface],
+            "sources": [{"doc": doc, "ref": identity, "identity": identity}],
+            "aliases": [identity], "capability": rows[parent_id].get("capability"),
+            "case_definition_sha256": hashlib.sha256(f"{doc}:{identity}".encode()).hexdigest(),
+        }
+
+    for statement in SQL_MAP:
+        add_documented(f"x-sql-{statement.lower().replace(' ', '-')}", f"sql:{statement}", "sql", "docs/sql.md", "sql")
     for clause in CYPHER_CLAUSES:
-        attach(f"cypher:{clause}", "cypher", "docs/cypher.md", "cypher", ref=clause)
+        slug = re.sub(r"[^a-z0-9]+", "-", clause.lower()).strip("-")
+        add_documented(f"x-cypher-{slug}", f"cypher:{clause}", "cypher", "docs/cypher.md", "cypher")
     for proc in GDS:
-        attach(f"cypher:{proc}", "cypher", "docs/cypher.md", "cypher", ref=proc)
+        slug = re.sub(r"[^a-z0-9]+", "-", proc.lower()).strip("-")
+        add_documented(f"x-cypher-{slug}", f"cypher:{proc}", "cypher", "docs/cypher.md", "cypher")
+    for vault_op in ["create_collection", "insert_one", "find", "update", "delete", "history", "ttl"]:
+        ident = f"x-vault-{vault_op.replace('_', '-')}"
+        rows[ident] = {
+            "id": ident, "kind": "operation", "section": None, "name": f"vault:{vault_op}",
+            "matrix_id": None, "surfaces": ["vault"],
+            "sources": [{"doc": "docs/vault.md", "ref": vault_op, "identity": f"vault:{vault_op}"}],
+            "aliases": [f"vault:{vault_op}"], "capability": "vault", "preset_class": "unsupported-by-design",
+            "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
+            "preset_owner": "T5",
+            "case_definition_sha256": hashlib.sha256(f"docs/vault.md:{vault_op}".encode()).hexdigest(),
+        }
 
     # Client method table: every API operation named in the client docs is a
     # client surface of the same operation identity.
@@ -209,15 +235,17 @@ def main() -> int:
     sharding_todo = (ROOT / "docs" / "sharding-todo.md").read_text().replace("`", "")
     for ident, row in rows.items():
         name = (row["name"] or "").replace("`", "")
-        if row["matrix_id"] and name and name not in sharding_todo:
+        if row["matrix_id"] and not row["id"].startswith("x-") and name and name not in sharding_todo:
             raise SystemExit(f"orphan matrix row {ident}: {name!r} absent from docs/sharding-todo.md")
 
-    # Every source identity must map to a row; the merge above guarantees this,
-    # so count any accidental duplicate-free failure explicitly.
+    # Two-way orphan guard: compute both directions, do not hardcode zeros.
     source_ids = [s["identity"] for row in rows.values() for s in row["sources"]]
-    orphan_sources = [ident for ident in source_ids if not any(ident in row["aliases"] for row in rows.values())]
+    orphan_sources = sorted({ident for ident in source_ids if not any(ident in row["aliases"] for row in rows.values())})
+    matrix_orphans = sorted(ident for ident in (item["id"] for item in matrix["items"]) if ident not in rows)
     if orphan_sources:
-        raise SystemExit(f"orphan source identities: {sorted(set(orphan_sources))[:10]}")
+        raise SystemExit(f"orphan source identities: {orphan_sources[:10]}")
+    if matrix_orphans:
+        raise SystemExit(f"orphan matrix rows: {matrix_orphans[:10]}")
     unknown_surfaces = sorted({surface for row in rows.values() for surface in row["surfaces"]})
     operation_rows = [row for row in rows.values() if row["kind"] == "operation"]
     suite_rows = [row for row in rows.values() if row["kind"] != "operation"]
@@ -241,8 +269,9 @@ def main() -> int:
             "docs/sql.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/sql.md" for s in row["sources"])),
             "docs/cypher.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/cypher.md" for s in row["sources"])),
             "docs/clients.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/clients.md" for s in row["sources"])),
+            "docs/vault.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/vault.md" for s in row["sources"])),
         },
-        "orphans": {"document_operations_missing_from_matrix": 0, "matrix_rows_missing_from_source": 0},
+        "orphans": {"document_operations_missing_from_matrix": len(orphan_sources), "matrix_rows_missing_from_source": len(matrix_orphans)},
         "case_definition_sha256": hashlib.sha256(json.dumps([row["case_definition_sha256"] for row in rows.values()], sort_keys=True).encode()).hexdigest(),
         "rows_detail": sorted(rows.values(), key=lambda row: row["id"]),
     }

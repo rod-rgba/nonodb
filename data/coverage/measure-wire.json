@@ -1,0 +1,84 @@
+{
+  "artifact": "data/coverage/measure-wire.json",
+  "tier": "A",
+  "sizes": {
+    "1m": {
+      "root": "data/coverage-work/restored-1m-read",
+      "documents": 1000000,
+      "runs": 3,
+      "operations": {
+        "wire_hello_buildInfo_getParameter": {
+          "tier": "A",
+          "budget": 3.0,
+          "p50_ms": 0.136787,
+          "p95_ms": 0.284238,
+          "runs": [
+            {
+              "p50_ms": 0.16569966666666666,
+              "p95_ms": 1.4197676666666668,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.13678733333333334,
+              "p95_ms": 0.28423766666666667,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.12483633333333333,
+              "p95_ms": 0.20243966666666668,
+              "samples": 20
+            }
+          ],
+          "iterations": 20,
+          "payload": {
+            "op": "mongo",
+            "commands": [
+              "hello",
+              "buildInfo",
+              "getParameter"
+            ]
+          }
+        }
+      }
+    },
+    "100m": {
+      "root": "data/coverage-work/restored-100m",
+      "documents": 100000045,
+      "runs": 3,
+      "operations": {
+        "wire_hello_buildInfo_getParameter": {
+          "tier": "A",
+          "budget": 3.0,
+          "p50_ms": 0.151277,
+          "p95_ms": 0.238312,
+          "runs": [
+            {
+              "p50_ms": 0.19631266666666666,
+              "p95_ms": 0.541042,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.151277,
+              "p95_ms": 0.23831233333333335,
+              "samples": 20
+            },
+            {
+              "p50_ms": 0.123253,
+              "p95_ms": 0.19034600000000002,
+              "samples": 20
+            }
+          ],
+          "iterations": 20,
+          "payload": {
+            "op": "mongo",
+            "commands": [
+              "hello",
+              "buildInfo",
+              "getParameter"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -27,18 +28,56 @@ OWNERS = {
     "no_global_plan": ("T5", "a global explain plan is owned by T5"),
     "aggregate_cursor_needs_catalog_resume_token": ("T5", "catalog-resumable aggregate cursors are owned by T5"),
     "stage is not mergeable across shards": ("T7", "cross-shard pipeline merge semantics are owned by T7"),
-    "unique index would be local per shard": ("T4", "global unique index design is owned by T4"),
+    "unique index would be local per shard": ("T7", "global unique-index writes are owned by T7"),
     "without exact `_id` touches multiple shards (multi=true": ("T7", "multi-document writes are owned by T7"),
-    "profile `timeseries` cannot be sharded in P0; use `columnar`": ("T20", "sharded timeseries is owned by T20"),
-    "database contains sharded collections": ("T17a", "whole-database admin/backup/import is owned by T17a"),
+    "profile `timeseries` cannot be sharded in P0; use `columnar`": ("T5", "sharded timeseries is owned by T5"),
+    "database contains sharded collections": ("T5", "whole-database admin/backup/import is owned by T5"),
 }
+
+
+def owner_for(row: dict, reason: str, op: str) -> tuple[str, str]:
+    section = row.get("section")
+    if section == 12 or "replication" in reason or reason.startswith("http endpoint"):
+        return "T10", "replication/cluster coordination is owned by T10"
+    if section == 13 or "mongo" in reason:
+        return "T10", "cross-shard wire-command coordination is owned by T10"
+    if op in {"get_collection_events", "set_collection_events", "list_streams"}:
+        return "T10", "events/streams are owned by T10"
+    if op in {"get_graph", "graph", "cypher"} or "graph" in reason:
+        return "T11", "graph/cypher merge semantics are owned by T11"
+    if op in {"search", "search_all"} or "search" in reason:
+        return "T8", "search merge/recall semantics are owned by T8"
+    if op in {"sql"} or "sql" in reason:
+        return "T5", "shard-key-aware SQL planning is owned by T5"
+    if "timeseries" in reason:
+        return "T5", "sharded timeseries is owned by T5"
+    if "unique index" in reason:
+        return "T7", "global unique-index writes are owned by T7"
+    if section == 14 or "database" in reason or "import" in reason or "backup" in reason:
+        return "T5", "whole-database admin/import/backup is owned by T5"
+    return "T5", "the remaining sharded capability is owned by T5"
 
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def classify(row: dict, result: dict, golden_row: dict | None) -> dict:
+def canon(value: object) -> str:
+    def stable(item: object) -> object:
+        if isinstance(item, list):
+            return [stable(entry) for entry in item]
+        if isinstance(item, dict):
+            return {key: stable(entry) for key, entry in item.items() if key != "sharded_sha256" and not key.endswith("_bytes")}
+        if isinstance(item, str):
+            return re.sub(r"mut-[A-Za-z0-9_.:-]+", "mut-<run>", item)
+        return item
+
+    return hashlib.sha256(
+        json.dumps(stable(value), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def classify(row: dict, result: dict, golden_row: dict | None, oracle_sealed: bool = False) -> dict:
     base = {
         "id": row["id"],
         "name": row["name"],
@@ -52,10 +91,20 @@ def classify(row: dict, result: dict, golden_row: dict | None) -> dict:
         return {**base, "class": "not-run", "sharded_verdict": "not-run",
                 "evidence": "regression/performance suite or gate threshold, not a single operation",
                 "owner": None, "reason": "not an operation"}
+    if row.get("preset_class"):
+        return {**base, "class": row["preset_class"], "sharded_verdict": "typed-unsupported",
+                "evidence": {"mode": "documented_scope_exclusion", "message": row["preset_reason"]},
+                "typed_reason": "vault_out_of_scope", "reason": row["preset_reason"],
+                "owner": row["preset_owner"], "owner_reason": row["preset_reason"]}
     if result.get("status") != "pass":
         return {**base, "class": "not-run", "sharded_verdict": "not-run",
                 "evidence": f"harness result {result.get('status', 'missing')}", "owner": "instrument", "reason": "no case executed"}
     evidence = result.get("evidence") or {}
+    expected = (golden_row or {}).get("expected_evidence_sha256")
+    if oracle_sealed and expected and canon(evidence) != expected:
+        return {**base, "class": "fail", "sharded_verdict": "fail",
+                "evidence": evidence, "owner": "T33",
+                "reason": "live evidence drifted from the frozen single-store oracle"}
     mode = evidence.get("mode", "")
     if mode in {"parity", "measured"}:
         return {**base, "class": "pass", "sharded_verdict": "pass", "evidence": evidence,
@@ -70,9 +119,12 @@ def classify(row: dict, result: dict, golden_row: dict | None) -> dict:
                 reason = message.split("(", 1)[1]
         if not reason and mode == "http_expected_error":
             reason = "http endpoint has no sharded implementation"
-        owner, sentence = OWNERS.get(reason, (evidence.get("op") or "T33", "typed sharded guard is documented"))
+        owner, sentence = OWNERS.get(reason, ("", ""))
+        if not owner:
+            owner, sentence = owner_for(row, reason, evidence.get("op") or "")
         return {**base, "class": "unsupported-by-design", "sharded_verdict": "typed-unsupported",
-                "evidence": evidence, "reason": reason or message or mode,
+                "evidence": evidence, "typed_reason": reason or message or mode,
+                "reason": message or reason or mode,
                 "owner": owner, "owner_reason": sentence}
     return {**base, "class": "fail", "sharded_verdict": "fail",
             "evidence": evidence, "owner": "T33", "reason": f"unrecognized harness mode {mode!r}"}
@@ -84,6 +136,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--label", default="before")
     ap.add_argument("--previous", type=Path)
+    ap.add_argument("--oracle-live", action="store_true", help="seal pass rows against the golden evidence digest")
     args = ap.parse_args()
     enum = json.loads(ENUM.read_text())
     golden = json.loads(GOLDEN.read_text())
@@ -93,13 +146,14 @@ def main() -> int:
     for row in enum["rows_detail"]:
         matrix_id = row.get("matrix_id")
         result = raw["results"].get(matrix_id, {}) if matrix_id else {}
-        rows.append(classify(row, result, golden_by_id.get(matrix_id)))
+        rows.append(classify(row, result, golden_by_id.get(matrix_id), args.oracle_live))
     counts = Counter(row["class"] for row in rows)
     total = len(rows)
     if sum(counts.values()) != total:
         raise SystemExit(f"count mismatch {counts} total={total}")
     golden_ids = {row["id"] for row in golden["rows_detail"] if row["single_verdict"] == "pass"}
-    coverage_rows = [row for row in rows if row["id"] in golden_ids]
+    coverage_rows = [row for row in rows if (row.get("matrix_id") or row["id"]) in golden_ids]
+    covered_golden_ids = {(row.get("matrix_id") or row["id"]) for row in coverage_rows}
     per_surface = {}
     for row in coverage_rows:
         for surface in row["surfaces"]:
@@ -137,6 +191,8 @@ def main() -> int:
         "matrix_sha256": enum["matrix_sha256"],
         "case_definition_sha256": enum["case_definition_sha256"],
         "golden_case_definition_sha256": golden["case_definition_sha256"],
+        "oracle_sealed": args.oracle_live,
+        "oracle_live_capture_sha256": golden.get("oracle_live_capture_sha256"),
         "harness_shape": {"rows": raw.get("rows"), "fixture": raw.get("fixture"), "shards": 3, "profile": "columnar/appendix-b"},
         "counts": dict(sorted(counts.items())),
         "total": total,
@@ -145,6 +201,7 @@ def main() -> int:
         "unaccounted": 0,
         "golden_denominator": len(golden_ids),
         "coverage_rows": len(coverage_rows),
+        "covered_golden_operations": len(covered_golden_ids),
         "per_surface": dict(sorted(per_surface.items())),
         "delta_from_previous": delta,
         "delta_count": len(delta),

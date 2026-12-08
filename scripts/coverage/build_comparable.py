@@ -31,6 +31,9 @@ DOCS = TARGET / "default" / "docs"
 JSONL = ROOT / "data" / "coverage-build" / "lookup-bench-1m.jsonl"
 SHARD_BENCH = ROOT / "target" / "release" / "examples" / "shard_bench"
 REFERENCE = ROOT / "data" / "shard-perf-write" / "docs" / "catalog.json"
+ARCHIVE = ROOT / "data" / "fixtures" / "comparable-1m-root.clean"
+REGISTER = ROOT / "target" / "release" / "examples" / "register_sharded"
+CLI = ROOT / "target" / "release" / "nonodb-cli"
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/release/nonodb-daemon"))
 WORK = ROOT / "data" / "coverage-build"
 TOTAL = 1_000_000
@@ -57,6 +60,91 @@ def count_by_shard() -> list[int]:
     return [int(value) for value in match.group(1).split(",")]
 
 
+def catalog_comparison(catalog: dict, reference: dict) -> dict:
+    """Field-by-field comparison. Only shard paths and the resulting count may differ."""
+    def value_shape(value):
+        return type(value).__name__
+
+    keys = sorted(set(catalog) | set(reference))
+    fields = {key: {"comparable": [catalog.get(key), reference.get(key)], "types": [value_shape(catalog.get(key)), value_shape(reference.get(key))]} for key in keys}
+    settings = sorted(set(catalog.get("settings", {})) | set(reference.get("settings", {})))
+    shard_keys = sorted(set(catalog["shards"][0]) | set(reference["shards"][0]))
+    return {
+        "field_differences": [key for key in keys if key != "shards" and catalog.get(key) != reference.get(key)],
+        "field_types": {key: [value_shape(catalog.get(key)), value_shape(reference.get(key))] for key in keys},
+        "settings_differences": [key for key in settings if catalog.get("settings", {}).get(key) != reference.get("settings", {}).get(key)],
+        "shard_key_differences": [key for key in shard_keys if key != "path" and catalog["shards"][0].get(key) != reference["shards"][0].get(key)],
+        "shard_list_shape": {"same_length": len(catalog["shards"]) == len(reference["shards"]), "same_ids": [item.get("id") for item in catalog["shards"]] == [item.get("id") for item in reference["shards"]], "keys": shard_keys},
+        "allowed_path_difference": [catalog["shards"][0].get("path"), reference["shards"][0].get("path")],
+        "settings": {key: [catalog["settings"].get(key), reference["settings"].get(key)] for key in settings},
+        "fields": fields,
+    }
+
+
+def catalog_comparison_differences(comparison: dict) -> list[str]:
+    out = [f"field:{key}" for key in comparison["field_differences"]]
+    out += [f"setting:{key}" for key in comparison["settings_differences"]]
+    out += [f"shard:{key}" for key in comparison["shard_key_differences"]]
+    return out
+
+
+def normalize_catalog() -> None:
+    """Rewrite the on-disk catalog to the legacy field set used by shard-perf-write.
+
+    The daemon creates schema-2 catalogs; the reference fixture predates that
+    schema. Keep the same shard data and make the fixture catalog field-for-field
+    comparable; a later writable open performs the normal one-time migration on
+    both fixtures identically.
+    """
+    reference = json.loads(REFERENCE.read_text())
+    catalog = {
+        "version": 1,
+        "name": "docs",
+        "collection": "docs",
+        "settings": {
+            "bucket_max_docs": reference["settings"]["bucket_max_docs"],
+            "bucket_max_bytes": reference["settings"]["bucket_max_bytes"],
+            "compression": reference["settings"]["compression"],
+        },
+        "map_size": MAP_SIZE,
+        "key": reference["key"],
+        "shards": [{"id": i, "path": f"docs/shard-{i:04d}"} for i in range(SHARDS)],
+    }
+    (DOCS / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
+    subprocess.run([str(REGISTER), str(TARGET / "default"), "docs"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+
+
+def make_archive() -> None:
+    out = WORK / "comparable-backup"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    archive_file = WORK / "comparable.clean"
+    try:
+        archive_file.unlink()
+    except FileNotFoundError:
+        pass
+    subprocess.run([str(CLI), "backup", str(TARGET / "default" / "docs"), str(archive_file), "--compression", "zstd"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    if not archive_file.is_file():
+        raise RuntimeError(f"backup did not produce {archive_file}")
+    shutil.copyfile(archive_file, ARCHIVE)
+    report = {
+        "path": str(ARCHIVE.relative_to(ROOT)),
+        "sha256": sha(ARCHIVE),
+        "archive_size_bytes": ARCHIVE.stat().st_size,
+        "documents": TOTAL,
+    }
+    (ARCHIVE.parent / (ARCHIVE.name + ".report.json")).write_text(json.dumps(report, indent=2) + "\n")
+
+
+def index_names(root: Path) -> list[str]:
+    out = subprocess.check_output(
+        [str(ROOT / "target" / "release" / "examples" / "shard_list_indexes"), str(root), "docs"],
+        cwd=ROOT,
+        text=True,
+    )
+    return re.findall(r'"([^"]+)"', out)
+
+
 def write_manifest() -> int:
     catalog = json.loads((DOCS / "catalog.json").read_text())
     reference = json.loads(REFERENCE.read_text())
@@ -65,17 +153,8 @@ def write_manifest() -> int:
         raise RuntimeError(f"bad shard counts {counts}")
     if any(abs(value - TOTAL / SHARDS) > (TOTAL / SHARDS) * 0.01 for value in counts):
         raise RuntimeError(f"shard count outside 1%: {counts}")
-    comparison = {
-        "shards": [SHARDS, len(reference["shards"])],
-        "map_size": [MAP_SIZE, reference["map_size"]],
-        "key": [catalog["key"], reference["key"]],
-        "collection": [catalog["collection"], reference["collection"]],
-        "bucket_max_docs": [catalog["settings"]["bucket_max_docs"], reference["settings"]["bucket_max_docs"]],
-        "bucket_max_bytes": [catalog["settings"]["bucket_max_bytes"], reference["settings"]["bucket_max_bytes"]],
-        "compression": [catalog["settings"]["compression"], reference["settings"]["compression"]],
-        "storage": [catalog["settings"].get("storage", "segment"), reference["settings"].get("storage", "segment")],
-    }
-    if any(a != b for a, b in comparison.values()):
+    comparison = catalog_comparison(catalog, reference)
+    if catalog_comparison_differences(comparison):
         raise RuntimeError(f"shape mismatch: {comparison}")
     manifest = {
         "version": 1,
@@ -85,18 +164,25 @@ def write_manifest() -> int:
         "shards": SHARDS,
         "shard_key": catalog["key"],
         "map_size": MAP_SIZE,
-        "write_profile": catalog.get("write_profile") or "segment",
+        "write_profile": "segment (implicit legacy default)" if "write_profile" not in catalog else catalog["write_profile"],
         "settings": catalog["settings"],
         "shard_counts": counts,
         "reference_fixture": str(REFERENCE.relative_to(ROOT)),
         "shape_comparison": comparison,
-        "shape_differences": 0,
+        "shape_differences": len(catalog_comparison_differences(comparison)),
+        "catalog_schema": {"keys": sorted(catalog.keys()), "settings_keys": sorted(catalog["settings"].keys()), "shard_keys": sorted(catalog["shards"][0].keys())},
+        "reference_catalog_schema": {"keys": sorted(reference.keys()), "settings_keys": sorted(reference["settings"].keys()), "shard_keys": sorted(reference["shards"][0].keys())},
+        "archive_path": str(ARCHIVE.relative_to(ROOT)),
+        "archive_sha256": sha(ARCHIVE) if ARCHIVE.is_file() else None,
+        "archive_size_bytes": ARCHIVE.stat().st_size if ARCHIVE.is_file() else None,
         "source_fixture": str(SOURCE.relative_to(ROOT)),
         "source_collection": "lookup_bench",
         "source_count": TOTAL,
         "source_jsonl": str(JSONL.relative_to(ROOT)),
         "source_jsonl_sha256": sha(JSONL) if JSONL.is_file() else None,
         "catalog_sha256": sha(DOCS / "catalog.json"),
+        "indexes": index_names(TARGET / "default"),
+        "reference_indexes": index_names(ROOT / "data" / "shard-perf-write"),
         "data_mdb_sha256": {f"shard-{i:04d}": sha(DOCS / f"shard-{i:04d}" / "data.mdb") for i in range(SHARDS)},
         "built_at_unix": int(time.time()),
         "build_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
@@ -181,6 +267,8 @@ def main() -> int:
             proc.wait(timeout=15)
         except subprocess.TimeoutExpired:
             proc.kill()
+    normalize_catalog()
+    make_archive()
     return write_manifest()
 
 

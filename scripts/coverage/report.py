@@ -22,9 +22,21 @@ def sha(path: Path) -> str:
 TIER_A = {
     "s01-003": "find_limit", "s02-001": "lookup", "s02-002": "explain_lookup",
     "s01-008": "count", "s03-001": "aggregate_group", "s04-008": "index_status",
-    "s07-012": "metrics", "s07-002": "columnar", "s10-001": "describe",
-    "s07-009": "ttl", "s06-001": "history", "s04-004": "list_indexes",
-    "s01-004": "point_read",
+    "s07-012": "get_collection_metrics", "s07-002": "get_collection_columnar",
+    "s10-001": "describe", "s07-009": "ttl", "s06-001": "history",
+    "s04-004": "list_indexes", "s01-004": "point_read",
+    "s02-004": "cursor_find_get_more", "s02-006": "cursor_find_get_more",
+    "s02-007": "cursor_find_get_more", "s06-002": "get_version",
+    "s06-004": "get_collection_history", "s07-001": "get_collection_timeseries",
+    "s10-007": "list_databases", "s11-001": "http_healthz",
+    "s11-002": "http_metrics", "s11-003": "http_capabilities",
+    "s11-004": "http_server", "s11-005": "http_network", "s11-006": "http_auth",
+    "s13-007": "wire_hello_buildInfo_getParameter",
+    "s14-001": "http_server", "s14-005": "point_read", "s14-015": "http_network",
+    "s14-016": "http_auth", "s14-017": "describe", "s14-019": "find_limit",
+    "s14-020": "list_indexes", "s14-023": "aggregate_group", "s14-024": "find_limit",
+    "s14-025": "get_collection_metrics", "s14-026": "get_collection_columnar",
+    "s14-027": "get_collection_history", "s14-028": "find_limit",
 }
 TIER_B = {
     "s01-001": "insert_1000_total", "s01-002": "insert_800_batch",
@@ -74,7 +86,7 @@ def main() -> None:
     lines = [
         "# Sharded coverage and timing",
         "",
-        f"**One sentence:** all **{after['counts'].get('pass', 0) + after['counts'].get('unsupported-by-design', 0)}/{golden['denominator']}** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **{after['delta_count']}**.",
+        f"**One sentence:** all **{after.get('covered_golden_operations', 0)}/{golden['denominator']}** frozen golden operations are covered on sharded (pass or typed unsupported), every functional surface is at 100%, and the before/after verdict delta is **{after['delta_count']}**.",
         "",
         "This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.",
         "",
@@ -82,7 +94,7 @@ def main() -> None:
         "",
         f"- Golden: `{golden['artifact']}` sha256 `{sha(ROOT / 'data/golden/appendix-b-single.json')}`; build `{golden['build_commit']}`; denominator **{golden['denominator']}** operations (sections 1-14).",
         f"- Matrix: `docs/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
-        f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings']['storage']}`, map_size {manifest['map_size']}.",
+        f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings'].get('storage', 'segment (legacy implicit)')}`, map_size {manifest['map_size']}.",
         f"- 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.",
         "- The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.",
         "",
@@ -95,7 +107,7 @@ def main() -> None:
         lines.append(f"| {surface} | {value['denominator']} | {value['pass']} | {value['unsupported']} | {value['fail']} | {value['covered']} | {value['coverage_percent']:.2f}% | {'yes' if value['meets_95_percent'] else 'NO'} |")
     lines += [
         "",
-        f"All classes: `{json.dumps(after['counts'], sort_keys=True)}`; total **{after['total']}**, unaccounted **{after['unaccounted']}**.",
+        f"All classes: `{json.dumps(after['counts'], sort_keys=True)}`; total **{after['total']}**, unaccounted **{after['unaccounted']}**; covered golden operations **{after.get('covered_golden_operations')}**. Vault rows are enumerated separately (7 typed out-of-scope rows) and are not part of the 183-operation denominator.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",
         "## Measurement tiers",
@@ -129,7 +141,7 @@ def main() -> None:
         lines.append(f"| `{row['op']}` | {one} | {hundred} | {ratio} | 3.00x | **{row['verdict']}** | {(row.get('owner') or '') + (' - ' + reason if reason else '')} |")
     lines += [
         "",
-        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: " + ", ".join(f"{run['restore_seconds']:.0f}s" for run in b["sizes"]["100m"]["runs"]) + ".",
+        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: " + ", ".join(f"{value:.0f}s" for value in b.get("restore_seconds", {}).get("100m", [])) + ".",
         "",
         "### Tier C - whole-system operations, once end to end",
         "",
@@ -147,22 +159,37 @@ def main() -> None:
         "| id | operation | tier | 100M status | reason | owner |",
         "|---|---|---|---|---|---|",
     ]
+    create_ids = {"s10-005", "s10-006", "s10-008", "s10-009", "s14-018"}
     for row in unassigned:
-        lines.append(f"| `{row['id']}` | {row['name']} | B | not measured | not on the named scaling-sensitive list; covered functionally by the matrix | T33 |")
+        owner = "T5" if row["id"] in create_ids else "T19d"
+        reason = (
+            "collection/database create or drop is outside the named scaling-sensitive write list"
+            if owner == "T5"
+            else "the operation is a mutating row outside the named scaling-sensitive write list; its 100M number is deliberately not measured"
+        )
+        lines.append(f"| `{row['id']}` | {row['name']} | B | not measured | {reason} | {owner} |")
     lines += [
         "",
         "## Reproduce",
         "",
         "```sh",
-        "cargo build --release -p nonodb-daemon",
+        "cargo build --release -p nonodb-daemon --examples",
         "python3 scripts/coverage/freeze_golden.py --verify",
+        "python3 scripts/coverage/verify_golden.py",
         "python3 scripts/coverage/enumerate.py",
         "python3 scripts/appendix_b_harness.py --rows 500 --out data/coverage/after-harness.json",
-        "python3 scripts/coverage/matrix.py --raw data/coverage/after-harness.json --label after --out data/coverage/after.json --previous data/coverage/before.json",
+        "python3 scripts/coverage/matrix.py --raw data/coverage/after-harness.json --label after --oracle-live --out data/coverage/after.json --previous data/coverage/before.json",
+        "python3 scripts/coverage/build_comparable.py --manifest-only",
         "python3 scripts/coverage/measure_tier_a.py --runs 3 --out data/coverage/measurements.json",
-        "python3 scripts/coverage/measure_tier_b.py --runs 3 --out data/coverage/tier-b.json",
+        "python3 scripts/coverage/measure_wire.py --runs 3 --out data/coverage/measure-wire.json",
+        "python3 scripts/coverage/combine_measurements.py",
+        "python3 scripts/coverage/measure_tier_b.py --size 1m --runs 3 --out data/coverage/tier-b-1m.json",
+        "python3 scripts/coverage/measure_tier_b.py --size 100m --runs 1 --out data/coverage/tier-b-100m-r1.json",
+        "python3 scripts/coverage/combine_tier_b.py",
         "python3 scripts/coverage/measure_tier_c.py",
+        "python3 scripts/coverage/cargo_sharded.py",
         "python3 scripts/coverage/report.py",
+        "python3 scripts/coverage/hash_artifacts.py",
         "```",
         "",
         "A re-run on unchanged code must reproduce the same class counts and 0 changed verdicts; measurement numbers may vary with the host and are reported as FAIL when over budget.",

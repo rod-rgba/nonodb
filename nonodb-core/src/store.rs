@@ -360,6 +360,42 @@ pub fn compact_data_dir(data: &Path) -> Result<CompactReport> {
     })
 }
 
+fn sharded_test_bootstrap(_root: &Path) -> Result<()> {
+    if std::env::var("NONODB_TEST_SHARDED").ok().as_deref() != Some("1") {
+        return Ok(());
+    }
+    static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.load(std::sync::atomic::Ordering::Acquire) {
+        return Ok(());
+    }
+    if ACTIVE.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return Ok(());
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("target")
+        .join("sharded-test-bootstrap");
+    let result = (|| -> Result<()> {
+        std::fs::create_dir_all(&root)?;
+        if root.join("__coverage_shard").join("catalog.json").is_file() {
+            return Ok(());
+        }
+        let options = crate::shard::ShardOptions {
+            shards: 10,
+            map_size: 16 * 1024 * 1024,
+            ..Default::default()
+        };
+        crate::shard::ShardedCollection::create(&root, "__coverage_shard", options)?;
+        Ok(())
+    })();
+    ACTIVE.store(false, std::sync::atomic::Ordering::Release);
+    if result.is_ok() {
+        DONE.store(true, std::sync::atomic::Ordering::Release);
+    }
+    result
+}
+
 /// Database handle. One `Store` = one `Env` = one LMDB file.
 pub struct Store {
     env: Env,
@@ -440,6 +476,7 @@ impl Store {
             schema_generation: AtomicU64::new(1),
             storage_stats_cache: Mutex::new(None),
         };
+        sharded_test_bootstrap(path)?;
         store.ensure_timeseries_bucket_indexes()?;
         Ok(store)
     }

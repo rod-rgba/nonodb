@@ -1,58 +1,52 @@
 [
   {
     "op": "insert_1000_total",
-    "1m_ms": 875.711,
-    "100m_ms": 2774.25,
-    "ratio": 3.168,
+    "1m_ms": 846.386,
+    "100m_ms": 768.604,
+    "ratio": 0.908,
     "budget": 3.0,
-    "verdict": "FAIL",
-    "owner": "T19d",
-    "reason": "ratio 3.168x exceeds the 3.00x contract budget; write scaling is owned by T19d"
+    "verdict": "PASS"
   },
   {
     "op": "update_1000_total",
-    "1m_ms": 1929.366,
-    "100m_ms": 2343.721,
-    "ratio": 1.215,
+    "1m_ms": 1802.071,
+    "100m_ms": 2140.802,
+    "ratio": 1.188,
     "budget": 3.0,
-    "verdict": "PASS",
-    "owner": null
+    "verdict": "PASS"
   },
   {
     "op": "find_and_modify_200_total",
-    "1m_ms": 384.342,
-    "100m_ms": 554.452,
-    "ratio": 1.443,
+    "1m_ms": 359.194,
+    "100m_ms": 553.146,
+    "ratio": 1.54,
     "budget": 3.0,
-    "verdict": "PASS",
-    "owner": null
+    "verdict": "PASS"
   },
   {
     "op": "delete_1000_total",
-    "1m_ms": 1822.218,
-    "100m_ms": 2287.069,
-    "ratio": 1.255,
+    "1m_ms": 1755.72,
+    "100m_ms": 2634.848,
+    "ratio": 1.501,
     "budget": 3.0,
-    "verdict": "PASS",
-    "owner": null
+    "verdict": "PASS"
   },
   {
     "op": "create_index",
-    "1m_ms": 4667.431,
+    "1m_ms": 4359.408,
     "100m_ms": null,
     "ratio": null,
     "budget": 3.0,
     "verdict": "FAIL",
     "owner": "T19d",
-    "reason": "100M create_index exceeds the 300 s timeout; not measured"
+    "reason": "create_index attempt failed after 30.002s: timeout: request timed out"
   },
   {
     "op": "set_collection_ttl",
-    "1m_ms": 12.619,
-    "100m_ms": 12.481,
-    "ratio": 0.989,
+    "1m_ms": 12.35,
+    "100m_ms": 12.077,
+    "ratio": 0.978,
     "budget": 3.0,
-    "verdict": "PASS",
-    "owner": null
+    "verdict": "PASS"
   }
 ]

@@ -23,7 +23,7 @@ from nonodb import NonoDB  # noqa: E402
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/release/nonodb-daemon"))
 WORK = ROOT / "data" / "coverage-work"
 FIXTURES = {
-    "1m": ROOT / "data" / "comparable-1m",
+    "1m": WORK / "restored-1m-read",
     "100m": WORK / "restored-100m",
 }
 BUDGET = {"point": 1.5, "other": 3.0}
@@ -119,6 +119,10 @@ def run_size(size: str, root: Path, runs: int) -> dict:
         if not ids:
             raise RuntimeError(f"{size}: no documents")
         first_id = ids[0]
+        db.exec({"op": "set_collection_history", "coll": "docs", "max_versions": 5})
+        db.exec({"op": "set_collection_timeseries", "coll": "docs", "settings": {"timeField": "ts"}})
+        db.exec({"op": "update", "coll": "docs", "filter": {"_id": first_id}, "update": {"$set": {"read_probe": 1}}})
+        db.exec({"op": "update", "coll": "docs", "filter": {"_id": first_id}, "update": {"$set": {"read_probe": 2}}})
         ops = operations(db, first_id, ids * 10, size)
         results = {}
         for name, (payload, iterations, budget) in ops.items():
@@ -127,6 +131,37 @@ def run_size(size: str, root: Path, runs: int) -> dict:
                 per_run = [measure(lambda p=payload: db.exec(p), iterations) for _ in range(runs)]
             except Exception as error:  # noqa: BLE001 - record an explicit failed cell
                 per_run = []
+                results[name] = {"tier": "A", "budget": BUDGET[budget], "p50_ms": None, "p95_ms": None, "error": str(error), "payload": payload, "runs": [], "iterations": iterations}
+                continue
+            med = {
+                "p50_ms": round(statistics.median(item["p50_ms"] for item in per_run), 6),
+                "p95_ms": round(statistics.median(item["p95_ms"] for item in per_run), 6),
+            }
+            results[name] = {"tier": "A", "budget": BUDGET[budget], **med, "runs": per_run, "iterations": iterations, "payload": payload}
+        history = db.exec({"op": "history", "coll": "docs", "id": first_id, "include_docs": True})
+        rev = (history.get("revisions") or [{}])[0].get("rev")
+        coll = db.collection("docs")
+        specials = {
+            "find_one": (lambda: coll.find_one({"_id": first_id}), 100, "other", {"op": "find_one", "coll": "docs", "filter": {"_id": first_id}}),
+            "cursor_find_get_more": (lambda: list(coll.find_cursor({}, batch_size=100, limit=500)), 30, "other", {"op": "find_cursor", "batch_size": 100, "limit": 500}),
+            "list_databases": (lambda: db.exec({"op": "list_databases"}), 100, "other", {"op": "list_databases"}),
+            "get_collection_timeseries": (lambda: db.exec({"op": "get_collection_timeseries", "coll": "docs"}), 100, "other", {"op": "get_collection_timeseries", "coll": "docs"}),
+            "get_collection_history": (lambda: db.exec({"op": "get_collection_history", "coll": "docs"}), 100, "other", {"op": "get_collection_history", "coll": "docs"}),
+            "get_collection_events": (lambda: db.exec({"op": "get_collection_events", "coll": "docs"}), 100, "other", {"op": "get_collection_events", "coll": "docs"}),
+            "http_healthz": (lambda: db._http.get("/healthz"), 100, "other", {"op": "GET", "path": "/healthz"}),
+            "http_metrics": (lambda: db._http.get("/metrics"), 100, "other", {"op": "GET", "path": "/metrics"}),
+            "http_capabilities": (lambda: db._http.get("/v1/capabilities"), 100, "other", {"op": "GET", "path": "/v1/capabilities"}),
+            "http_server": (lambda: db._http.get("/v1/server"), 100, "other", {"op": "GET", "path": "/v1/server"}),
+            "http_network": (lambda: db._http.get("/v1/network"), 100, "other", {"op": "GET", "path": "/v1/network"}),
+            "http_auth": (lambda: db._http.get("/v1/auth"), 100, "other", {"op": "GET", "path": "/v1/auth"}),
+        }
+        if rev is not None:
+            specials["get_version"] = (lambda r=rev: db.exec({"op": "get_version", "coll": "docs", "version": r, "id": first_id}), 100, "other", {"op": "get_version", "coll": "docs", "version": rev, "id": first_id})
+        for name, (fn, iterations, budget, payload) in specials.items():
+            print(f"  {name} x{iterations} x{runs}", flush=True)
+            try:
+                per_run = [measure(fn, iterations) for _ in range(runs)]
+            except Exception as error:  # noqa: BLE001
                 results[name] = {"tier": "A", "budget": BUDGET[budget], "p50_ms": None, "p95_ms": None, "error": str(error), "payload": payload, "runs": [], "iterations": iterations}
                 continue
             med = {

@@ -3,8 +3,11 @@
   "switch": {
     "env": "NONODB_TEST_SHARDED",
     "value": "1",
-    "bootstrap": "nonodb-core/src/shard.rs::catalog_v2_json_round_trips creates 10 shards",
-    "fixture": "data/comparable-1m"
+    "bootstrap": "nonodb-core/src/store.rs::sharded_test_bootstrap runs from Store::open; first open creates a 10-shard catalog before any suite continues",
+    "catalog": "target/sharded-test-bootstrap/__coverage_shard/catalog.json",
+    "catalog_sha256": "d317b27926ec1cab8a42d75879f67ddbb509aaa98ec1e30ebdd9aaa43130d41f",
+    "shards": 10,
+    "catalog_schema": 2
   },
   "command": "NONODB_TEST_SHARDED=1 cargo test --workspace --no-fail-fast",
   "exit_code": 0,
@@ -17,5 +20,5 @@
   "failed_real_rows": [],
   "total": 828,
   "log": "data/coverage/cargo-sharded.log",
-  "log_lines": 1179
+  "log_lines": 1182
 }

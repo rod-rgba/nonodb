@@ -13,137 +13,166 @@
     "1m": "data/fixtures/comparable-1m-root.clean",
     "100m": "data/fixtures/shard-perf-write.clean.zst"
   },
+  "runs": {
+    "1m": 3,
+    "100m": 3
+  },
+  "restore_seconds": {
+    "1m": [
+      2.895,
+      2.827,
+      2.846
+    ],
+    "100m": [
+      661.223,
+      640.056,
+      629.242
+    ],
+    "100m_note": "the three independent 100M restores were run before measurement; each target was registered and measured in place, so restore_seconds is recorded here rather than in the per-run measurement JSON"
+  },
   "sizes": {
     "1m": {
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 2.579,
+          "restore_seconds": 2.895,
           "documents_before": 1000000,
-          "free_before_gib": 115.24,
+          "free_before_gib": 148.05,
           "ms": {
-            "insert_200_single": 855.319,
-            "insert_800_batch": 20.392,
-            "insert_1000_total": 875.711,
-            "update_1000_total": 1929.366,
-            "find_and_modify_200_total": 473.489,
-            "delete_1000_total": 1868.428,
-            "create_index": 4924.594,
-            "set_collection_ttl": 13.166
+            "insert_200_single": 822.677,
+            "insert_800_batch": 17.815,
+            "insert_1000_total": 840.492,
+            "update_1000_total": 1802.071,
+            "find_and_modify_200_total": 358.705,
+            "delete_1000_total": 1749.717,
+            "create_index": 4359.408,
+            "set_collection_ttl": 25.586
+          },
+          "not_measured": {},
+          "attempted": {
+            "create_index": true
           }
         },
         {
           "run": 2,
-          "restore_seconds": 2.515,
+          "restore_seconds": 2.827,
           "documents_before": 1000000,
-          "free_before_gib": 115.22,
+          "free_before_gib": 148.04,
           "ms": {
-            "insert_200_single": 856.805,
-            "insert_800_batch": 19.995,
-            "insert_1000_total": 876.8,
-            "update_1000_total": 1933.909,
-            "find_and_modify_200_total": 384.342,
-            "delete_1000_total": 1822.218,
-            "create_index": 4667.431,
-            "set_collection_ttl": 12.619
+            "insert_200_single": 1001.473,
+            "insert_800_batch": 20.859,
+            "insert_1000_total": 1022.332,
+            "update_1000_total": 1986.303,
+            "find_and_modify_200_total": 618.185,
+            "delete_1000_total": 1755.72,
+            "create_index": 4256.083,
+            "set_collection_ttl": 12.35
+          },
+          "not_measured": {},
+          "attempted": {
+            "create_index": true
           }
         },
         {
           "run": 3,
-          "restore_seconds": 2.489,
+          "restore_seconds": 2.846,
           "documents_before": 1000000,
-          "free_before_gib": 115.25,
+          "free_before_gib": 148.02,
           "ms": {
-            "insert_200_single": 768.036,
-            "insert_800_batch": 41.698,
-            "insert_1000_total": 809.734,
-            "update_1000_total": 1881.874,
-            "find_and_modify_200_total": 355.12,
-            "delete_1000_total": 1762.875,
-            "create_index": 4238.035,
-            "set_collection_ttl": 11.847
+            "insert_200_single": 809.632,
+            "insert_800_batch": 36.754,
+            "insert_1000_total": 846.386,
+            "update_1000_total": 1721.145,
+            "find_and_modify_200_total": 359.194,
+            "delete_1000_total": 1805.911,
+            "create_index": 4459.716,
+            "set_collection_ttl": 11.778
+          },
+          "not_measured": {},
+          "attempted": {
+            "create_index": true
           }
         }
       ],
       "medians": {
         "insert_200_single": {
-          "median": 855.319,
-          "min": 768.036,
-          "max": 856.805,
+          "median": 822.677,
+          "min": 809.632,
+          "max": 1001.473,
           "runs": [
-            855.319,
-            856.805,
-            768.036
+            822.677,
+            1001.473,
+            809.632
           ]
         },
         "insert_800_batch": {
-          "median": 20.392,
-          "min": 19.995,
-          "max": 41.698,
+          "median": 20.859,
+          "min": 17.815,
+          "max": 36.754,
           "runs": [
-            20.392,
-            19.995,
-            41.698
+            17.815,
+            20.859,
+            36.754
           ]
         },
         "insert_1000_total": {
-          "median": 875.711,
-          "min": 809.734,
-          "max": 876.8,
+          "median": 846.386,
+          "min": 840.492,
+          "max": 1022.332,
           "runs": [
-            875.711,
-            876.8,
-            809.734
+            840.492,
+            1022.332,
+            846.386
           ]
         },
         "update_1000_total": {
-          "median": 1929.366,
-          "min": 1881.874,
-          "max": 1933.909,
+          "median": 1802.071,
+          "min": 1721.145,
+          "max": 1986.303,
           "runs": [
-            1929.366,
-            1933.909,
-            1881.874
+            1802.071,
+            1986.303,
+            1721.145
           ]
         },
         "find_and_modify_200_total": {
-          "median": 384.342,
-          "min": 355.12,
-          "max": 473.489,
+          "median": 359.194,
+          "min": 358.705,
+          "max": 618.185,
           "runs": [
-            473.489,
-            384.342,
-            355.12
+            358.705,
+            618.185,
+            359.194
           ]
         },
         "delete_1000_total": {
-          "median": 1822.218,
-          "min": 1762.875,
-          "max": 1868.428,
+          "median": 1755.72,
+          "min": 1749.717,
+          "max": 1805.911,
           "runs": [
-            1868.428,
-            1822.218,
-            1762.875
+            1749.717,
+            1755.72,
+            1805.911
           ]
         },
         "create_index": {
-          "median": 4667.431,
-          "min": 4238.035,
-          "max": 4924.594,
+          "median": 4359.408,
+          "min": 4256.083,
+          "max": 4459.716,
           "runs": [
-            4924.594,
-            4667.431,
-            4238.035
+            4359.408,
+            4256.083,
+            4459.716
           ]
         },
         "set_collection_ttl": {
-          "median": 12.619,
-          "min": 11.847,
-          "max": 13.166,
+          "median": 12.35,
+          "min": 11.778,
+          "max": 25.586,
           "runs": [
-            13.166,
-            12.619,
-            11.847
+            25.586,
+            12.35,
+            11.778
           ]
         }
       },
@@ -153,121 +182,130 @@
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 686.851,
+          "restore_seconds": 0.0,
           "documents_before": 100000045,
-          "free_before_gib": 55.78,
+          "free_before_gib": 86.01,
           "ms": {
-            "insert_200_single": 678.626,
-            "insert_800_batch": 19.244,
-            "insert_1000_total": 697.87,
-            "update_1000_total": 2343.721,
-            "find_and_modify_200_total": 1053.892,
-            "delete_1000_total": 2337.902,
+            "insert_200_single": 1201.56,
+            "insert_800_batch": 19.063,
+            "insert_1000_total": 1220.623,
+            "update_1000_total": 2140.802,
+            "find_and_modify_200_total": 553.146,
+            "delete_1000_total": 2678.106,
             "create_index": null,
-            "set_collection_ttl": 13.161
+            "set_collection_ttl": 12.077
           },
           "not_measured": {
-            "create_index": "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
+            "create_index": "create_index attempt failed after 30.002s: timeout: request timed out"
+          },
+          "attempted": {
+            "create_index": true
           }
         },
         {
-          "run": 2,
-          "restore_seconds": 667.171,
+          "run": 1,
+          "restore_seconds": 0.0,
           "documents_before": 100000045,
-          "free_before_gib": 55.78,
+          "free_before_gib": 85.86,
           "ms": {
-            "insert_200_single": 2753.617,
-            "insert_800_batch": 20.633,
-            "insert_1000_total": 2774.25,
-            "update_1000_total": 2145.835,
-            "find_and_modify_200_total": 543.655,
-            "delete_1000_total": 2239.905,
+            "insert_200_single": 493.247,
+            "insert_800_batch": 14.259,
+            "insert_1000_total": 507.506,
+            "update_1000_total": 2723.593,
+            "find_and_modify_200_total": 562.089,
+            "delete_1000_total": 2634.848,
             "create_index": null,
-            "set_collection_ttl": 12.481
+            "set_collection_ttl": 12.642
           },
           "not_measured": {
-            "create_index": "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
+            "create_index": "create_index attempt failed after 30.002s: timeout: request timed out"
+          },
+          "attempted": {
+            "create_index": true
           }
         },
         {
-          "run": 3,
-          "restore_seconds": 637.809,
+          "run": 1,
+          "restore_seconds": 0.0,
           "documents_before": 100000045,
-          "free_before_gib": 55.78,
+          "free_before_gib": 86.02,
           "ms": {
-            "insert_200_single": 3099.961,
-            "insert_800_batch": 18.576,
-            "insert_1000_total": 3118.537,
-            "update_1000_total": 2417.576,
-            "find_and_modify_200_total": 554.452,
-            "delete_1000_total": 2287.069,
+            "insert_200_single": 754.557,
+            "insert_800_batch": 14.047,
+            "insert_1000_total": 768.604,
+            "update_1000_total": 2081.746,
+            "find_and_modify_200_total": 548.247,
+            "delete_1000_total": 2475.613,
             "create_index": null,
-            "set_collection_ttl": 12.0
+            "set_collection_ttl": 11.576
           },
           "not_measured": {
-            "create_index": "create_index scans 100M documents and exceeds the 300 s client timeout; owned by T19d"
+            "create_index": "create_index attempt failed after 30.002s: timeout: request timed out"
+          },
+          "attempted": {
+            "create_index": true
           }
         }
       ],
       "medians": {
         "insert_200_single": {
-          "median": 2753.617,
-          "min": 678.626,
-          "max": 3099.961,
+          "median": 754.557,
+          "min": 493.247,
+          "max": 1201.56,
           "runs": [
-            678.626,
-            2753.617,
-            3099.961
+            1201.56,
+            493.247,
+            754.557
           ]
         },
         "insert_800_batch": {
-          "median": 19.244,
-          "min": 18.576,
-          "max": 20.633,
+          "median": 14.259,
+          "min": 14.047,
+          "max": 19.063,
           "runs": [
-            19.244,
-            20.633,
-            18.576
+            19.063,
+            14.259,
+            14.047
           ]
         },
         "insert_1000_total": {
-          "median": 2774.25,
-          "min": 697.87,
-          "max": 3118.537,
+          "median": 768.604,
+          "min": 507.506,
+          "max": 1220.623,
           "runs": [
-            697.87,
-            2774.25,
-            3118.537
+            1220.623,
+            507.506,
+            768.604
           ]
         },
         "update_1000_total": {
-          "median": 2343.721,
-          "min": 2145.835,
-          "max": 2417.576,
+          "median": 2140.802,
+          "min": 2081.746,
+          "max": 2723.593,
           "runs": [
-            2343.721,
-            2145.835,
-            2417.576
+            2140.802,
+            2723.593,
+            2081.746
           ]
         },
         "find_and_modify_200_total": {
-          "median": 554.452,
-          "min": 543.655,
-          "max": 1053.892,
+          "median": 553.146,
+          "min": 548.247,
+          "max": 562.089,
           "runs": [
-            1053.892,
-            543.655,
-            554.452
+            553.146,
+            562.089,
+            548.247
           ]
         },
         "delete_1000_total": {
-          "median": 2287.069,
-          "min": 2239.905,
-          "max": 2337.902,
+          "median": 2634.848,
+          "min": 2475.613,
+          "max": 2678.106,
           "runs": [
-            2337.902,
-            2239.905,
-            2287.069
+            2678.106,
+            2634.848,
+            2475.613
           ]
         },
         "create_index": {
@@ -277,13 +315,13 @@
           "runs": []
         },
         "set_collection_ttl": {
-          "median": 12.481,
-          "min": 12.0,
-          "max": 13.161,
+          "median": 12.077,
+          "min": 11.576,
+          "max": 12.642,
           "runs": [
-            13.161,
-            12.481,
-            12.0
+            12.077,
+            12.642,
+            11.576
           ]
         }
       },
@@ -293,60 +331,54 @@
   "table": [
     {
       "op": "insert_1000_total",
-      "1m_ms": 875.711,
-      "100m_ms": 2774.25,
-      "ratio": 3.168,
+      "1m_ms": 846.386,
+      "100m_ms": 768.604,
+      "ratio": 0.908,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "ratio 3.168x exceeds the 3.00x contract budget; write scaling is owned by T19d"
+      "verdict": "PASS"
     },
     {
       "op": "update_1000_total",
-      "1m_ms": 1929.366,
-      "100m_ms": 2343.721,
-      "ratio": 1.215,
+      "1m_ms": 1802.071,
+      "100m_ms": 2140.802,
+      "ratio": 1.188,
       "budget": 3.0,
-      "verdict": "PASS",
-      "owner": null
+      "verdict": "PASS"
     },
     {
       "op": "find_and_modify_200_total",
-      "1m_ms": 384.342,
-      "100m_ms": 554.452,
-      "ratio": 1.443,
+      "1m_ms": 359.194,
+      "100m_ms": 553.146,
+      "ratio": 1.54,
       "budget": 3.0,
-      "verdict": "PASS",
-      "owner": null
+      "verdict": "PASS"
     },
     {
       "op": "delete_1000_total",
-      "1m_ms": 1822.218,
-      "100m_ms": 2287.069,
-      "ratio": 1.255,
+      "1m_ms": 1755.72,
+      "100m_ms": 2634.848,
+      "ratio": 1.501,
       "budget": 3.0,
-      "verdict": "PASS",
-      "owner": null
+      "verdict": "PASS"
     },
     {
       "op": "create_index",
-      "1m_ms": 4667.431,
+      "1m_ms": 4359.408,
       "100m_ms": null,
       "ratio": null,
       "budget": 3.0,
       "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "100M create_index exceeds the 300 s timeout; not measured"
+      "reason": "create_index attempt failed after 30.002s: timeout: request timed out"
     },
     {
       "op": "set_collection_ttl",
-      "1m_ms": 12.619,
-      "100m_ms": 12.481,
-      "ratio": 0.989,
+      "1m_ms": 12.35,
+      "100m_ms": 12.077,
+      "ratio": 0.978,
       "budget": 3.0,
-      "verdict": "PASS",
-      "owner": null
+      "verdict": "PASS"
     }
   ],
-  "over_budget": 2
+  "over_budget": 1
 }
