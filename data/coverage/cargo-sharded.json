@@ -8,7 +8,7 @@
   },
   "command": "NONODB_TEST_SHARDED=1 cargo test --workspace --no-fail-fast",
   "exit_code": 0,
-  "suites": 57,
+  "suites": 58,
   "test_binaries": 54,
   "passed": 828,
   "failed_expected": 0,

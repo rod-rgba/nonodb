@@ -1,16 +1,16 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.16s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
      Running unittests src/lib.rs (target/debug/build/nonodb-auth/5c993a7dfbb0e46d/out/nonodb_auth-5c993a7dfbb0e46d)
 
 running 9 tests
 test tests::consume_scope_is_separate_from_read ... ok
-test tests::certificate_lookup ... ok
 test tests::database_visibility_follows_scopes ... ok
-test tests::disabled_token_is_rejected ... ok
+test tests::certificate_lookup ... ok
 test tests::invalid_registry_is_rejected ... ok
-test tests::metrics_scope_is_explicit ... ok
+test tests::disabled_token_is_rejected ... ok
 test tests::scopes_are_strict ... ok
+test tests::metrics_scope_is_explicit ... ok
 test tests::token_authentication_and_scopes ... ok
 test update_tests::update_atomic_reads_the_latest_file ... ok
 
@@ -19,17 +19,17 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running unittests src/main.rs (target/debug/build/nonodb-cli/826b29efdff0819f/out/nonodb_cli-826b29efdff0819f)
 
 running 17 tests
-test branch::tests::merging_copy_methods_is_conservative ... ok
 test branch::tests::linux_reflink_is_used_on_a_cow_filesystem ... ok
-test branch::tests::parses_branch_options_and_rejects_duplicate_targets ... ok
 test branch::tests::failed_copy_leaves_no_partial_target ... ok
-test tests::create_collection_payload_supports_columnar_profile ... ok
+test branch::tests::merging_copy_methods_is_conservative ... ok
+test branch::tests::parses_branch_options_and_rejects_duplicate_targets ... ok
+test branch::tests::snapshot_directory_uses_the_newest_snapshot_file ... ok
 test tests::create_collection_payload_supports_timeseries_profile ... ok
 test tests::parses_restore_options_in_any_order ... ok
+test tests::create_collection_payload_supports_columnar_profile ... ok
 test tests::parses_restore_timestamps_in_seconds_ms_and_rfc3339 ... ok
-test branch::tests::snapshot_directory_uses_the_newest_snapshot_file ... ok
-test tests::selects_latest_snapshot_at_or_before_timestamp ... ok
 test tests::set_timeseries_merges_only_provided_fields ... ok
+test tests::selects_latest_snapshot_at_or_before_timestamp ... ok
 test branch::tests::copy_file_preserves_bytes_permissions_and_fallback ... ok
 test branch::tests::branch_does_not_copy_lock_file ... ok
 test branch::tests::reflink_is_used_when_the_filesystem_supports_it ... ok
@@ -37,14 +37,14 @@ test branch::tests::copy_tree_preserves_sidecar_layout ... ok
 test backup_tree::tests::cli_sources_have_zero_polish_diacritics ... ok
 test tests::compact_shrinks_a_database_and_keeps_it_readable ... ok
 
-test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.43s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.21s
 
      Running tests/archive_root.rs (target/debug/build/nonodb-cli/2814762407aa5568/out/archive_root-2814762407aa5568)
 
 running 1 test
 test zstd_archive_restores_and_filters_add_up ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
 
      Running tests/backup_root.rs (target/debug/build/nonodb-cli/06b018c3ac0ac197/out/backup_root-06b018c3ac0ac197)
 
@@ -53,28 +53,28 @@ test records_failed_entries_instead_of_hardcoding_zero ... ok
 test backup_walks_mixed_root_with_readers_and_hashes_every_shard ... ok
 test backup_while_real_daemon_serves_reads ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
 
      Running tests/restore_root.rs (target/debug/build/nonodb-cli/19f5b8debdc3322d/out/restore_root-19f5b8debdc3322d)
 
 running 1 test
 test restores_whole_root_all_or_nothing ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
 
      Running unittests src/lib.rs (target/debug/build/nonodb-client/ad6c1cb7602066b5/out/nonodb_client-ad6c1cb7602066b5)
 
 running 8 tests
-test tests::aggregate_write_stages_are_writes ... ok
-test tests::batch_with_write_is_write ... ok
-test tests::find_query_builds_sort_and_limit ... ok
 test tests::cursor_operations_are_reads ... ok
+test tests::batch_with_write_is_write ... ok
+test tests::aggregate_write_stages_are_writes ... ok
+test tests::find_query_builds_sort_and_limit ... ok
 test tests::read_ops_are_retried ... ok
 test tests::sql_writes_are_writes ... ok
 test tests::database_prefixes_only_data_paths ... ok
 test tests::write_url_can_be_configured_without_connecting ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
      Running unittests src/lib.rs (target/debug/build/nonodb-core/42deda15e022a9fc/out/nonodb_core-42deda15e022a9fc)
 
@@ -82,69 +82,69 @@ running 360 tests
 test aggregate::tests::add_fields_unwind_and_count ... ok
 test aggregate::tests::conversion_expression_operators ... ok
 test aggregate::tests::conversion_operators_in_add_fields ... ok
-test aggregate::tests::date_expression_operators ... ok
-test aggregate::tests::financial_indicators_and_risk_match_reference ... ok
-test aggregate::tests::financial_indicators_skip_null_inputs ... ok
 test aggregate::tests::ema_macd_and_risk_metrics_have_reference_values ... ok
-test aggregate::tests::fused_document_local_stages_preserve_order ... ok
-test aggregate::tests::counter_and_gauge_aggregates_handle_resets_and_time_weight ... ok
-test aggregate::tests::gapfill_locf_and_value_methods ... ok
+test aggregate::tests::date_expression_operators ... ok
+test aggregate::tests::financial_indicators_skip_null_inputs ... ok
+test aggregate::tests::financial_indicators_and_risk_match_reference ... ok
 test aggregate::tests::every_group_accumulator_smoke ... ok
-test aggregate::tests::expression_compatibility_operators ... ok
-test aggregate::tests::bucket_and_bucket_auto ... ok
+test aggregate::tests::counter_and_gauge_aggregates_handle_resets_and_time_weight ... ok
 test aggregate::tests::financial_primitives_match_reference ... ok
+test aggregate::tests::fused_document_local_stages_preserve_order ... ok
+test aggregate::tests::expression_compatibility_operators ... ok
 test aggregate::tests::group_and_project ... ok
-test aggregate::tests::rejects_unknown_stage ... ok
+test aggregate::tests::gapfill_locf_and_value_methods ... ok
+test aggregate::tests::bucket_and_bucket_auto ... ok
 test aggregate::tests::parses_write_stage_contracts ... ok
-test aggregate::tests::market_sessions_respect_timezone_and_dst ... ok
 test aggregate::tests::project_accepts_extended_json_numeric_inclusions ... ok
 test aggregate::tests::histogram_counts_half_open_boundaries ... ok
+test aggregate::tests::market_sessions_respect_timezone_and_dst ... ok
+test aggregate::tests::rejects_unknown_stage ... ok
 test aggregate::tests::statistical_accumulators_ignore_nulls ... ok
+test aggregate::tests::top_k_sort_with_skip_and_limit ... ok
+test aggregate::tests::time_bucket_gapfill_fills_and_interpolates ... ok
+test aggregate::tests::replace_sample_sort_by_count_and_facet ... ok
 test bson_types::tests::binary_roundtrips_and_rejects_bad_base64 ... ok
 test bson_types::tests::object_id_roundtrips_and_orders_by_bytes ... ok
 test bson_types::tests::timestamp_and_key_types_roundtrip_and_order ... ok
-test aggregate::tests::top_k_sort_with_skip_and_limit ... ok
 test aggregate::tests::statistical_accumulators_match_reference ... ok
 test bson_types::tests::type_matching_names_and_codes ... ok
 test bson_types::tests::uuid_becomes_binary_subtype_four ... ok
-test aggregate::tests::time_bucket_gapfill_fills_and_interpolates ... ok
-test bucket_codec::float_probe::float_columns_roundtrip_bit_exactly ... ok
-test aggregate::tests::replace_sample_sort_by_count_and_facet ... ok
 test bucket_codec::tests::encoded_bytes_match_the_pre_extraction_format ... ok
+test bucket_codec::float_probe::float_columns_roundtrip_bit_exactly ... ok
 test bucket_codec::tests::typed_columns_roundtrip_with_nulls ... ok
 test collection::parse_json_tests::sonic_matches_serde_for_edge_values ... ok
+test aggregate::tests::window_optimizer_matches_brute_force ... ok
 test collection::tests::aggregate_uses_leading_match_and_common_stages ... ok
 test collection::tests::aggregate_pushdown_preserves_stage_order ... ok
-test aggregate::tests::window_optimizer_matches_brute_force ... ok
 test collection::tests::advanced_window_range_derivative_integral_and_ema ... ok
 test collection::tests::compound_unique_index_checks_full_key ... ok
 test collection::tests::count_and_aggregate_max_time_ms ... ok
-test collection::tests::covering_index_serves_projection_without_document_fetch ... ok
 test collection::tests::count_fast_paths_are_correct ... ok
+test collection::tests::covering_index_serves_projection_without_document_fetch ... ok
 test collection::tests::compound_index_filters_sorts_and_maintains ... ok
 test collection::tests::expr_mod_and_bitwise_filters_run_through_find ... ok
 test collection::tests::densify_and_fill_time_series_gaps ... ok
 test collection::tests::find_query_comment_and_max_time_ms ... ok
-test aggregate::tests::parallel_partitions_match_brute_force ... ok
 test collection::tests::find_raw_uses_stored_json_for_plain_finds ... ok
+test aggregate::tests::parallel_partitions_match_brute_force ... ok
 test collection::tests::fuzzy_search_finds_typos_and_orders_by_distance ... ok
 test collection::tests::geo_index_supports_near_within_and_updates ... ok
-test collection::tests::graph_lookup_traverses_depth_restrictions_and_cycles ... ok
 test collection::tests::find_limit_early_exit_and_sorted_queries ... ok
-test collection::tests::history_is_configured_per_collection ... ok
 test collection::tests::combined_range_index_and_count ... ok
+test collection::tests::history_is_configured_per_collection ... ok
 test collection::tests::graph_lookup_uses_adjacency_fast_path ... ok
 test collection::tests::history_is_disabled_by_default ... ok
+test collection::tests::graph_lookup_traverses_depth_restrictions_and_cycles ... ok
 test collection::tests::history_prunes_old_versions ... ok
-test collection::tests::history_records_versions_and_get_version ... ok
 test collection::tests::history_prunes_all_documents_across_passes ... ok
 test collection::tests::history_prunes_with_per_collection_limits ... ok
+test collection::tests::history_records_versions_and_get_version ... ok
 test collection::tests::index_hints_and_natural_sort ... ok
 test collection::tests::index_maintained_on_update_and_delete ... ok
-test collection::tests::id_range_uses_primary_key_order ... ok
 test collection::tests::id_range_update_delete ... ok
-test collection::tests::json_schema_filter_and_validation ... ok
+test collection::tests::id_range_uses_primary_key_order ... ok
 test collection::tests::insert_find_update_delete ... ok
+test collection::tests::json_schema_filter_and_validation ... ok
 test collection::tests::lookup_stage_joins_and_filters ... ok
 test collection::tests::mongodb_null_sort_and_in_lookup_plans ... ok
 test collection::tests::multikey_elem_match_uses_nested_index ... ok
@@ -152,8 +152,8 @@ test collection::tests::nested_positional_and_meta_projections ... ok
 test collection::tests::null_filter_with_index_falls_back_to_scan ... ok
 test collection::tests::mixed_direction_compound_index_serves_sorted_queries ... ok
 test collection::tests::object_id_can_be_used_as_primary_key ... ok
-test collection::tests::online_rebuild_rejects_generation_overflow ... ok
 test collection::tests::multikey_indexes_filter_unique_sort_and_verify ... ok
+test collection::tests::online_rebuild_rejects_generation_overflow ... ok
 test collection::tests::aggregate_group_uses_index_and_preserves_order_sensitive_semantics ... ok
 test collection::tests::create_indexes_batch_builds_all_indexes_in_one_pass ... ok
 test collection::tests::partial_index_range_predicate_is_used ... ok
@@ -168,9 +168,9 @@ test collection::tests::secondary_index_equality_and_range ... ok
 test collection::tests::segment_fuzzy_compaction_merges_flushed_suffix ... ok
 test collection::tests::segment_fuzzy_full_compaction_removes_tombstones ... ok
 test collection::tests::segment_fuzzy_index_supports_crud ... ok
-test collection::tests::parallel_text_and_vector_search_return_exact_results ... ok
 test collection::tests::segment_fuzzy_index_supports_filters ... ok
 test collection::tests::segment_text_compaction_merges_flushed_suffix ... ok
+test collection::tests::parallel_text_and_vector_search_return_exact_results ... ok
 test collection::tests::segment_text_full_compaction_removes_tombstones ... ok
 test collection::tests::segment_text_index_supports_crud ... ok
 test collection::tests::segment_text_index_supports_indexed_filters ... ok
@@ -179,14 +179,14 @@ test collection::tests::segment_text_tracks_exact_live_stats ... ok
 test collection::tests::set_window_fields_partitions_ranks_and_accumulates ... ok
 test collection::tests::parallel_group_matches_expected_aggregates ... ok
 test collection::tests::skip_and_sorted_topk_match_full_sort ... ok
-test collection::tests::sort_only_index_or_union_and_type_plans ... ok
 test collection::tests::sort_projection_pagination ... ok
+test collection::tests::sort_only_index_or_union_and_type_plans ... ok
 test collection::tests::strict_ttl_boundary_update_and_clear ... ok
-test collection::tests::sparse_and_partial_indexes_enforce_unique_only_for_indexed_documents ... ok
 test collection::tests::strict_ttl_reads_hide_expired_documents ... ok
-test collection::tests::text_search_ranks_and_stays_in_sync ... ok
+test collection::tests::sparse_and_partial_indexes_enforce_unique_only_for_indexed_documents ... ok
 test collection::tests::union_with_appends_collections_and_runs_subpipelines ... ok
 test collection::tests::unique_index_backfill_detects_duplicates ... ok
+test collection::tests::text_search_ranks_and_stays_in_sync ... ok
 test collection::tests::update_upsert_and_array_operators ... ok
 test collection::tests::upsert_without_match_and_no_upsert_is_noop ... ok
 test collection::tests::update_delete_use_index_and_residual_filter ... ok
@@ -200,9 +200,9 @@ test columnar::tests::invalid_settings_leave_previous_settings_untouched ... ok
 test columnar::tests::open_and_sealed_buckets_roundtrip_documents ... ok
 test columnar::tests::profile_cannot_be_converted_in_place ... ok
 test columnar::tests::stats_after_writes_match_a_fresh_full_scan ... ok
-test columnar::tests::stats_cache_survives_full_compaction_with_raw_rows ... ok
+test aggregate::tests::grouped_unbounded_prefix_matches_brute_force ... ok
 test columnar::tests::unknown_bucket_version_fails_closed ... ok
-test collection::tests::bulk_delete_batches_text_and_fuzzy_tombstones ... ok
+test columnar::tests::stats_cache_survives_full_compaction_with_raw_rows ... ok
 test date::tests::detects_dates_inside_filters ... ok
 test date::tests::document_root_is_never_a_date ... ok
 test date::tests::encoding_preserves_signed_order ... ok
@@ -265,9 +265,9 @@ test numeric::tests::integers_and_floats_compare_exactly ... ok
 test numeric::tests::non_finite_decimal_values_compare_and_index ... ok
 test numeric::tests::numeric_index_order_matches_comparison ... ok
 test pitr::tests::prune_keeps_the_newest_and_uncovered_segments ... ok
+test collection::tests::bulk_delete_batches_text_and_fuzzy_tombstones ... ok
 test pitr::tests::reopening_truncates_a_partial_crash_tail ... ok
 test pitr::tests::snapshot_metadata_round_trips ... ok
-test pitr::tests::wal_segments_roll_and_reader_stops_at_timestamp ... ok
 test progress::tests::progress_tracks_processed_and_finishes_on_drop ... ok
 test progress::tests::shard_scope_tags_the_build_and_restores_the_previous_value ... ok
 test query::matcher::tests::array_contains ... ok
@@ -309,11 +309,11 @@ test regex::tests::anchored_prefix_is_conservative ... ok
 test regex::tests::arrays_and_non_strings ... ok
 test regex::tests::extended_regex_argument ... ok
 test regex::tests::invalid_patterns_and_options_are_rejected ... ok
-test regex::tests::options_case_and_multiline ... ok
+test pitr::tests::wal_segments_roll_and_reader_stops_at_timestamp ... ok
 test replication::tests::apply_rejects_stale_epoch ... ok
-test replication::tests::apply_replication_txn_is_atomic_and_idempotent ... ok
+test regex::tests::options_case_and_multiline ... ok
 test replication::tests::collection_drop_replication_is_atomic ... ok
-test replication::tests::replication_log_preserves_transaction_groups_and_order ... ok
+test replication::tests::apply_replication_txn_is_atomic_and_idempotent ... ok
 test search::tests::bm25_grows_with_tf_and_idf ... ok
 test search::tests::field_text_covers_extended_scalars ... ok
 test search::tests::folds_diacritics_and_phrases ... ok
@@ -322,48 +322,48 @@ test search::tests::levenshtein_basic ... ok
 test search::tests::term_freqs_counts ... ok
 test search::tests::tokenize_lowercases_and_splits ... ok
 test search::tests::trigrams_are_padded_and_unique ... ok
+test replication::tests::replication_log_preserves_transaction_groups_and_order ... ok
 test search_all::tests::hybrid_uses_reciprocal_rank_fusion ... ok
 test search_compat::tests::aggregation_search_and_meta_stages ... ok
-test aggregate::tests::grouped_unbounded_prefix_matches_brute_force ... ok
 test search_compat::tests::aggregation_vector_search_stage ... ok
 test search_compat::tests::compound_text_and_filter ... ok
-test collection::tests::parallel_sorted_scan_matches_serial ... ok
 test search_compat::tests::unsupported_operator_is_rejected ... ok
 test search_compat::tests::fuzzy_max_edits_zero_is_exact ... ok
+test search_compat::tests::vector_stage_returns_score ... ok
 test search_segment::tests::build_and_search_single_term ... ok
 test search_segment::tests::deleted_document_stays_deleted_after_delta_flush ... ok
-test search_compat::tests::vector_stage_returns_score ... ok
 test search_segment::tests::empty_segment_is_valid ... ok
 test search_segment::tests::flush_delta_replaces_old_base_version ... ok
 test search_segment::tests::fuzzy_segment_finds_typos_and_orders_by_distance ... ok
 test search_segment::tests::missing_term_returns_empty ... ok
-test search_segment::tests::multi_term_requires_all_terms ... ok
 test search_segment::tests::blocks_and_doc_ids_roundtrip ... ok
+test search_segment::tests::multi_term_block_skip_keeps_sparse_intersections ... ok
+test search_segment::tests::multi_term_requires_all_terms ... ok
 test search_segment::tests::old_segment_versions_are_rejected ... ok
 test search_segment::tests::phrase_positions_filter_base_and_delta_documents ... ok
 test search_segment::tests::segment_set_merges_delta_and_tombstones ... ok
 test search_segment::tests::segment_set_uses_global_bm25_statistics ... ok
-test search_segment::tests::multi_term_block_skip_keeps_sparse_intersections ... ok
 test search_segment::tests::top_k_keeps_lowest_ids_on_score_ties ... ok
 test search_segment::tests::phrase_positions_use_multibyte_term_ids ... ok
 test shard::tests::catalog_info_never_opens_shards_and_reports_missing_ones ... ok
-test columnar::tests::malformed_bucket_payloads_never_panic ... ok
+test collection::tests::parallel_sorted_scan_matches_serial ... ok
 test shard::tests::catalog_v2_writes_relative_paths_and_healthy_metadata ... ok
-test shard::tests::legacy_schema_one_catalog_with_absolute_paths_still_opens ... ok
-test shard::tests::index_status_lists_each_shard_instead_of_intersecting_them ... ok
 test shard::tests::catalog_v2_json_round_trips ... ok
+test shard::tests::index_status_lists_each_shard_instead_of_intersecting_them ... ok
+test shard::tests::legacy_schema_one_catalog_with_absolute_paths_still_opens ... ok
 test shard::tests::publish_catalog_bumps_version_and_is_durable ... ok
+test columnar::tests::malformed_bucket_payloads_never_panic ... ok
 test collection::tests::parallel_unsorted_scan_matches_serial ... ok
 test shard::tests::route_shard_is_deterministic_and_in_range ... ok
 test shard::tests::write_profile_is_catalog_authoritative_for_all_ten_shards ... ok
 test store::tests::drop_collection_cleans_graph_metadata_and_adjacency ... ok
 test store::tests::drop_collection_on_sharded_name_removes_registration ... ok
-test store::tests::drop_collection_removes_data_indexes_and_metadata ... ok
+test shard::tests::retain_timeseries_deletes_the_same_cutoff_on_every_shard ... ok
 test store::tests::parses_map_sizes ... ok
-test store::tests::sharded_registration_is_listed_and_survives_reopen ... ok
+test store::tests::drop_collection_removes_data_indexes_and_metadata ... ok
 test store::tests::sharded_registration_requires_matching_name_and_shards ... ok
 test store::tests::store_open_recovers_interrupted_compaction_swap ... ok
-test store::tests::unknown_collection_profile_fails_closed ... ok
+test store::tests::sharded_registration_is_listed_and_survives_reopen ... ok
 test streams::tests::definition_validation_rejects_bad_names_and_seq_field ... ok
 test streams::tests::lag_never_underflows ... ok
 test streams::tests::lease_ranges_and_expiry ... ok
@@ -371,16 +371,16 @@ test streams::tests::new_group_starts_claiming_at_its_offset ... ok
 test streams::tests::reserved_field_is_rejected ... ok
 test streams::tests::retention_rejects_zero_bounds ... ok
 test subscriptions::tests::count_conditions_support_all_comparisons ... ok
-test shard::tests::retain_timeseries_deletes_the_same_cutoff_on_every_shard ... ok
+test store::tests::unknown_collection_profile_fails_closed ... ok
 test timeseries::tests::aggregation_groups_time_series_documents ... ok
 test timeseries::tests::bucket_locator_indexes_follow_insert_delete_and_retention ... ok
 test timeseries::tests::bucket_roundtrip_with_meta ... ok
 test timeseries::tests::columnar_group_matches_generic_pipeline ... ok
 test timeseries::tests::delete_by_id_by_filter_and_verification ... ok
 test graph::tests::graph_algorithm_scales_to_100k_nodes_and_rejects_budget_overruns ... ok
-test store::tests::compact_data_dir_reclaims_deleted_timeseries_rows ... ok
-test timeseries::tests::deletion_bitmap_reads_both_formats_and_migrates_legacy_keys ... ok
 test search_segment::tests::wand_pruning_matches_brute_force ... ok
+test timeseries::tests::deletion_bitmap_reads_both_formats_and_migrates_legacy_keys ... ok
+test store::tests::compact_data_dir_reclaims_deleted_timeseries_rows ... ok
 test timeseries::tests::ensure_bucket_index_backfills_legacy_collections ... ok
 test timeseries::tests::end_to_end_insert_count_and_find ... ok
 test timeseries::tests::find_and_modify_keeps_timeseries_indexes_current ... ok
@@ -389,20 +389,20 @@ test timeseries::tests::float_columns_roundtrip ... ok
 test timeseries::tests::financial_rollup_intervals_are_materialized ... ok
 test timeseries::tests::indexed_count_and_ordered_find_match_natural_scan ... ok
 test timeseries::tests::indexed_filter_update_and_delete_on_timeseries ... ok
-test timeseries::tests::indexed_writes_resolve_user_supplied_ids ... ok
-test timeseries::tests::insert_many_txn_batches_series_and_windows ... ok
-test timeseries::tests::integer_columns_roundtrip ... ok
-test timeseries::tests::lookup_and_union_with_work_on_timeseries ... ok
-test timeseries::tests::multi_update_collisions_are_rejected_before_writing ... ok
-test timeseries::tests::multi_update_moves_sealed_and_pending_rows_once ... ok
-test timeseries::tests::numeric_columns_compress_well ... ok
-test timeseries::tests::replication_applies_buckets_settings_and_retention ... ok
 test timeseries::tests::index_backfill_streams_across_many_buckets ... ok
+test timeseries::tests::indexed_writes_resolve_user_supplied_ids ... ok
+test timeseries::tests::integer_columns_roundtrip ... ok
+test timeseries::tests::insert_many_txn_batches_series_and_windows ... ok
+test timeseries::tests::multi_update_collisions_are_rejected_before_writing ... ok
+test timeseries::tests::lookup_and_union_with_work_on_timeseries ... ok
+test timeseries::tests::numeric_columns_compress_well ... ok
+test timeseries::tests::multi_update_moves_sealed_and_pending_rows_once ... ok
 test timeseries::tests::replication_applies_timeseries_update_and_move ... ok
+test timeseries::tests::replication_applies_buckets_settings_and_retention ... ok
 test timeseries::tests::retention_removes_index_entries_for_reaped_rows ... ok
 test timeseries::tests::rollup_week_alignment_and_timezone_fallback_are_safe ... ok
-test timeseries::tests::rollups_match_raw_aggregations_and_invalidate_on_write ... ok
 test timeseries::tests::retention_drops_old_buckets_and_filters_the_boundary ... ok
+test timeseries::tests::rollups_match_raw_aggregations_and_invalidate_on_write ... ok
 test timeseries::tests::settings_roundtrip_validation_and_replication ... ok
 test timeseries::tests::sql_select_insert_update_delete_on_timeseries ... ok
 test timeseries::tests::string_and_bool_columns_roundtrip ... ok
@@ -440,41 +440,41 @@ test collection::tests::segment_text_compacts_after_three_flushes ... ok
 test timeseries::tests::deleting_rows_reclaims_bucket_payload_and_keeps_ids ... ok
 test timeseries::tests::deletion_bitmap_is_smaller_than_legacy_tombstones ... ok
 
-test result: ok. 360 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.47s
+test result: ok. 360 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.86s
 
      Running tests/array_updates.rs (target/debug/build/nonodb-core/fdad713316b190c4/out/array_updates-fdad713316b190c4)
 
 running 5 tests
-test array_filters_select_matching_elements ... ok
 test invalid_array_updates_do_not_mutate ... ok
+test array_filters_select_matching_elements ... ok
 test array_updates_survive_reopen ... ok
 test positional_and_all_updates ... ok
 test push_modifiers_and_pull_predicates ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests/arrays.rs (target/debug/build/nonodb-core/0e8f45b0d2754487/out/arrays-0e8f45b0d2754487)
 
 running 5 tests
 test invalid_array_operator_arguments_are_rejected ... ok
-test all_size_and_elem_match ... ok
-test array_operators_work_in_aggregation_and_search_filters ... ok
 test scalar_fields_and_missing_values ... ok
+test array_operators_work_in_aggregation_and_search_filters ... ok
 test single_value_all_can_use_an_index ... ok
+test all_size_and_elem_match ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests/backup_verify.rs (target/debug/build/nonodb-core/dfb6bed3b7e5923f/out/backup_verify-dfb6bed3b7e5923f)
 
 running 6 tests
 test stale_document_index_entry_is_detected ... ok
-test missing_segment_sidecar_is_detected ... ok
 test manifest_checksum_and_size_are_enforced ... ok
-test invalid_json_document_is_detected ... ok
-test backup_manifest_and_deep_verification_succeed ... ok
 test manifest_hash_mismatch_is_detected ... ok
+test invalid_json_document_is_detected ... ok
+test missing_segment_sidecar_is_detected ... ok
+test backup_manifest_and_deep_verification_succeed ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
      Running tests/bson_types.rs (target/debug/build/nonodb-core/3575309b78b05e81/out/bson_types-3575309b78b05e81)
 
@@ -501,14 +501,14 @@ test columnar_partial_group_projection_matches_standard ... ok
 test columnar_limited_sample_returns_distinct_rows ... ok
 test columnar_limited_streaming_group_matches_standard ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
 
      Running tests/columnar_concurrency.rs (target/debug/build/nonodb-core/c16e27977b57c2d6/out/columnar_concurrency-c16e27977b57c2d6)
 
 running 1 test
 test concurrent_insert_update_delete_seal_compact_and_reads_are_consistent ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.34s
 
      Running tests/columnar_crash.rs (target/debug/build/nonodb-core/2b7180372116a7b3/out/columnar_crash-2b7180372116a7b3)
 
@@ -526,21 +526,21 @@ test rollback_and_duplicate_failures_leave_no_partial_documents ... ok
 test columnar_roundtrips_adversarial_field_names_without_path_collisions ... ok
 test columnar_matches_standard_for_crud_and_find ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests/columnar_export_rollback.rs (target/debug/build/nonodb-core/a11f5761a0e39cc0/out/columnar_export_rollback-a11f5761a0e39cc0)
 
 running 1 test
 test export_to_standard_preserves_documents_ids_indexes_ttl_and_history ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests/columnar_failpoints.rs (target/debug/build/nonodb-core/8c27e9f5faf49e8d/out/columnar_failpoints-8c27e9f5faf49e8d)
 
 running 1 test
 test columnar_transactional_failpoints_roll_back_consistently ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
 
      Running tests/columnar_indexes.rs (target/debug/build/nonodb-core/5cb2e4b72a515441/out/columnar_indexes-5cb2e4b72a515441)
 
@@ -549,22 +549,22 @@ test columnar_indexes_do_not_change_standard_behavior ... ok
 test columnar_geo_index_creates_and_reindexes ... ok
 test columnar_index_backfill_registers_finished_progress ... ok
 test failed_columnar_unique_backfill_rolls_back_index ... ok
-test columnar_secondary_unique_and_compound_indexes_backfill_and_maintain ... ok
 test columnar_geo_near_matches_standard ... ok
+test columnar_secondary_unique_and_compound_indexes_backfill_and_maintain ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests/columnar_large_json.rs (target/debug/build/nonodb-core/0cf852986501ece5/out/columnar_large_json-0cf852986501ece5)
 
 running 6 tests
 test projected_large_deletes_update_indexes_and_overlays ... ok
-test large_documents_support_ttl_and_history ... ok
 test large_nested_documents_replicate_with_indexes ... ok
+test large_documents_support_ttl_and_history ... ok
 test large_documents_survive_full_compaction_after_delete ... ok
 test large_batch_insert_matches_standard_before_and_after_seal ... ok
 test large_nested_array_and_text_documents_match_standard_and_restore ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
 
      Running tests/columnar_lifecycle.rs (target/debug/build/nonodb-core/c0342f6f907db76a/out/columnar_lifecycle-c0342f6f907db76a)
 
@@ -582,7 +582,7 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test standard_to_columnar_migrates_large_documents_and_preserves_state ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.79s
 
      Running tests/columnar_operations.rs (target/debug/build/nonodb-core/12a34196214ba75a/out/columnar_operations-12a34196214ba75a)
 
@@ -598,7 +598,7 @@ test segment_store_backup_copies_segment_sidecars_and_reopens ... ok
 test sealed_bucket_cache_is_scoped_per_collection ... ok
 test segment_exact_delete_and_deep_nested_mutation_work_after_compaction ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
 
      Running tests/columnar_parity.rs (target/debug/build/nonodb-core/8c6503ddfdafab87/out/columnar_parity-8c6503ddfdafab87)
 
@@ -611,14 +611,14 @@ test hints_and_explain_match_standard_index_contract ... ok
 test columnar_unsorted_reads_and_mixed_sorts_match_standard ... ok
 test single_update_delete_and_find_and_modify_choose_the_same_id ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests/columnar_properties.rs (target/debug/build/nonodb-core/cddb658a3ad1088e/out/columnar_properties-cddb658a3ad1088e)
 
 running 1 test
 test randomized_differential_operations_match_standard ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.23s
 
      Running tests/columnar_query.rs (target/debug/build/nonodb-core/793d337a1a2056fa/out/columnar_query-793d337a1a2056fa)
 
@@ -627,8 +627,8 @@ test columnar_ttl_reads_hide_expired_documents ... ok
 test columnar_lookup_and_explain_match_standard_contracts ... ok
 test columnar_sort_ties_break_by_id_like_standard ... ok
 test columnar_reads_match_standard_across_filters_projection_sort_and_paging ... ok
-test columnar_filtered_topk_columns_match_standard ... ok
 test columnar_sealed_topk_and_filtered_group_match_standard ... ok
+test columnar_filtered_topk_columns_match_standard ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
 
@@ -636,11 +636,11 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 4 tests
 test columnar_text_fuzzy_and_vector_indexes_backfill_and_track_mutations ... ok
-test columnar_search_all_matches_standard_in_every_mode ... ok
 test columnar_graph_mutations_and_traversal_match_standard ... ok
+test columnar_search_all_matches_standard_in_every_mode ... ok
 test columnar_search_sidecars_survive_backup_reopen_and_crash_reopen ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
      Running tests/columnar_security.rs (target/debug/build/nonodb-core/0e75257aa050b6d3/out/columnar_security-0e75257aa050b6d3)
 
@@ -652,24 +652,24 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/columnar_writes.rs (target/debug/build/nonodb-core/ba28d92aab4eb668/out/columnar_writes-ba28d92aab4eb668)
 
 running 5 tests
-test unique_failures_leave_no_partial_state_when_the_transaction_commits ... ok
 test insert_many_order_duplicate_atomicity_and_bson_ids_match_standard ... ok
+test unique_failures_leave_no_partial_state_when_the_transaction_commits ... ok
 test invalid_id_and_duplicate_errors_match_standard ... ok
 test update_operators_and_replacements_match_standard ... ok
 test byte_limit_seal_keeps_open_id_point_reads_aligned ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
 
      Running tests/cypher.rs (target/debug/build/nonodb-core/a9f658df3b215949/out/cypher-a9f658df3b215949)
 
 running 19 tests
 test cypher_distinct_and_explain_are_deterministic ... ok
 test cypher_cheap_gds_procedures_are_allowlisted_and_deterministic ... ok
-test cypher_gds_handles_empty_graphs_and_row_bounds ... ok
 test cypher_gds_procedures_are_bounded_and_callable ... ok
+test cypher_gds_handles_empty_graphs_and_row_bounds ... ok
 test cypher_clauses_join_optional_match_and_branching ... ok
-test cypher_enforces_unwind_budget_operations_and_timeout_bounds ... ok
 test cypher_is_deterministic_and_rejects_vault_collections ... ok
+test cypher_enforces_unwind_budget_operations_and_timeout_bounds ... ok
 test cypher_normalization_preserves_string_literals_and_planned_shapes ... ok
 test cypher_optional_match_preserves_bound_variables ... ok
 test cypher_pattern_expressions_and_comprehensions ... ok
@@ -678,12 +678,12 @@ test cypher_rejects_non_gds_procedures ... ok
 test cypher_reads_nodes_paths_and_aggregates ... ok
 test cypher_unbound_variables_fail_explicitly ... ok
 test cypher_variable_paths_and_shortest_path ... ok
-test cypher_limits_and_nesting_fail_explicitly ... ok
 test cypher_timeout_cancels_long_queries ... ok
+test cypher_limits_and_nesting_fail_explicitly ... ok
 test cypher_gds_clamps_large_row_limits_and_reports_truncation ... ok
 test cypher_gds_processes_more_than_1000_nodes_and_honors_budgets ... ok
 
-test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.48s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.29s
 
      Running tests/dates.rs (target/debug/build/nonodb-core/b22b23977d35f825/out/dates-b22b23977d35f825)
 
@@ -696,16 +696,16 @@ test date_queries_do_not_match_strings ... ok
 test compound_index_uses_date_range_after_equality ... ok
 test nested_and_array_dates_are_normalized_and_queryable ... ok
 test legacy_documents_recognize_extended_json_not_iso_strings ... ok
-test plain_date_equality_uses_index_and_matches_across_offsets ... ok
 test date_indexes_survive_reopen_and_track_updates_and_deletes ... ok
 test ranges_compare_instants_not_strings ... ok
-test unique_date_index_uses_the_instant ... ok
-test updates_normalize_dates_and_invalid_dates_are_rejected ... ok
-test pre_date_indexes_are_skipped_for_date_queries ... ok
-test range_index_and_count_work_on_dates ... ok
+test plain_date_equality_uses_index_and_matches_across_offsets ... ok
 test sorting_by_date_is_chronological ... ok
+test pre_date_indexes_are_skipped_for_date_queries ... ok
+test unique_date_index_uses_the_instant ... ok
+test range_index_and_count_work_on_dates ... ok
+test updates_normalize_dates_and_invalid_dates_are_rejected ... ok
 
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
      Running tests/db_slots.rs (target/debug/build/nonodb-core/1386734cdd9ad064/out/db_slots-1386734cdd9ad064)
 
@@ -714,24 +714,24 @@ test slots_survive_reopen_and_can_be_reused ... ok
 test index_create_drop_cycles_reuse_sub_database_slots ... ok
 test search_and_vector_create_drop_cycles_reuse_slots ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.32s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.42s
 
      Running tests/explain.rs (target/debug/build/nonodb-core/1cec69e9bf1554ac/out/explain-1cec69e9bf1554ac)
 
 running 4 tests
-test explain_reports_index_bounds_and_counts ... ok
-test explain_reports_scan_skip_and_limit ... ok
 test explain_reports_id_lookup_and_id_range ... ok
 test explain_rejects_invalid_filters ... ok
+test explain_reports_scan_skip_and_limit ... ok
+test explain_reports_index_bounds_and_counts ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
      Running tests/find_and_modify.rs (target/debug/build/nonodb-core/df7efd3fa46db7cc/out/find_and_modify-df7efd3fa46db7cc)
 
 running 5 tests
 test upsert_and_remove ... ok
-test array_filters_and_invalid_options ... ok
 test changes_survive_reopen ... ok
+test array_filters_and_invalid_options ... ok
 test returns_old_or_new_document ... ok
 test sort_selects_the_document_and_projection_applies ... ok
 
@@ -742,15 +742,15 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test sharded_group_without_sidecar_is_explicit_and_then_materializes ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
 
      Running tests/lookup.rs (target/debug/build/nonodb-core/ce1e3964c72499d3/out/lookup-ce1e3964c72499d3)
 
 running 10 tests
-test lookup_by_unique_index_preserves_order_and_missing_values ... ok
 test lookup_by_id_is_ordered_and_supports_duplicates ... ok
-test lookup_report_exposes_index_covering_and_counters ... ok
+test lookup_by_unique_index_preserves_order_and_missing_values ... ok
 test lookup_falls_back_to_document_for_uncovered_projection ... ok
+test lookup_report_exposes_index_covering_and_counters ... ok
 test lookup_supports_projection_without_id_and_deduplicates_results ... ok
 test lookup_compound_unique_index_aligns_values_and_requires_exact_order ... ok
 test lookup_requires_a_unique_single_field_index ... ok
@@ -758,33 +758,33 @@ test lookup_validates_input_size_and_empty_input ... ok
 test lookup_uses_mixed_direction_unique_index ... ok
 test lookup_rejects_oversized_result_payload ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.95s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.31s
 
      Running tests/numerics.rs (target/debug/build/nonodb-core/004647bd8413294e/out/numerics-004647bd8413294e)
 
 running 12 tests
-test invalid_decimal_values_are_rejected ... ok
 test decimal_values_are_stored_as_extended_json ... ok
-test inc_and_aggregate_arithmetic_keep_decimal_precision ... ok
+test invalid_decimal_values_are_rejected ... ok
 test decimal_index_survives_reopen ... ok
-test large_integer_index_is_exact_and_supports_ranges ... ok
 test compound_index_supports_decimal_range_after_equality ... ok
+test large_integer_index_is_exact_and_supports_ranges ... ok
+test inc_and_aggregate_arithmetic_keep_decimal_precision ... ok
 test int_float_and_decimal_share_one_numeric_bracket ... ok
 test large_integers_compare_exactly ... ok
 test upsert_seeds_decimal_equality_filter ... ok
-test non_finite_decimal_values_roundtrip_query_and_index ... ok
 test decimal_index_range_sort_count_and_unique ... ok
+test non_finite_decimal_values_roundtrip_query_and_index ... ok
 test non_finite_doubles_are_ordered_and_queryable ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
      Running tests/properties.rs (target/debug/build/nonodb-core/4befe53edc0a8cb3/out/properties-4befe53edc0a8cb3)
 
 running 5 tests
-test eq_is_reflexive ... ok
 test number_encoding_preserves_order ... ok
-test unset_removes_key ... ok
+test eq_is_reflexive ... ok
 test set_then_get_roundtrip ... ok
+test unset_removes_key ... ok
 test string_encoding_preserves_order ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
@@ -792,26 +792,26 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/query_operators.rs (target/debug/build/nonodb-core/ff24d6f143e2abed/out/query_operators-ff24d6f143e2abed)
 
 running 7 tests
+test unknown_field_operator_is_rejected ... ok
+test unknown_operator_in_facet_pipeline_is_rejected ... ok
+test supported_operators_keep_working ... ok
+test unknown_operator_inside_expr_is_rejected ... ok
 test unknown_top_level_operator_is_rejected ... ok
 test negation_cannot_turn_an_unknown_operator_into_every_document ... ok
-test unknown_operator_inside_expr_is_rejected ... ok
-test unknown_operator_in_facet_pipeline_is_rejected ... ok
-test unknown_field_operator_is_rejected ... ok
-test supported_operators_keep_working ... ok
 test unknown_operator_in_lookup_pipeline_is_rejected ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
      Running tests/regex.rs (target/debug/build/nonodb-core/c1c6871ab0b1bfa6/out/regex-c1c6871ab0b1bfa6)
 
 running 5 tests
 test invalid_regex_is_rejected_before_writes ... ok
 test regex_accepts_extended_expression_form ... ok
-test regex_queries_strings_arrays_options_and_logic ... ok
 test regex_ignores_non_strings_missing_fields_and_dates ... ok
+test regex_queries_strings_arrays_options_and_logic ... ok
 test anchored_regex_uses_string_index_prefix ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
      Running tests/reopen.rs (target/debug/build/nonodb-core/cc0c4e2f02c9d0a9/out/reopen-cc0c4e2f02c9d0a9)
 
@@ -826,10 +826,10 @@ running 5 tests
 test resize_rejects_invalid_sizes ... ok
 test map_full_can_be_recovered_by_online_growth ... ok
 test online_resize_grows_map_and_preserves_data ... ok
-test resize_waits_for_active_transaction ... ok
 test concurrent_io_survives_repeated_resizes ... ok
+test resize_waits_for_active_transaction ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 
      Running tests/search_repair.rs (target/debug/build/nonodb-core/30a207ae47f9a30b/out/search_repair-30a207ae47f9a30b)
 
@@ -842,13 +842,13 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 14 tests
 test append_and_finish_after_finish_are_rejected ... ok
-test bit_flip_in_footer_is_detected ... ok
-test bit_flip_in_header_is_detected ... ok
-test bit_flip_in_body_is_detected_by_read_bucket ... ok
 test directory_entries_are_48_bytes_and_zone_maps_roundtrip ... ok
-test crc_mismatch_in_directory_is_rejected ... ok
+test bit_flip_in_header_is_detected ... ok
 test bit_flip_in_directory_is_detected ... ok
+test crc_mismatch_in_directory_is_rejected ... ok
+test bit_flip_in_body_is_detected_by_read_bucket ... ok
 test duplicate_and_non_increasing_bucket_ids_are_rejected ... ok
+test bit_flip_in_footer_is_detected ... ok
 test empty_body_and_empty_segment ... ok
 test truncated_file_and_bad_magic_are_detected ... ok
 test bodies_spanning_multiple_blocks_roundtrip ... ok
@@ -856,7 +856,7 @@ test multiple_buckets_roundtrip_for_all_codecs ... ok
 test proptest_parser_byte_mutations_do_not_panic ... ok
 test proptest_random_body_roundtrip ... ok
 
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 54.39s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 56.27s
 
      Running tests/segment_storage.rs (target/debug/build/nonodb-core/f7d96f61a428f5b9/out/segment_storage-f7d96f61a428f5b9)
 
@@ -871,7 +871,7 @@ test group_sidecar_is_built_in_background_and_reused ... ok
 test segment_storage_roundtrips_point_find_and_group_after_restart ... ok
 test online_migration_preserves_find_group_and_removes_lmdb_buckets ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.32s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s
 
      Running tests/shard.rs (target/debug/build/nonodb-core/d5a2011fbf049185/out/shard-d5a2011fbf049185)
 
@@ -882,18 +882,18 @@ test sharded_find_and_modify_is_shard_atomic_and_upserts ... ok
 test sharded_empty_shards_do_not_break_scans_or_reopen ... ok
 test sharded_history_and_get_version_merge_one_timeline ... ok
 test sharded_insert_assigns_ids_like_the_single_collection_path ... ok
-test sharded_insert_many_partial_failure_can_be_retried ... ok
 test sharded_catalog_reopens_from_a_nested_root_after_seal ... ok
 test sharded_add_or_remove_shard_requires_a_new_catalog ... ok
-test sharded_catalog_reopens_and_keeps_shards ... ok
+test sharded_insert_many_partial_failure_can_be_retried ... ok
 test sharded_find_stream_honours_skip_and_limit ... ok
+test sharded_catalog_reopens_and_keeps_shards ... ok
 test sharded_aggregation_merges_groups_across_shards ... ok
-test sharded_open_reports_missing_corrupt_and_incomplete_catalogs ... ok
 test sharded_interrupted_batch_can_resume_after_reopen ... ok
+test sharded_open_reports_missing_corrupt_and_incomplete_catalogs ... ok
 test sharded_shard_key_change_is_rejected_in_place ... ok
 test sharded_point_ops_and_scatter_find ... ok
-test unsharded_standard_collection_stays_default ... ok
 test sharded_limit_is_capped_after_the_merge ... ok
+test unsharded_standard_collection_stays_default ... ok
 test sharded_skip_and_limit_are_applied_globally ... ok
 test sharded_secondary_index_fanout_and_sorted_find ... ok
 test sharded_limited_find_stays_bounded_after_deletes ... ok
@@ -902,7 +902,7 @@ test sharded_lookup_enforces_global_64_mib_budget ... ok
 test sharded_sorted_limit_does_not_share_bucket_cache_across_shards has been running for over 60 seconds
 test sharded_sorted_limit_does_not_share_bucket_cache_across_shards ... ok
 
-test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 98.95s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.69s
 
      Running tests/shard_memory.rs (target/debug/build/nonodb-core/f75df23bf6b1e963/out/shard_memory-f75df23bf6b1e963)
 
@@ -913,36 +913,36 @@ running 1 test
 test standard_store_is_still_available_alongside_sharding ... ok
 test low_memory_budget_child ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.39s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.41s
 
 test forced_low_memory_budget_is_reported_not_oom ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
 
      Running tests/sql.rs (target/debug/build/nonodb-core/23d5f0680a9089c7/out/sql-23d5f0680a9089c7)
 
 running 22 tests
 test collection_name_can_be_extracted_for_authz ... ok
-test aliases_table_alias_and_parameters_work ... ok
 test aggregate_without_group_returns_one_row ... ok
-test count_distinct_aggregate_works ... ok
+test aliases_table_alias_and_parameters_work ... ok
 test case_functions_and_arithmetic_work ... ok
-test delete_statement_removes_matching_documents ... ok
-test distinct_can_combine_with_group_by_and_having ... ok
+test count_distinct_aggregate_works ... ok
 test distinct_projects_and_deduplicates ... ok
+test distinct_can_combine_with_group_by_and_having ... ok
+test delete_statement_removes_matching_documents ... ok
 test distinct_aggregates_remove_duplicate_values ... ok
 test group_by_aggregates_and_orders ... ok
-test invalid_sql_is_reported ... ok
-test having_filters_groups_and_can_reference_unselected_aggregates ... ok
-test id_can_be_renamed_without_leaking_id ... ok
 test explain_uses_find_for_simple_selects_and_pipeline_for_groups ... ok
+test having_filters_groups_and_can_reference_unselected_aggregates ... ok
+test invalid_sql_is_reported ... ok
+test id_can_be_renamed_without_leaking_id ... ok
 test sql_statement_access_distinguishes_reads_and_writes ... ok
+test in_between_is_null_and_like_predicates_work ... ok
+test insert_and_update_statements_write_documents ... ok
 test select_star_supports_where_order_limit_offset ... ok
 test select_projects_columns_and_excludes_id ... ok
 test unicode_strings_and_standalone_offset_work ... ok
-test insert_and_update_statements_write_documents ... ok
 test returning_projects_inserted_updated_and_deleted_rows ... ok
-test in_between_is_null_and_like_predicates_work ... ok
 test update_set_supports_document_expressions ... ok
 
 test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
@@ -953,50 +953,50 @@ running 2 tests
 test sql_parser_handles_random_tokens ... ok
 test sql_lexer_and_parser_never_panic ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
 
      Running tests/streams.rs (target/debug/build/nonodb-core/564636a86865f079/out/streams-564636a86865f079)
 
 running 25 tests
-test automatic_change_events_get_offsets ... ok
 test claim_readiness_is_read_only_and_false_when_caught_up ... ok
-test a_promoted_node_redelivers_claimed_but_uncommitted_ranges ... ok
+test automatic_change_events_get_offsets ... ok
 test committed_offset_survives_reopen ... ok
+test a_promoted_node_redelivers_claimed_but_uncommitted_ranges ... ok
 test batches_are_fenced_and_commit_in_order ... ok
 test earliest_group_starts_at_zero_and_duplicates_are_rejected ... ok
 test dropping_a_stream_keeps_data_and_groups ... ok
 test inserts_get_monotonic_offsets_and_reserved_field_is_rejected ... ok
-test max_age_retention_never_drops_a_fresh_event_behind_an_out_of_order_one ... ok
-test max_age_retention_drops_old_events ... ok
 test empty_retained_window_still_truncates_a_lagging_group ... ok
-test group_behind_the_window_gets_stream_truncated ... ok
+test max_age_retention_drops_old_events ... ok
+test max_age_retention_never_drops_a_fresh_event_behind_an_out_of_order_one ... ok
 test nack_releases_a_batch_before_attempts_run_out ... ok
-test redeliveries_are_counted_per_group ... ok
 test max_age_retention_stops_at_a_missing_timestamp ... ok
+test group_behind_the_window_gets_stream_truncated ... ok
+test redeliveries_are_counted_per_group ... ok
 test partial_commit_is_rejected_and_loses_nothing ... ok
 test streams_require_a_standard_collection ... ok
-test offset_retention_waits_for_the_slowest_group ... ok
-test updates_cannot_rewrite_or_remove_the_reserved_offset ... ok
 test stats_match_a_manual_drain_and_reset_moves_the_group ... ok
+test updates_cannot_rewrite_or_remove_the_reserved_offset ... ok
+test offset_retention_waits_for_the_slowest_group ... ok
+test a_retried_dead_letter_can_be_committed_after_the_group_moved_on ... ok
 test dead_lettering_advances_the_offset_even_when_more_work_is_pending ... ok
 test deleting_a_group_removes_its_leases_and_dead_letters ... ok
-test a_retried_dead_letter_can_be_committed_after_the_group_moved_on ... ok
 test the_janitor_recovers_expired_leases_without_a_claim ... ok
 test expired_lease_is_redelivered_and_dead_letters_after_max_attempts ... ok
 
-test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
 
      Running tests/ttl.rs (target/debug/build/nonodb-core/14ace9cfd5ee9508/out/ttl-14ace9cfd5ee9508)
 
 running 14 tests
 test date_field_ttl_dry_run_does_not_write_metadata ... ok
-test expiry_can_purge_history ... ok
-test collection_default_and_document_override ... ok
 test date_field_ttl_survives_reopen ... ok
+test collection_default_and_document_override ... ok
+test expiry_can_purge_history ... ok
 test expiry_deletes_document_and_records_tombstone ... ok
 test invalid_ttl_is_rejected_without_storing ... ok
-test expiry_removes_secondary_index_entries ... ok
 test ttl_survives_reopen ... ok
+test expiry_removes_secondary_index_entries ... ok
 test stale_expiry_does_not_delete_refreshed_document ... ok
 test vault_ttl_stores_plaintext_metadata ... ok
 test update_preserves_or_refreshes_ttl ... ok
@@ -1010,8 +1010,8 @@ test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 3 tests
 test history_decrypts_snapshots ... ok
-test vault_round_trip_and_isolation ... ok
 test vault_find_and_modify_is_atomic ... ok
+test vault_round_trip_and_isolation ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
@@ -1019,48 +1019,48 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 7 tests
 test l2_and_dot_indexes_use_their_metric ... ok
-test vector_search_uses_id_and_index_filter_fast_paths ... ok
-test vector_search_applies_filter_before_ranking ... ok
 test vector_index_backfills_and_ranks_by_distance ... ok
 test vector_index_metadata_and_persistence_survive_reopen ... ok
+test vector_search_applies_filter_before_ranking ... ok
+test vector_search_uses_id_and_index_filter_fast_paths ... ok
 test vector_index_tracks_updates_deletes_and_dimension_errors ... ok
 test vector_ann_sidecar_serves_queries_and_tracks_updates_with_delta ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
      Running tests/window_fast_float.rs (target/debug/build/nonodb-core/a6006e6952a6be94/out/window_fast_float-a6006e6952a6be94)
 
 running 1 test
 test fast_float_is_opt_in_and_matches_within_tolerance ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 
      Running unittests src/main.rs (target/debug/build/nonodb-daemon/db60919c3cc588c2/out/nonodb_daemon-db60919c3cc588c2)
 
 running 117 tests
-test authz::tests::cypher_uses_read_scope ... ok
 test authz::tests::admin_collection_is_separate_from_write ... ok
 test authz::tests::collection_scopes_are_enforced ... ok
+test authz::tests::cypher_uses_read_scope ... ok
 test authz::tests::database_qualified_scopes_are_enforced ... ok
 test authz::tests::wildcard_scopes_work ... ok
 test authz::tests::write_batch_is_checked_per_operation ... ok
 test auto_index::tests::candidate_key_roundtrips ... ok
-test authz::tests::sql_uses_read_scope_from_the_query ... ok
 test auto_index::tests::extracts_binary_and_object_id_equality ... ok
 test auto_index::tests::extracts_compound_equality_and_range ... ok
 test auto_index::tests::extracts_date_equality_and_range ... ok
+test authz::tests::sql_uses_read_scope_from_the_query ... ok
 test auto_index::tests::extracts_single_field_equality ... ok
+test auto_index::tests::extracts_decimal_equality_and_range ... ok
 test auto_index::tests::skips_field_names_with_index_separator ... ok
 test auto_index::tests::skips_unsupported_and_primary_key_filters ... ok
-test auto_index::tests::extracts_decimal_equality_and_range ... ok
 test backups::tests::sidecar_backups_allow_exclusions_and_age_encryption ... ok
 test backups::tests::sidecars_are_enabled_by_default_in_backup_jobs ... ok
 test cache::tests::cache_respects_value_limit ... ok
 test cache::tests::cache_roundtrip_and_invalidate ... ok
 test cursor::tests::batch_size_is_clamped ... ok
-test appendix_b_parity::appendix_b_gui_rows_have_recorded_harness_evidence ... ok
 test cursor::tests::close_only_affects_the_owner ... ok
 test cursor::tests::cursors_are_owner_scoped_and_single_reader ... ok
+test appendix_b_parity::appendix_b_gui_rows_have_recorded_harness_evidence ... ok
 test appendix_b_parity::appendix_b_matrix_table_covers_every_record ... ok
 test backups::tests::sidecars_can_be_encrypted_for_age_backups ... ok
 test cache::tests::cache_does_not_outlive_ttl_deadline ... ok
@@ -1068,7 +1068,7 @@ test login_guard::tests::disabled_guard_never_blocks ... ok
 test login_guard::tests::failures_age_out_of_the_window ... ok
 test maintenance::tests::compaction_threshold_requires_deletions ... ok
 test login_guard::tests::blocks_after_threshold_and_expires ... ok
-test backups::tests::search_sidecars_copy_with_relative_paths ... ok
+test databases::tests::open_removes_orphaned_dropped_directories ... ok
 test metrics::tests::certificate_expiry_is_exported_as_a_timestamp ... ok
 test metrics::tests::collection_metrics_are_isolated_and_include_cache_and_errors ... ok
 test metrics::tests::duplicate_collection_names_in_a_batch_count_once ... ok
@@ -1090,10 +1090,10 @@ test mongo_wire::tests::parses_op_msg_body ... ok
 test mongo_wire::tests::parses_op_msg_document_sequences ... ok
 test mongo_wire::tests::ping_and_unknown_commands_have_mongodb_errors ... ok
 test mongo_wire::tests::principal_scopes_authorize_wire_commands ... ok
+test backups::tests::search_sidecars_copy_with_relative_paths ... ok
 test appendix_b_parity::appendix_b_unsupported_table_returns_exact_typed_error_prefix ... ok
 test maintenance::tests::scheduled_retention_deletes_expired_rows_through_the_writer ... ok
-test databases::tests::open_removes_orphaned_dropped_directories ... ok
-test mongo_wire::tests::scram_sha256_rejects_wrong_password ... ok
+test databases::tests::drop_removes_database_without_leaving_trash ... ok
 test mongo_wire::tests::unsupported_wire_options_fail_loudly ... ok
 test network::tests::rejects_bad_cidr ... ok
 test network::tests::validates_and_normalizes_addresses ... ok
@@ -1113,19 +1113,19 @@ test quota::tests::sidecar_usage_walks_both_sidecar_directories ... ok
 test replicator::advertise_tests::explicit_lan_address_is_advertised ... ok
 test replicator::advertise_tests::loopback_is_not_advertised ... ok
 test server_info::tests::capabilities_are_versioned_and_secret_free ... ok
-test mongo_wire::tests::scram_sha256_round_trip ... ok
 test sharding::tests::create_sharded_publishes_catalog_and_is_visible_to_store ... ok
+test mongo_wire::tests::scram_sha256_rejects_wrong_password ... ok
 test mongo_wire::tests::scram_start_checks_the_configured_auth_source ... ok
-test sharding::tests::index_status_handler_reads_catalog_and_migrates_legacy_metadata ... ok
+test mongo_wire::tests::scram_sha256_round_trip ... ok
 test sharding::tests::p0_unsupported_matrix_has_one_assertion_per_group ... ok
+test sharding::tests::index_status_handler_reads_catalog_and_migrates_legacy_metadata ... ok
 test mongo_wire::tests::scram_sha1_round_trip ... ok
-test sharding::tests::point_surface_executes_against_sharded_collection ... ok
 test sharding::tests::sharded_create_defaults_to_columnar_hash ... ok
 test sharding::tests::sharded_create_rejects_non_columnar_profiles ... ok
 test sharding::tests::sharded_create_rejects_unknown_shard_key ... ok
 test sharding::tests::sharded_create_validates_shard_count_and_map_size ... ok
 test shutdown_tests::drain_aborts_after_timeout ... ok
-test sharding::tests::non_sharded_group_sidecar_status_and_start_are_routed ... ok
+test shutdown_tests::drain_waits_for_inflight_connections ... ok
 test stream_error_status_tests::consumer_protocol_errors_are_not_server_faults ... ok
 test webhooks::tests::delivery_worker_is_primary_gated ... ok
 test webhooks::tests::ingest_handles_updates_and_deletes ... ok
@@ -1135,28 +1135,28 @@ test webhooks::tests::rule_validation_rejects_bad_urls_and_ops ... ok
 test webhooks::tests::threshold_filter_inherits_the_rule_filter ... ok
 test webhooks::tests::threshold_validation_and_comparisons ... ok
 test webhooks::tests::threshold_validation_rejects_missing_or_ambiguous_settings ... ok
-test shutdown_tests::drain_waits_for_inflight_connections ... ok
+test sharding::tests::point_surface_executes_against_sharded_collection ... ok
 test webhooks::tests::writer_does_not_evaluate_webhook_filters_or_aggregates ... ok
 test writer::tests::columnar_changes_feed_events_and_live_watches ... ok
 test writer::tests::drop_collection_is_idempotent ... ok
+test databases::tests::online_compaction_waits_for_idle_runtime_and_preserves_data ... ok
 test writer::tests::failed_timeseries_unique_write_leaves_no_partial_rows ... ok
-test sharding::tests::sharded_aggregate_and_indexes_are_user_facing ... ok
 test writer::tests::merge_failures_abort_the_transaction ... ok
+test sharding::tests::non_sharded_group_sidecar_status_and_start_are_routed ... ok
+test sharding::tests::sharded_aggregate_and_indexes_are_user_facing ... ok
 test writer::tests::merge_updates_inserts_and_preserves_unique_index ... ok
 test writer::tests::out_and_merge_write_through_columnar_collections ... ok
-test writer::tests::out_replaces_target_transactionally ... ok
 test writer::tests::out_and_merge_write_timeseries_targets ... ok
-test writer::tests::set_collection_timeseries_validates_and_replicates ... ok
 test writer::tests::set_collection_columnar_validates_and_replicates ... ok
-test databases::tests::online_compaction_waits_for_idle_runtime_and_preserves_data ... ok
+test writer::tests::set_collection_timeseries_validates_and_replicates ... ok
+test writer::tests::out_replaces_target_transactionally ... ok
 test writer::tests::timeseries_changes_feed_events_and_live ... ok
-test databases::tests::drop_removes_database_without_leaving_trash ... ok
 test webhooks::tests::timeseries_events_trigger_a_threshold_webhook ... ok
 test appendix_b_parity::appendix_b_supported_table_matches_single_and_sharded_json ... ok
 test sharding::tests::metadata_ops_publish_once_and_converge_every_shard ... ok
 test maintenance::tests::marker_compacts_before_open_and_preserves_rows ... ok
 
-test result: ok. 117 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.38s
+test result: ok. 117 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.08s
 
    Doc-tests nonodb_auth
 

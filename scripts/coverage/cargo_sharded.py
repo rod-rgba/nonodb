@@ -28,6 +28,7 @@ def main() -> int:
     proc = subprocess.run(["cargo", "test", "--workspace", "--no-fail-fast"], cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     LOG.write_text(proc.stdout)
     suites = []
+    result_lines = 0
     current = None
     for line in proc.stdout.splitlines():
         if line.startswith("     Running ") or line.startswith("   Doc-tests "):
@@ -35,6 +36,7 @@ def main() -> int:
             suites.append(current)
         match = re.match(r"test result: (\w+)\. (\d+) passed; (\d+) failed;", line)
         if match and current is not None:
+            result_lines += 1
             current["passed"] += int(match.group(2))
             current["failed_count"] = int(match.group(3))
         match = re.match(r"^test (.+) \.\.\. FAILED", line)
@@ -51,7 +53,7 @@ def main() -> int:
         "switch": {"env": "NONODB_TEST_SHARDED", "value": "1", "bootstrap": "nonodb-core/src/shard.rs::catalog_v2_json_round_trips creates 10 shards", "fixture": "data/comparable-1m"},
         "command": "NONODB_TEST_SHARDED=1 cargo test --workspace --no-fail-fast",
         "exit_code": proc.returncode,
-        "suites": len(suites),
+        "suites": result_lines,
         "test_binaries": len([suite for suite in suites if "Doc-tests" not in suite["binary"]]),
         "passed": passed,
         "failed_expected": len(failed_expected),
