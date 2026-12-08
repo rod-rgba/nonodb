@@ -110,7 +110,7 @@ Pass operations: **245** in the matrix (Tier A **40**, Tier B **201**), plus **7
 
 ### Every newly working operation: 1M and 100M on the same build
 
-Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500`; commit `c46e42b275aecd3f80cb400d33d2e92dbff47f37`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.
+Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500`; commit `a0cbf05066fb21f30177476c421735a3b1ea9e65`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.
 
 | id | operation | 1M ms | 100M ms | ratio |
 |---|---|---:|---:|---:|

@@ -1,6 +1,6 @@
 {
   "artifact": "data/coverage/regression-gate.json",
-  "commit": "c46e42b275aecd3f80cb400d33d2e92dbff47f37",
+  "commit": "a0cbf05066fb21f30177476c421735a3b1ea9e65",
   "workspace_test": {
     "status": "pass",
     "evidence": {
@@ -47,14 +47,18 @@
     }
   },
   "measurement_build": {
-    "commit": "c46e42b275aecd3f80cb400d33d2e92dbff47f37",
+    "commit": "a0cbf05066fb21f30177476c421735a3b1ea9e65",
     "daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500",
     "new_operations": 143,
     "new_operations_both_sizes": 143,
     "tier_a_and_b_prior_build_commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",
     "note": "The 143 newly working operations were timed at 1M and 100M on the final release daemon; the older Tier A/B named set remains pinned to its one build for historical comparison.",
-    "source_build_commit": "d6b57cad0df0ed87b3c42f7ce1f67c0e4fe44e41",
-    "rust_diff_from_measurement_to_final": "none"
+    "source_build_commit": "c46e42b",
+    "rust_diff_from_measurement_to_final": "none",
+    "drill_evidence": [
+      "data/coverage/replication/drill-1m.json",
+      "data/coverage/replication/drill-100m.json"
+    ]
   },
   "golden_amendment": {
     "denominator": 69,
