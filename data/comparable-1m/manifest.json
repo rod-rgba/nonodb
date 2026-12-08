@@ -316,7 +316,7 @@
     "shard-0008": "10aca774ee6035cb8d95caea982f2bfe66651946aef0afcae660759f291e1466",
     "shard-0009": "c13aa40e1e28829bf37fbe3a371db3c00263e7cff0c7cd7e5e7d58a6edde68aa"
   },
-  "built_at_unix": 1796705063,
-  "build_commit": "90586806dfd2b40c86b29f1c0670cb4e4726f685",
+  "built_at_unix": 1796710063,
+  "build_commit": "fce9bd3f516423a3b3b52db5ecc11db7c01c6482",
   "note": "Built once through the daemon API from the frozen 1M lookup source. Per-shard counts come from shard_bench. Never rebuilt for a measurement."
 }
