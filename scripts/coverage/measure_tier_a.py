@@ -102,7 +102,7 @@ def operations(db: NonoDB, first_id: str, ids: list[str], size: str) -> dict[str
         "columnar": ({"op": "get_collection_columnar", "coll": "docs"}, 100, "other"),
         "describe": ({"op": "list_collections"}, 100, "other"),
         "ttl": ({"op": "get_collection_ttl", "coll": "docs"}, 100, "other"),
-        "history": ({"op": "get_collection_history", "coll": "docs"}, 100, "other"),
+        "history": ({"op": "history", "coll": "docs", "id": first_id, "include_docs": True}, 100, "other"),
         "list_indexes": ({"op": "list_indexes", "coll": "docs"}, 100, "other"),
     }
 

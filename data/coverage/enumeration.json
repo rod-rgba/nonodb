@@ -34,7 +34,8 @@
   },
   "source_documents": {
     "docs/appendix-b-matrix.json": 244,
-    "docs/api.md": 111,
+    "docs/api.md": 90,
+    "nonodb-daemon/src/protocol.rs": 111,
     "docs/cli.md": 44,
     "docs/gui.md": 30,
     "docs/mongodb-compatibility.md": 9,
@@ -47,7 +48,7 @@
     "document_operations_missing_from_matrix": 0,
     "matrix_rows_missing_from_source": 0
   },
-  "case_definition_sha256": "be94b9c5b5055bf6d38263e996f410996a5159e29fec7ca8cc60d4c2a87f5d18",
+  "case_definition_sha256": "8d4aeb0e773f8555e591113f3cd829910926c0d3db5229ab70f662531a2126cb",
   "rows_detail": [
     {
       "id": "gate-001",
@@ -176,7 +177,7 @@
           "identity": "insert"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "insert",
           "identity": "insert"
         },
@@ -215,7 +216,7 @@
           "identity": "insert_many"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "insert_many",
           "identity": "insert_many"
         },
@@ -255,7 +256,7 @@
           "identity": "find"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "find",
           "identity": "find"
         },
@@ -300,7 +301,7 @@
           "identity": "find_one"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "find_one",
           "identity": "find_one"
         },
@@ -339,7 +340,7 @@
           "identity": "update"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "update",
           "identity": "update"
         },
@@ -377,7 +378,7 @@
           "identity": "find_and_modify"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "find_and_modify",
           "identity": "find_and_modify"
         },
@@ -410,7 +411,7 @@
           "identity": "delete"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "delete",
           "identity": "delete"
         },
@@ -450,7 +451,7 @@
           "identity": "count"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "count",
           "identity": "count"
         },
@@ -495,7 +496,7 @@
           "identity": "batch"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "batch",
           "identity": "batch"
         },
@@ -534,7 +535,7 @@
           "identity": "write_batch"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "write_batch",
           "identity": "write_batch"
         },
@@ -573,7 +574,7 @@
           "identity": "lookup"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "lookup",
           "identity": "lookup"
         },
@@ -611,7 +612,7 @@
           "identity": "explain_lookup"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "explain_lookup",
           "identity": "explain_lookup"
         },
@@ -643,7 +644,7 @@
           "identity": "explain"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "explain",
           "identity": "explain"
         },
@@ -676,7 +677,7 @@
           "identity": "cursor_find"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "cursor_find",
           "identity": "cursor_find"
         },
@@ -710,7 +711,7 @@
           "identity": "cursor_aggregate"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "cursor_aggregate",
           "identity": "cursor_aggregate"
         },
@@ -744,7 +745,7 @@
           "identity": "get_more"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_more",
           "identity": "get_more"
         },
@@ -778,7 +779,7 @@
           "identity": "close_cursor"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "close_cursor",
           "identity": "close_cursor"
         },
@@ -812,7 +813,7 @@
           "identity": "watch"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "watch",
           "identity": "watch"
         },
@@ -851,12 +852,12 @@
           "identity": "aggregate"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "aggregate",
           "identity": "aggregate"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "group_sidecar",
           "identity": "group_sidecar"
         },
@@ -901,7 +902,7 @@
           "identity": "sql"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "sql",
           "identity": "sql"
         },
@@ -941,7 +942,7 @@
           "identity": "explain_sql"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "explain_sql",
           "identity": "explain_sql"
         },
@@ -1029,7 +1030,7 @@
           "identity": "create_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_index",
           "identity": "create_index"
         },
@@ -1061,7 +1062,7 @@
           "identity": "create_indexes"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_indexes",
           "identity": "create_indexes"
         },
@@ -1093,7 +1094,7 @@
           "identity": "drop_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_index",
           "identity": "drop_index"
         },
@@ -1126,7 +1127,7 @@
           "identity": "list_indexes"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_indexes",
           "identity": "list_indexes"
         },
@@ -1164,7 +1165,7 @@
           "identity": "create_text_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_text_index",
           "identity": "create_text_index"
         },
@@ -1196,7 +1197,7 @@
           "identity": "drop_text_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_text_index",
           "identity": "drop_text_index"
         },
@@ -1228,7 +1229,7 @@
           "identity": "list_text_indexes"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_text_indexes",
           "identity": "list_text_indexes"
         },
@@ -1260,7 +1261,7 @@
           "identity": "index_status"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "index_status",
           "identity": "index_status"
         },
@@ -1292,7 +1293,7 @@
           "identity": "create_fuzzy_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_fuzzy_index",
           "identity": "create_fuzzy_index"
         },
@@ -1324,7 +1325,7 @@
           "identity": "drop_fuzzy_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_fuzzy_index",
           "identity": "drop_fuzzy_index"
         },
@@ -1356,7 +1357,7 @@
           "identity": "list_fuzzy_indexes"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_fuzzy_indexes",
           "identity": "list_fuzzy_indexes"
         },
@@ -1388,7 +1389,7 @@
           "identity": "create_vector_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_vector_index",
           "identity": "create_vector_index"
         },
@@ -1420,7 +1421,7 @@
           "identity": "drop_vector_index"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_vector_index",
           "identity": "drop_vector_index"
         },
@@ -1452,7 +1453,7 @@
           "identity": "list_vector_indexes"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_vector_indexes",
           "identity": "list_vector_indexes"
         },
@@ -1484,7 +1485,7 @@
           "identity": "vector_search"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "vector_search",
           "identity": "vector_search"
         },
@@ -1517,7 +1518,7 @@
           "identity": "search"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "search",
           "identity": "search"
         },
@@ -1555,7 +1556,7 @@
           "identity": "search_all"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "search_all",
           "identity": "search_all"
         },
@@ -1587,7 +1588,7 @@
           "identity": "fuzzy"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "fuzzy",
           "identity": "fuzzy"
         },
@@ -1619,7 +1620,7 @@
           "identity": "hybrid_search"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "hybrid_search",
           "identity": "hybrid_search"
         },
@@ -1652,7 +1653,7 @@
           "identity": "reindex"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "reindex",
           "identity": "reindex"
         },
@@ -1712,7 +1713,7 @@
           "identity": "get_graph"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_graph",
           "identity": "get_graph"
         },
@@ -1744,7 +1745,7 @@
           "identity": "traverse"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "traverse",
           "identity": "traverse"
         },
@@ -1776,7 +1777,7 @@
           "identity": "shortest_path"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "shortest_path",
           "identity": "shortest_path"
         },
@@ -1808,7 +1809,7 @@
           "identity": "cypher"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "cypher",
           "identity": "cypher"
         },
@@ -1840,7 +1841,7 @@
           "identity": "all_shortest_paths"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "all_shortest_paths",
           "identity": "all_shortest_paths"
         },
@@ -1872,7 +1873,7 @@
           "identity": "graph_match"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "graph_match",
           "identity": "graph_match"
         },
@@ -1904,7 +1905,7 @@
           "identity": "graph_algorithm"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "graph_algorithm",
           "identity": "graph_algorithm"
         },
@@ -1936,7 +1937,7 @@
           "identity": "start_graph_job"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "start_graph_job",
           "identity": "start_graph_job"
         },
@@ -1968,7 +1969,7 @@
           "identity": "graph_job_status"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "graph_job_status",
           "identity": "graph_job_status"
         },
@@ -2000,7 +2001,7 @@
           "identity": "graph_job_result"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "graph_job_result",
           "identity": "graph_job_result"
         },
@@ -2032,7 +2033,7 @@
           "identity": "cancel_graph_job"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "cancel_graph_job",
           "identity": "cancel_graph_job"
         },
@@ -2064,7 +2065,7 @@
           "identity": "export_graph_job"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "export_graph_job",
           "identity": "export_graph_job"
         },
@@ -2096,7 +2097,7 @@
           "identity": "neighbors"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "neighbors",
           "identity": "neighbors"
         },
@@ -2128,7 +2129,7 @@
           "identity": "set_graph"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_graph",
           "identity": "set_graph"
         },
@@ -2160,7 +2161,7 @@
           "identity": "drop_graph"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_graph",
           "identity": "drop_graph"
         },
@@ -2192,7 +2193,7 @@
           "identity": "reindex_graph"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "reindex_graph",
           "identity": "reindex_graph"
         },
@@ -2224,7 +2225,7 @@
           "identity": "graph_rebuild_status"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "graph_rebuild_status",
           "identity": "graph_rebuild_status"
         },
@@ -2256,7 +2257,7 @@
           "identity": "cancel_graph_rebuild"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "cancel_graph_rebuild",
           "identity": "cancel_graph_rebuild"
         },
@@ -2312,7 +2313,7 @@
           "identity": "history"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "history",
           "identity": "history"
         },
@@ -2358,7 +2359,7 @@
           "identity": "get_version"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_version",
           "identity": "get_version"
         },
@@ -2402,7 +2403,7 @@
           "identity": "set_collection_history"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_collection_history",
           "identity": "set_collection_history"
         },
@@ -2434,7 +2435,7 @@
           "identity": "get_collection_history"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_collection_history",
           "identity": "get_collection_history"
         },
@@ -2490,7 +2491,7 @@
           "identity": "get_collection_timeseries"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_collection_timeseries",
           "identity": "get_collection_timeseries"
         },
@@ -2536,7 +2537,7 @@
           "identity": "get_collection_columnar"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_collection_columnar",
           "identity": "get_collection_columnar"
         },
@@ -2582,7 +2583,7 @@
           "identity": "set_collection_columnar"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_collection_columnar",
           "identity": "set_collection_columnar"
         },
@@ -2628,7 +2629,7 @@
           "identity": "set_collection_timeseries"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_collection_timeseries",
           "identity": "set_collection_timeseries"
         },
@@ -2673,7 +2674,7 @@
           "identity": "set_collection_ttl"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_collection_ttl",
           "identity": "set_collection_ttl"
         },
@@ -2712,7 +2713,7 @@
           "identity": "set_collection_ttl_after"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_collection_ttl_after",
           "identity": "set_collection_ttl_after"
         },
@@ -2751,7 +2752,7 @@
           "identity": "retain_timeseries"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "retain_timeseries",
           "identity": "retain_timeseries"
         },
@@ -2785,7 +2786,7 @@
           "identity": "backfill_collection_ttl"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "backfill_collection_ttl",
           "identity": "backfill_collection_ttl"
         },
@@ -2824,7 +2825,7 @@
           "identity": "get_collection_ttl"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_collection_ttl",
           "identity": "get_collection_ttl"
         },
@@ -2863,7 +2864,7 @@
           "identity": "set_collection_events"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_collection_events",
           "identity": "set_collection_events"
         },
@@ -2902,7 +2903,7 @@
           "identity": "get_collection_events"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_collection_events",
           "identity": "get_collection_events"
         },
@@ -2940,7 +2941,7 @@
           "identity": "get_collection_metrics"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_collection_metrics",
           "identity": "get_collection_metrics"
         },
@@ -2973,7 +2974,7 @@
           "identity": "create_stream"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_stream",
           "identity": "create_stream"
         },
@@ -3011,7 +3012,7 @@
           "identity": "drop_stream"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_stream",
           "identity": "drop_stream"
         }
@@ -3038,7 +3039,7 @@
           "identity": "get_stream"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_stream",
           "identity": "get_stream"
         }
@@ -3066,7 +3067,7 @@
           "identity": "list_streams"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_streams",
           "identity": "list_streams"
         },
@@ -3099,7 +3100,7 @@
           "identity": "create_stream_group"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_stream_group",
           "identity": "create_stream_group"
         },
@@ -3131,7 +3132,7 @@
           "identity": "reset_stream_group"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "reset_stream_group",
           "identity": "reset_stream_group"
         }
@@ -3158,7 +3159,7 @@
           "identity": "delete_stream_group"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "delete_stream_group",
           "identity": "delete_stream_group"
         }
@@ -3186,7 +3187,7 @@
           "identity": "stream_stats"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "stream_stats",
           "identity": "stream_stats"
         },
@@ -3224,7 +3225,7 @@
           "identity": "commit_stream_group"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "commit_stream_group",
           "identity": "commit_stream_group"
         },
@@ -3256,7 +3257,7 @@
           "identity": "claim_stream_group"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "claim_stream_group",
           "identity": "claim_stream_group"
         }
@@ -3283,7 +3284,7 @@
           "identity": "nack_stream_group"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "nack_stream_group",
           "identity": "nack_stream_group"
         }
@@ -3310,7 +3311,7 @@
           "identity": "stream_dead"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "stream_dead",
           "identity": "stream_dead"
         }
@@ -3337,7 +3338,7 @@
           "identity": "retry_stream_dead"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "retry_stream_dead",
           "identity": "retry_stream_dead"
         }
@@ -3365,7 +3366,7 @@
           "identity": "prune_stream"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "prune_stream",
           "identity": "prune_stream"
         },
@@ -3398,7 +3399,7 @@
           "identity": "drop_stream_dead"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_stream_dead",
           "identity": "drop_stream_dead"
         }
@@ -3448,7 +3449,7 @@
           "identity": "create_subscription"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_subscription",
           "identity": "create_subscription"
         },
@@ -3486,7 +3487,7 @@
           "identity": "renew_subscription"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "renew_subscription",
           "identity": "renew_subscription"
         },
@@ -3519,7 +3520,7 @@
           "identity": "delete_subscription"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "delete_subscription",
           "identity": "delete_subscription"
         },
@@ -3558,7 +3559,7 @@
           "identity": "list_subscriptions"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_subscriptions",
           "identity": "list_subscriptions"
         },
@@ -3596,7 +3597,7 @@
           "identity": "create_webhook"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_webhook",
           "identity": "create_webhook"
         }
@@ -3623,7 +3624,7 @@
           "identity": "delete_webhook"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "delete_webhook",
           "identity": "delete_webhook"
         }
@@ -3650,7 +3651,7 @@
           "identity": "list_webhooks"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_webhooks",
           "identity": "list_webhooks"
         }
@@ -3677,7 +3678,7 @@
           "identity": "list_webhook_deliveries"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_webhook_deliveries",
           "identity": "list_webhook_deliveries"
         }
@@ -3704,7 +3705,7 @@
           "identity": "retry_webhook_delivery"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "retry_webhook_delivery",
           "identity": "retry_webhook_delivery"
         }
@@ -3754,7 +3755,7 @@
           "identity": "list_collections"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_collections",
           "identity": "list_collections"
         },
@@ -3792,7 +3793,7 @@
           "identity": "database_stats"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "database_stats",
           "identity": "database_stats"
         },
@@ -3825,7 +3826,7 @@
           "identity": "get_quota"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "get_quota",
           "identity": "get_quota"
         },
@@ -3864,7 +3865,7 @@
           "identity": "set_quota"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "set_quota",
           "identity": "set_quota"
         },
@@ -3904,7 +3905,7 @@
           "identity": "create_collection"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_collection",
           "identity": "create_collection"
         },
@@ -3948,7 +3949,7 @@
           "identity": "drop_collection"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_collection",
           "identity": "drop_collection"
         },
@@ -3981,7 +3982,7 @@
           "identity": "list_databases"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "list_databases",
           "identity": "list_databases"
         },
@@ -4020,7 +4021,7 @@
           "identity": "create_database"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "create_database",
           "identity": "create_database"
         },
@@ -4059,7 +4060,7 @@
           "identity": "drop_database"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "drop_database",
           "identity": "drop_database"
         },
@@ -4098,7 +4099,7 @@
           "identity": "sync"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "sync",
           "identity": "sync"
         },
@@ -4137,7 +4138,7 @@
           "identity": "map_info"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "map_info",
           "identity": "map_info"
         },
@@ -4176,7 +4177,7 @@
           "identity": "resize_map"
         },
         {
-          "doc": "docs/api.md",
+          "doc": "nonodb-daemon/src/protocol.rs",
           "ref": "resize_map",
           "identity": "resize_map"
         },
@@ -4944,7 +4945,9 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "listCollections",
-          "identity": "wire:listCollections"
+          "identity": "wire:listCollections",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "listCollections"
         }
       ],
       "aliases": [
@@ -4972,12 +4975,16 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "create",
-          "identity": "wire:create"
+          "identity": "wire:create",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "create, drop"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "drop",
-          "identity": "wire:drop"
+          "identity": "wire:drop",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "create, drop"
         }
       ],
       "aliases": [
@@ -5006,17 +5013,23 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "find",
-          "identity": "wire:find"
+          "identity": "wire:find",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "find, getMore, killCursors"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "getMore",
-          "identity": "wire:getMore"
+          "identity": "wire:getMore",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "find, getMore, killCursors"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "killCursors",
-          "identity": "wire:killCursors"
+          "identity": "wire:killCursors",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "find, getMore, killCursors"
         }
       ],
       "aliases": [
@@ -5046,22 +5059,30 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "insert",
-          "identity": "wire:insert"
+          "identity": "wire:insert",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "insert, update, delete, findAndModify"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "update",
-          "identity": "wire:update"
+          "identity": "wire:update",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "insert, update, delete, findAndModify"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "delete",
-          "identity": "wire:delete"
+          "identity": "wire:delete",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "insert, update, delete, findAndModify"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "findAndModify",
-          "identity": "wire:findAndModify"
+          "identity": "wire:findAndModify",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "insert, update, delete, findAndModify"
         }
       ],
       "aliases": [
@@ -5092,17 +5113,23 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "count",
-          "identity": "wire:count"
+          "identity": "wire:count",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "count, distinct, aggregate"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "distinct",
-          "identity": "wire:distinct"
+          "identity": "wire:distinct",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "count, distinct, aggregate"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "aggregate",
-          "identity": "wire:aggregate"
+          "identity": "wire:aggregate",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "count, distinct, aggregate"
         }
       ],
       "aliases": [
@@ -5132,17 +5159,23 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "createIndexes",
-          "identity": "wire:createIndexes"
+          "identity": "wire:createIndexes",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "createIndexes, listIndexes, dropIndexes"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "listIndexes",
-          "identity": "wire:listIndexes"
+          "identity": "wire:listIndexes",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "createIndexes, listIndexes, dropIndexes"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "dropIndexes",
-          "identity": "wire:dropIndexes"
+          "identity": "wire:dropIndexes",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "createIndexes, listIndexes, dropIndexes"
         }
       ],
       "aliases": [
@@ -5172,17 +5205,23 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "hello",
-          "identity": "wire:hello"
+          "identity": "wire:hello",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "hello, buildInfo, getParameter"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "buildInfo",
-          "identity": "wire:buildInfo"
+          "identity": "wire:buildInfo",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "hello, buildInfo, getParameter"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "getParameter",
-          "identity": "wire:getParameter"
+          "identity": "wire:getParameter",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "hello, buildInfo, getParameter"
         }
       ],
       "aliases": [
@@ -5212,17 +5251,23 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "listDatabases",
-          "identity": "wire:listDatabases"
+          "identity": "wire:listDatabases",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "listDatabases, dbStats, collStats"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "dbStats",
-          "identity": "wire:dbStats"
+          "identity": "wire:dbStats",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "listDatabases, dbStats, collStats"
         },
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "collStats",
-          "identity": "wire:collStats"
+          "identity": "wire:collStats",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "listDatabases, dbStats, collStats"
         }
       ],
       "aliases": [
@@ -5252,7 +5297,9 @@
         {
           "doc": "docs/mongodb-compatibility.md",
           "ref": "commitTransaction",
-          "identity": "wire:commitTransaction"
+          "identity": "wire:commitTransaction",
+          "validated_in": "docs/appendix-b-matrix.json",
+          "validated_identity": "Cross-shard transactions"
         }
       ],
       "aliases": [
@@ -5280,8 +5327,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-001",
-          "identity": "gui:Connect / profile / server info"
+          "ref": "Connect / profile / server info",
+          "identity": "gui:Connect / profile / server info",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5309,8 +5357,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-002",
-          "identity": "gui:Dashboard"
+          "ref": "Dashboard",
+          "identity": "gui:Dashboard",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5338,8 +5387,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-003",
-          "identity": "gui:Storage"
+          "ref": "Storage",
+          "identity": "gui:Storage",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5367,8 +5417,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-004",
-          "identity": "gui:Playground SQL"
+          "ref": "Playground SQL",
+          "identity": "gui:Playground SQL",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5396,8 +5447,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-005",
-          "identity": "gui:Playground JSON"
+          "ref": "Playground JSON",
+          "identity": "gui:Playground JSON",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5425,8 +5477,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-006",
-          "identity": "gui:Database settings"
+          "ref": "Database settings",
+          "identity": "gui:Database settings",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5454,8 +5507,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-007",
-          "identity": "gui:Database export/import"
+          "ref": "Database export/import",
+          "identity": "gui:Database export/import",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5483,8 +5537,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-008",
-          "identity": "gui:Backups"
+          "ref": "Backups",
+          "identity": "gui:Backups",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5512,8 +5567,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-009",
-          "identity": "gui:Import"
+          "ref": "Import",
+          "identity": "gui:Import",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5541,8 +5597,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-010",
-          "identity": "gui:Eventing"
+          "ref": "Eventing",
+          "identity": "gui:Eventing",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5570,8 +5627,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-011",
-          "identity": "gui:Streams"
+          "ref": "Streams",
+          "identity": "gui:Streams",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5599,8 +5657,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-012",
-          "identity": "gui:Graph"
+          "ref": "Graph",
+          "identity": "gui:Graph",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5628,8 +5687,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-013",
-          "identity": "gui:Replication"
+          "ref": "Replication",
+          "identity": "gui:Replication",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5657,8 +5717,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-014",
-          "identity": "gui:Cluster"
+          "ref": "Cluster",
+          "identity": "gui:Cluster",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5686,8 +5747,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-015",
-          "identity": "gui:Network"
+          "ref": "Network",
+          "identity": "gui:Network",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5715,8 +5777,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-016",
-          "identity": "gui:Authorization"
+          "ref": "Authorization",
+          "identity": "gui:Authorization",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5744,8 +5807,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-017",
-          "identity": "gui:Sidebar / collection list / command palette"
+          "ref": "Sidebar / collection list / command palette",
+          "identity": "gui:Sidebar / collection list / command palette",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5773,8 +5837,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-018",
-          "identity": "gui:New collection modal"
+          "ref": "New collection modal",
+          "identity": "gui:New collection modal",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5802,8 +5867,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-019",
-          "identity": "gui:Collection Documents"
+          "ref": "Collection Documents",
+          "identity": "gui:Collection Documents",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5831,8 +5897,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-020",
-          "identity": "gui:Collection Indexes"
+          "ref": "Collection Indexes",
+          "identity": "gui:Collection Indexes",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5860,8 +5927,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-021",
-          "identity": "gui:Collection Changes"
+          "ref": "Collection Changes",
+          "identity": "gui:Collection Changes",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5889,8 +5957,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-022",
-          "identity": "gui:Collection Search"
+          "ref": "Collection Search",
+          "identity": "gui:Collection Search",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5918,8 +5987,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-023",
-          "identity": "gui:Collection Aggregate"
+          "ref": "Collection Aggregate",
+          "identity": "gui:Collection Aggregate",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5947,8 +6017,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-024",
-          "identity": "gui:Collection Schema"
+          "ref": "Collection Schema",
+          "identity": "gui:Collection Schema",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -5976,8 +6047,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-025",
-          "identity": "gui:Collection Metrics"
+          "ref": "Collection Metrics",
+          "identity": "gui:Collection Metrics",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -6005,8 +6077,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-026",
-          "identity": "gui:Collection Settings"
+          "ref": "Collection Settings",
+          "identity": "gui:Collection Settings",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -6034,8 +6107,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-027",
-          "identity": "gui:Collection History"
+          "ref": "Collection History",
+          "identity": "gui:Collection History",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -6063,8 +6137,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-028",
-          "identity": "gui:Collection Export JSON/CSV"
+          "ref": "Collection Export JSON/CSV",
+          "identity": "gui:Collection Export JSON/CSV",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -6092,8 +6167,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-029",
-          "identity": "gui:Collection Import JSON/NDJSON/CSV"
+          "ref": "Collection Import JSON/NDJSON/CSV",
+          "identity": "gui:Collection Import JSON/NDJSON/CSV",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -6121,8 +6197,9 @@
         },
         {
           "doc": "docs/gui.md",
-          "ref": "matrix s14-030",
-          "identity": "gui:Bulk delete / bulk set field"
+          "ref": "Bulk delete / bulk set field",
+          "identity": "gui:Bulk delete / bulk set field",
+          "validated_in": "docs/appendix-b-matrix.json"
         }
       ],
       "aliases": [
@@ -7465,10 +7542,10 @@
       "case_definition_sha256": "4cdf0e96471be5e7dcd8050cf76a9dd14e9a3963b151f8843a46a442c69add24"
     },
     {
-      "id": "x-vault-insert-one",
+      "id": "x-vault-insert",
       "kind": "operation",
       "section": null,
-      "name": "vault:insert_one",
+      "name": "vault:insert",
       "matrix_id": null,
       "surfaces": [
         "vault"
@@ -7476,18 +7553,18 @@
       "sources": [
         {
           "doc": "docs/vault.md",
-          "ref": "insert_one",
-          "identity": "vault:insert_one"
+          "ref": "insert",
+          "identity": "vault:insert"
         }
       ],
       "aliases": [
-        "vault:insert_one"
+        "vault:insert"
       ],
       "capability": "vault",
       "preset_class": "unsupported-by-design",
       "preset_reason": "vault profile is out of scope for the sharded path (Decision log 2026-12-06); owned by T5",
       "preset_owner": "T5",
-      "case_definition_sha256": "2af60b6956cb2089e9f2223116348baa001394f547ea1518f41b628dd62b4ad8"
+      "case_definition_sha256": "201cd293636e23781d916af227b0280c53735d7997b1ab5c6b8c7c7c30257c7f"
     },
     {
       "id": "x-vault-ttl",

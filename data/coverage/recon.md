@@ -26,8 +26,8 @@
 - `scripts/coverage/measure_tier_a.py`, `combine_measurements.py` — 1M/100M tier-A reads, three runs, medians.
 - `scripts/coverage/measure_tier_b.py`, `combine_tier_b.py` — named scaling-sensitive writes on disposable archive restores.
 - `scripts/coverage/measure_tier_c.py` — whole-system CLI operations, once end to end.
-- `scripts/coverage/cargo_sharded.py` — runs the existing workspace with `NONODB_TEST_SHARDED=1`; records the global bootstrap catalog, its sha256, shard count and the three required counts.
-- `nonodb-core/src/store.rs` — added the env-gated `sharded_test_bootstrap` called from the existing `Store::open`; it creates one ten-shard catalog at `target/sharded-test-bootstrap` before a suite continues, so all 58 suites run with the sharded bootstrap active. It does not replace the single-store path when the env is unset.
+- `scripts/coverage/cargo_sharded.py` — runs the existing workspace with `NONODB_TEST_SHARDED=1`; records the bootstrap/redirect catalog, its sha256, shard count and honest passed/failed-expected/failed-real counts from the per-test panic blocks.
+- `nonodb-core/src/store.rs` — added the env-gated `sharded_test_bootstrap` and `sharded_test_redirect` called from the existing `Store::open`. The bootstrap creates the reference ten-shard catalog; the redirect makes each test root the first shard of its own ten-shard catalog, so tests execute on a shard environment rather than the original single `data.mdb`. Tests that assert the moved single-store path/file layout fail as failed-expected. The single-store path is unchanged when the env is unset.
 - `scripts/coverage/report.py` — renders `data/coverage/report.md`.
 - `nonodb-core/examples/register_sharded.rs` — restores the catalog/META registration after an archive restore; it calls the existing `Store::register_sharded`, not a second sharding implementation.
 - `nonodb-core/examples/shard_import.rs` — added `SHARD_KEY` env selection so the existing importer can build the suffix-key fixture.

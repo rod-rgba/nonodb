@@ -130,12 +130,12 @@ def main() -> None:
         "",
         "### Tier B - named scaling-sensitive writes, disposable restores",
         "",
-        "| operation | 1M ms | 100M ms | ratio | budget | verdict | owner / reason |",
+        "| operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |",
         "|---|---:|---:|---:|---:|---|---|",
     ]
     for row in b["table"]:
-        one = f"{row['1m_ms']:.3f}" if row.get("1m_ms") is not None else "n/a"
-        hundred = f"{row['100m_ms']:.3f}" if row.get("100m_ms") is not None else "not measured"
+        one = f"{row['1m_p50_ms']:.3f} / {row['1m_p95_ms']:.3f}" if row.get("1m_p50_ms") is not None else "n/a"
+        hundred = f"{row['100m_p50_ms']:.3f} / {row['100m_p95_ms']:.3f}" if row.get("100m_p50_ms") is not None else "not measured"
         ratio = f"{row['ratio']:.3f}x" if row.get("ratio") is not None else "n/a"
         reason = row.get("reason", "")
         lines.append(f"| `{row['op']}` | {one} | {hundred} | {ratio} | 3.00x | **{row['verdict']}** | {(row.get('owner') or '') + (' - ' + reason if reason else '')} |")

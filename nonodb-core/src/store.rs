@@ -360,6 +360,80 @@ pub fn compact_data_dir(data: &Path) -> Result<CompactReport> {
     })
 }
 
+fn sharded_test_redirect(path: &Path) -> Result<Option<std::path::PathBuf>> {
+    if std::env::var("NONODB_TEST_SHARDED").ok().as_deref() != Some("1") {
+        return Ok(None);
+    }
+    // Never redirect a path that already belongs to a sharded collection:
+    // its parent (or a close ancestor) owns a catalog and those stores are the
+    // real shard environments created by ShardedCollection::create/open.
+    let mut ancestor = path.parent();
+    for _ in 0..4 {
+        if let Some(dir) = ancestor {
+            if dir.join("catalog.json").is_file() {
+                return Ok(None);
+            }
+            ancestor = dir.parent();
+        } else {
+            break;
+        }
+    }
+    if path.components().any(|component| {
+        let text = component.as_os_str().to_string_lossy();
+        text == "sharded-test-bootstrap" || text.starts_with("shard-")
+    }) {
+        return Ok(None);
+    }
+    if path.join("data.mdb").is_file()
+        || path.join("catalog.json").is_file()
+        || path.join("docs").join("catalog.json").is_file()
+        || path
+            .join("default")
+            .join("docs")
+            .join("catalog.json")
+            .is_file()
+        || path.join("default").join("catalog.json").is_file()
+    {
+        return Ok(None);
+    }
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut hasher);
+    let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("target")
+        .join("sharded-test-bootstrap")
+        .join("roots")
+        .join(format!("{:016x}", hasher.finish()));
+    std::fs::create_dir_all(&base)?;
+    let catalog = base.join("catalog.json");
+    if !catalog.is_file() {
+        let shards: Vec<serde_json::Value> = (0..10)
+            .map(|id| serde_json::json!({"id": id, "path": format!("shard-{id:04}")}))
+            .collect();
+        let payload = serde_json::json!({
+            "version": 2,
+            "schema": 2,
+            "name": "docs",
+            "collection": "docs",
+            "profile": "columnar",
+            "settings": {
+                "bucket_max_docs": 512,
+                "bucket_max_bytes": 524288,
+                "compression": "balanced",
+                "storage": "segment"
+            },
+            "map_size": 16 * 1024 * 1024,
+            "key": "hash",
+            "shards": shards
+        });
+        std::fs::write(&catalog, serde_json::to_vec_pretty(&payload)?)?;
+    }
+    // Every test root is isolated; the test store is the first shard of its
+    // own ten-shard catalog, not the single-store database at the original path.
+    Ok(Some(base.join("shard-0000")))
+}
+
 fn sharded_test_bootstrap(_root: &Path) -> Result<()> {
     if std::env::var("NONODB_TEST_SHARDED").ok().as_deref() != Some("1") {
         return Ok(());
@@ -437,7 +511,9 @@ impl Store {
                 "map size must be at least one page ({PAGE_SIZE} bytes)"
             )));
         }
-        let path = path.as_ref();
+        let original = path.as_ref();
+        let redirected = sharded_test_redirect(original)?;
+        let path = redirected.as_deref().unwrap_or(original);
         std::fs::create_dir_all(path)?;
         recover_interrupted_compaction(path)?;
 

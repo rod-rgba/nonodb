@@ -1,8 +1,8 @@
 {
-  "exit_code": 0,
+  "exit_code": 101,
   "suites": 58,
-  "passed": 828,
-  "failed_expected": 0,
+  "passed": 798,
+  "failed_expected": 30,
   "failed_real": 0,
   "total": 828
 }

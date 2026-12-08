@@ -22,7 +22,9 @@
             ]
           ],
           "limit": 5000
-        }
+        },
+        "single_sha256": "07145774ec1a2f3adb6cad9f901368a85dab15ba8e35953346d930f78719331c",
+        "sharded_sha256": "07145774ec1a2f3adb6cad9f901368a85dab15ba8e35953346d930f78719331c"
       }
     },
     "s01-004": {
@@ -34,7 +36,9 @@
           "filter": {
             "_id": "d0000100"
           }
-        }
+        },
+        "single_sha256": "d28cf5f8ddd524a7714d39311bf1e3fc47b5d0e9dc629516d2455cd1c6a301fa",
+        "sharded_sha256": "d28cf5f8ddd524a7714d39311bf1e3fc47b5d0e9dc629516d2455cd1c6a301fa"
       }
     },
     "s01-008": {
@@ -46,7 +50,9 @@
           "filter": {
             "status": "paid"
           }
-        }
+        },
+        "single_sha256": "70ef3b84e78bbbc7ba44f92bedc1713f1d8f82df055a4c70eae51da08ddb9c0c",
+        "sharded_sha256": "70ef3b84e78bbbc7ba44f92bedc1713f1d8f82df055a4c70eae51da08ddb9c0c"
       }
     },
     "s01-001": {
@@ -56,9 +62,11 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-1268959-1796689414612"
+            "_id": "mut-insert-2076688-1796714387604"
           }
-        }
+        },
+        "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
+        "sharded_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d"
       }
     },
     "s01-002": {
@@ -70,12 +78,14 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-1268959-1796689414612-1",
-                "mut-many-1268959-1796689414612-2"
+                "mut-many-2076688-1796714387604-1",
+                "mut-many-2076688-1796714387604-2"
               ]
             }
           }
-        }
+        },
+        "single_sha256": "de5f261a5751f375b6494464ef891ec02360386b04f28dc2a205be05e4d8c282",
+        "sharded_sha256": "de5f261a5751f375b6494464ef891ec02360386b04f28dc2a205be05e4d8c282"
       }
     },
     "s01-005": {
@@ -87,7 +97,9 @@
           "filter": {
             "_id": "d0000200"
           }
-        }
+        },
+        "single_sha256": "74ba0b28004af72c31726ede8aa9d2c0270249b2f41366d9dbd947ab5aa7878c",
+        "sharded_sha256": "74ba0b28004af72c31726ede8aa9d2c0270249b2f41366d9dbd947ab5aa7878c"
       }
     },
     "s01-007": {
@@ -99,7 +111,9 @@
           "filter": {
             "_id": "d0000201"
           }
-        }
+        },
+        "single_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "sharded_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       }
     },
     "s01-006": {
@@ -127,7 +141,9 @@
             "d0000002",
             "missing"
           ]
-        }
+        },
+        "single_sha256": "a61b1031993830e0d116e1934fdd48ba5ed073c72e146013c4231d7b17ffedcc",
+        "sharded_sha256": "a61b1031993830e0d116e1934fdd48ba5ed073c72e146013c4231d7b17ffedcc"
       }
     },
     "s02-002": {
@@ -213,7 +229,9 @@
               }
             }
           ]
-        }
+        },
+        "single_sha256": "3782d8246024fd427189179c7a331e061618c43769fabe7adc97913902151939",
+        "sharded_sha256": "cde5533c1e473dff5867488fc9be33010306c3ecc8a253d3176bbc19f1cb9101"
       }
     },
     "s04-004": {
@@ -222,7 +240,9 @@
         "mode": "parity",
         "payload": {
           "op": "list_indexes"
-        }
+        },
+        "single_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b",
+        "sharded_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b"
       }
     },
     "s04-001": {
@@ -231,7 +251,9 @@
         "mode": "parity",
         "payload": {
           "op": "list_indexes"
-        }
+        },
+        "single_sha256": "4e787b5d090ee344254b3284f8c9a44197debe74f7e12b13dd3a48b97b5c06f2",
+        "sharded_sha256": "4e787b5d090ee344254b3284f8c9a44197debe74f7e12b13dd3a48b97b5c06f2"
       }
     },
     "s04-002": {
@@ -240,7 +262,9 @@
         "mode": "parity",
         "payload": {
           "op": "list_indexes"
-        }
+        },
+        "single_sha256": "f66ee5d92a218b8658c6afb2135a2b84fce0d0f36cb7735c1269d3bfbc04b27b",
+        "sharded_sha256": "f66ee5d92a218b8658c6afb2135a2b84fce0d0f36cb7735c1269d3bfbc04b27b"
       }
     },
     "s04-021": {
@@ -257,7 +281,9 @@
         "mode": "parity",
         "payload": {
           "op": "list_indexes"
-        }
+        },
+        "single_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b",
+        "sharded_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b"
       }
     },
     "s10-001": {
@@ -601,91 +627,176 @@
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/status"
+        "path": "/v1/replication/status",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-002": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/changes"
+        "path": "/v1/replication/changes",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-003": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/snapshot"
+        "path": "/v1/replication/snapshot",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-004": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/snapshot-sidecar"
+        "path": "/v1/replication/snapshot-sidecar",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-005": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/prune"
+        "path": "/v1/replication/prune",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-006": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/acks"
+        "path": "/v1/replication/acks",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-007": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/primary"
+        "path": "/v1/replication/primary",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-008": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/pause"
+        "path": "/v1/replication/pause",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-009": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/pair"
+        "path": "/v1/replication/pair",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-010": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/status"
+        "path": "/v1/replication/status",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-011": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/status"
+        "path": "/v1/replication/status",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s12-012": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/status"
+        "path": "/v1/replication/status",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s13-001": {
       "status": "pass",
       "evidence": {
         "mode": "mongo_expected_error",
-        "command": "listCollections"
+        "command": "listCollections",
+        "message": "sharded: listCollections not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listCollections not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-002": {
@@ -695,14 +806,16 @@
         "commands": [
           "create",
           "drop"
-        ]
+        ],
+        "message": "sharded: create not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: create not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-003": {
       "status": "pass",
       "evidence": {
         "mode": "mongo_expected_error",
-        "command": "find"
+        "command": "find",
+        "message": "sharded: find not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: find not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-004": {
@@ -714,7 +827,8 @@
           "update",
           "delete",
           "findAndModify"
-        ]
+        ],
+        "message": "sharded: insert not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: insert not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-005": {
@@ -725,7 +839,8 @@
           "count",
           "distinct",
           "aggregate"
-        ]
+        ],
+        "message": "sharded: aggregate not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: aggregate not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-006": {
@@ -736,7 +851,8 @@
           "createIndexes",
           "listIndexes",
           "dropIndexes"
-        ]
+        ],
+        "message": "sharded: createIndexes not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: createIndexes not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-007": {
@@ -758,14 +874,16 @@
           "listDatabases",
           "dbStats",
           "collStats"
-        ]
+        ],
+        "message": "sharded: listDatabases not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: listDatabases not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s13-009": {
       "status": "pass",
       "evidence": {
         "mode": "mongo_expected_error",
-        "command": "commitTransaction"
+        "command": "commitTransaction",
+        "message": "sharded: commitTransaction not supported, full error: {'ok': 0.0, 'errmsg': 'sharded: commitTransaction not supported', 'code': 1, 'codeName': 'InternalError'}"
       }
     },
     "s14-001": {
@@ -796,7 +914,8 @@
       "evidence": {
         "mode": "http_exec_expected_error",
         "path": "/v1/exec",
-        "op": "sql"
+        "op": "sql",
+        "message": "sharded: sql not supported (sql_without_shard_key)"
       }
     },
     "s14-005": {
@@ -808,7 +927,9 @@
           "filter": {
             "_id": "d0000001"
           }
-        }
+        },
+        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
+        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       }
     },
     "s14-006": {
@@ -823,21 +944,42 @@
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/import"
+        "path": "/v1/import",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: import not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s14-008": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/backups"
+        "path": "/v1/backups",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: backup not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s14-009": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/import"
+        "path": "/v1/import",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: import not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s14-010": {
@@ -845,7 +987,8 @@
       "evidence": {
         "mode": "http_exec_expected_error",
         "path": "/v1/exec",
-        "op": "get_collection_events"
+        "op": "get_collection_events",
+        "message": "sharded: get_collection_events not supported (no_global_sequence)"
       }
     },
     "s14-011": {
@@ -861,21 +1004,36 @@
       "evidence": {
         "mode": "http_exec_expected_error",
         "path": "/v1/exec",
-        "op": "get_graph"
+        "op": "get_graph",
+        "message": "sharded: get_graph not supported (cross_shard_traversal)"
       }
     },
     "s14-013": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/status"
+        "path": "/v1/replication/status",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s14-014": {
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/replication/status"
+        "path": "/v1/replication/status",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: replication not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s14-015": {
@@ -916,7 +1074,9 @@
           "filter": {
             "_id": "d0000003"
           }
-        }
+        },
+        "single_sha256": "780a1b5e2fd156632f5153242fc1889b15b35601cc4730709469ac1de5b1f55d",
+        "sharded_sha256": "780a1b5e2fd156632f5153242fc1889b15b35601cc4730709469ac1de5b1f55d"
       }
     },
     "s14-020": {
@@ -925,7 +1085,9 @@
         "mode": "parity",
         "payload": {
           "op": "list_indexes"
-        }
+        },
+        "single_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b",
+        "sharded_sha256": "caba1a9baf09ec2899de0d7927fd200373b4e13f8cd8209af561a614f3a69c1b"
       }
     },
     "s14-021": {
@@ -933,7 +1095,8 @@
       "evidence": {
         "mode": "http_exec_expected_error",
         "path": "/v1/exec",
-        "op": "get_collection_events"
+        "op": "get_collection_events",
+        "message": "sharded: get_collection_events not supported (no_global_sequence)"
       }
     },
     "s14-022": {
@@ -941,7 +1104,8 @@
       "evidence": {
         "mode": "http_exec_expected_error",
         "path": "/v1/exec",
-        "op": "search"
+        "op": "search",
+        "message": "sharded: search not supported (merge_or_recall_semantics_undefined)"
       }
     },
     "s14-023": {
@@ -965,7 +1129,9 @@
               }
             }
           ]
-        }
+        },
+        "single_sha256": "d3110399419574b5022fb98bb9a860e580f60e93b9af6ae8c41662d005bbc05f",
+        "sharded_sha256": "ac400518365da3721f5296f37ce1ceb51f7811de6de08f4af674a124df38e626"
       }
     },
     "s14-024": {
@@ -1015,7 +1181,14 @@
       "status": "pass",
       "evidence": {
         "mode": "http_expected_error",
-        "path": "/v1/import"
+        "path": "/v1/import",
+        "body": {
+          "error": {
+            "code": "unsupported_operation",
+            "message": "sharded: import not supported (database contains sharded collections)"
+          },
+          "ok": false
+        }
       }
     },
     "s14-030": {

@@ -20,19 +20,28 @@ for name in runs[0]["ms"]:
         "max": max(values) if values else None,
         "runs": values,
     }
+def pct(values, p):
+    if not values:
+        return None
+    ordered = sorted(values)
+    return round(ordered[min(len(ordered) - 1, int(len(ordered) * p))], 3)
+
+
 table = []
 for name in names:
     a = one["sizes"]["1m"]["medians"][name]["median"]
     b = medians[name]["median"]
+    a_values = one["sizes"]["1m"]["medians"][name]["runs"]
+    b_values = medians[name]["runs"]
     if a is None or b is None:
         reason = next(
             (run.get("not_measured", {}).get(name) for run in runs if run.get("not_measured", {}).get(name)),
             "missing 100M measurement",
         )
-        table.append({"op": name, "1m_ms": a, "100m_ms": b, "ratio": None, "budget": 3.0, "verdict": "FAIL", "owner": "T19d", "reason": reason})
+        table.append({"op": name, "1m_ms": a, "100m_ms": b, "1m_p50_ms": pct(a_values, 0.50), "1m_p95_ms": pct(a_values, 0.95), "100m_p50_ms": pct(b_values, 0.50), "100m_p95_ms": pct(b_values, 0.95), "ratio": None, "budget": 3.0, "verdict": "FAIL", "owner": "T19d", "reason": reason})
         continue
     ratio = round(b / max(a, 0.001), 3)
-    row = {"op": name, "1m_ms": a, "100m_ms": b, "ratio": ratio, "budget": 3.0, "verdict": "PASS" if ratio <= 3.0 else "FAIL"}
+    row = {"op": name, "1m_ms": a, "100m_ms": b, "1m_p50_ms": pct(a_values, 0.50), "1m_p95_ms": pct(a_values, 0.95), "100m_p50_ms": pct(b_values, 0.50), "100m_p95_ms": pct(b_values, 0.95), "ratio": ratio, "budget": 3.0, "verdict": "PASS" if ratio <= 3.0 else "FAIL"}
     if row["verdict"] == "FAIL":
         row["owner"] = "T19d"
         row["reason"] = f"ratio {ratio:.3f}x exceeds the 3.00x contract budget; write scaling is owned by T19d"

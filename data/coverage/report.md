@@ -7,7 +7,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 ## Frozen oracle and shape
 
 - Golden: `data/golden/appendix-b-single.json` sha256 `f26033aef2c242cdfd20cae6c7cb0f66f7d8704709ffa0096642a73724ae89a1`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **183** operations (sections 1-14).
-- Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `be94b9c5b5055bf6d38263e996f410996a5159e29fec7ca8cc60d4c2a87f5d18`.
+- Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `8d4aeb0e773f8555e591113f3cd829910926c0d3db5229ab70f662531a2126cb`.
 - 1M fixture: `data/comparable-1m` manifest sha256 `3db693f6188a775be8a0dcb0d6c6314d969fcdef6a20d6b4579ff97e9f25dc3d`, 1000000 documents, 10 shards, key `suffix`, storage `segment (legacy implicit)`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.
 - The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.
@@ -36,45 +36,45 @@ Pass operations: **60** in the matrix (Tier A **40**, Tier B **20**), plus **7**
 
 | operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |
 |---|---:|---:|---:|---:|---|---|
-| `point_read` | 0.911 / 1.326 | 0.870 / 1.178 | 0.955x | 1.50x | **PASS** |  |
-| `find_limit` | 240.810 / 296.299 | 21.602 / 28.603 | 0.090x | 3.00x | **PASS** |  |
-| `find_filter_sort` | 626.119 / 661.889 | 19.650 / 25.759 | 0.031x | 3.00x | **PASS** |  |
-| `count` | 0.767 / 1.230 | 0.776 / 1.146 | 1.012x | 3.00x | **PASS** |  |
-| `aggregate_group` | 2.295 / 2.766 | timeout | n/a | 3.00x | **FAIL** | T7 - timeout: request timed out |
-| `lookup` | 1.675 / 2.168 | 38.044 / 59.269 | 22.714x | 3.00x | **FAIL** | T19d - ratio 22.714x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `explain_lookup` | 0.905 / 1.074 | 4.581 / 17.559 | 5.063x | 3.00x | **FAIL** | T19d - ratio 5.063x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `index_status` | 0.831 / 1.028 | 4.133 / 15.002 | 4.975x | 3.00x | **FAIL** | T19d - ratio 4.975x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `metrics` | 0.919 / 1.353 | 3.521 / 11.864 | 3.830x | 3.00x | **FAIL** | T19d - ratio 3.830x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `columnar` | 0.872 / 1.040 | 4.986 / 24.031 | 5.716x | 3.00x | **FAIL** | T19d - ratio 5.716x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `describe` | 0.757 / 0.962 | 1.322 / 9.480 | 1.745x | 3.00x | **PASS** |  |
-| `ttl` | 0.772 / 0.976 | 3.665 / 15.566 | 4.746x | 3.00x | **FAIL** | T19d - ratio 4.746x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `history` | 0.766 / 1.005 | 2.326 / 13.992 | 3.036x | 3.00x | **FAIL** | T19d - ratio 3.036x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `list_indexes` | 0.792 / 1.140 | 1.659 / 12.713 | 2.096x | 3.00x | **PASS** |  |
-| `find_one` | 236.866 / 319.121 | 96.802 / 161.425 | 0.409x | 3.00x | **PASS** |  |
-| `cursor_find_get_more` | 2589.871 / 2722.226 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: request timed out |
-| `list_databases` | 0.624 / 0.983 | 1.088 / 9.402 | 1.743x | 3.00x | **PASS** |  |
-| `get_collection_timeseries` | 0.768 / 0.958 | 2.604 / 16.171 | 3.389x | 3.00x | **FAIL** | T19d - ratio 3.389x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `get_collection_history` | 0.777 / 1.086 | 2.852 / 22.039 | 3.672x | 3.00x | **FAIL** | T19d - ratio 3.672x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `point_read` | 0.726 / 0.883 | 0.828 / 1.003 | 1.141x | 1.50x | **PASS** |  |
+| `find_limit` | 236.066 / 254.542 | 21.640 / 22.602 | 0.092x | 3.00x | **PASS** |  |
+| `find_filter_sort` | 598.363 / 628.517 | 16.930 / 19.856 | 0.028x | 3.00x | **PASS** |  |
+| `count` | 0.679 / 0.863 | 0.691 / 0.906 | 1.017x | 3.00x | **PASS** |  |
+| `aggregate_group` | 2.150 / 2.276 | timeout | n/a | 3.00x | **FAIL** | T7 - timeout: request timed out |
+| `lookup` | 1.567 / 1.668 | 21.363 / 48.783 | 13.634x | 3.00x | **FAIL** | T19d - ratio 13.634x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `explain_lookup` | 0.775 / 0.934 | 4.404 / 12.919 | 5.679x | 3.00x | **FAIL** | T19d - ratio 5.679x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `index_status` | 0.750 / 0.894 | 1.554 / 4.937 | 2.071x | 3.00x | **PASS** |  |
+| `metrics` | 0.822 / 1.129 | 4.638 / 16.730 | 5.641x | 3.00x | **FAIL** | T19d - ratio 5.641x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `columnar` | 0.862 / 1.099 | 3.009 / 11.065 | 3.490x | 3.00x | **FAIL** | T19d - ratio 3.490x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `describe` | 0.730 / 0.928 | 3.734 / 17.006 | 5.112x | 3.00x | **FAIL** | T19d - ratio 5.112x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `ttl` | 0.764 / 1.069 | 4.401 / 17.588 | 5.760x | 3.00x | **FAIL** | T19d - ratio 5.760x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `history` | 0.779 / 0.961 | 4.483 / 16.807 | 5.758x | 3.00x | **FAIL** | T19d - ratio 5.758x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `list_indexes` | 0.766 / 0.893 | 4.467 / 15.048 | 5.835x | 3.00x | **FAIL** | T19d - ratio 5.835x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `find_one` | 236.130 / 309.436 | 97.587 / 160.224 | 0.413x | 3.00x | **PASS** |  |
+| `cursor_find_get_more` | 2492.642 / 2700.360 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: request timed out |
+| `list_databases` | 0.569 / 0.683 | 8.197 / 26.885 | 14.417x | 3.00x | **FAIL** | T19d - ratio 14.417x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `get_collection_timeseries` | 0.755 / 0.994 | 11.343 / 28.834 | 15.015x | 3.00x | **FAIL** | T19d - ratio 15.015x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `get_collection_history` | 0.739 / 1.017 | 9.008 / 28.687 | 12.197x | 3.00x | **FAIL** | T19d - ratio 12.197x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
 | `get_collection_events` | n/a | timeout | n/a | 3.00x | **FAIL** | T19d - unsupported_operation: sharded: get_collection_events not supported (no_global_sequence) |
-| `http_healthz` | 0.474 / 0.629 | 1.133 / 7.221 | 2.393x | 3.00x | **PASS** |  |
-| `http_metrics` | 0.777 / 1.134 | 3.696 / 25.800 | 4.755x | 3.00x | **FAIL** | T19d - ratio 4.755x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `http_capabilities` | 0.585 / 0.863 | 1.896 / 19.471 | 3.238x | 3.00x | **FAIL** | T19d - ratio 3.238x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `http_server` | 0.504 / 0.738 | 0.819 / 4.539 | 1.626x | 3.00x | **PASS** |  |
-| `http_network` | 5.017 / 5.761 | 50.982 / 100.358 | 10.161x | 3.00x | **FAIL** | T19d - ratio 10.161x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `http_auth` | 0.516 / 0.689 | 2.084 / 16.261 | 4.042x | 3.00x | **FAIL** | T19d - ratio 4.042x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
-| `get_version` | 0.741 / 0.938 | 2.385 / 15.846 | 3.218x | 3.00x | **FAIL** | T19d - ratio 3.218x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `http_healthz` | 0.472 / 0.531 | 2.592 / 15.388 | 5.490x | 3.00x | **FAIL** | T19d - ratio 5.490x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `http_metrics` | 0.756 / 1.068 | 3.841 / 19.148 | 5.078x | 3.00x | **FAIL** | T19d - ratio 5.078x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `http_capabilities` | 0.557 / 0.726 | 1.534 / 5.926 | 2.754x | 3.00x | **PASS** |  |
+| `http_server` | 0.504 / 0.738 | 1.435 / 8.041 | 2.845x | 3.00x | **PASS** |  |
+| `http_network` | 4.775 / 5.123 | 54.899 / 92.419 | 11.497x | 3.00x | **FAIL** | T19d - ratio 11.497x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `http_auth` | 0.507 / 0.572 | 1.978 / 7.810 | 3.901x | 3.00x | **FAIL** | T19d - ratio 3.901x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
+| `get_version` | 0.779 / 1.050 | 2.975 / 8.190 | 3.818x | 3.00x | **FAIL** | T19d - ratio 3.818x exceeds the 3.00x contract budget; scaling of this operation is owned by T19d |
 | `wire_hello_buildInfo_getParameter` | 0.137 / 0.284 | 0.151 / 0.238 | 1.106x | 3.00x | **PASS** |  |
 
 ### Tier B - named scaling-sensitive writes, disposable restores
 
-| operation | 1M ms | 100M ms | ratio | budget | verdict | owner / reason |
+| operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |
 |---|---:|---:|---:|---:|---|---|
-| `insert_1000_total` | 846.386 | 768.604 | 0.908x | 3.00x | **PASS** |  |
-| `update_1000_total` | 1802.071 | 2140.802 | 1.188x | 3.00x | **PASS** |  |
-| `find_and_modify_200_total` | 359.194 | 553.146 | 1.540x | 3.00x | **PASS** |  |
-| `delete_1000_total` | 1755.720 | 2634.848 | 1.501x | 3.00x | **PASS** |  |
-| `create_index` | 4359.408 | not measured | n/a | 3.00x | **FAIL** | T19d - create_index attempt failed after 30.002s: timeout: request timed out |
-| `set_collection_ttl` | 12.350 | 12.077 | 0.978x | 3.00x | **PASS** |  |
+| `insert_1000_total` | 846.386 / 1022.332 | 768.604 / 1220.623 | 0.908x | 3.00x | **PASS** |  |
+| `update_1000_total` | 1802.071 / 1986.303 | 2140.802 / 2723.593 | 1.188x | 3.00x | **PASS** |  |
+| `find_and_modify_200_total` | 359.194 / 618.185 | 553.146 / 562.089 | 1.540x | 3.00x | **PASS** |  |
+| `delete_1000_total` | 1755.720 / 1805.911 | 2634.848 / 2678.106 | 1.501x | 3.00x | **PASS** |  |
+| `create_index` | 4359.408 / 4459.716 | not measured | n/a | 3.00x | **FAIL** | T19d - create_index attempt failed after 30.002s: timeout: request timed out |
+| `set_collection_ttl` | 12.350 / 25.586 | 12.077 / 12.642 | 0.978x | 3.00x | **PASS** |  |
 
 1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: 661s, 640s, 629s.
 

@@ -16,6 +16,7 @@ FILES = [
     "data/coverage/enumeration.json",
     "data/coverage/before.json",
     "data/coverage/after.json",
+    "data/coverage/after-harness.json",
     "data/coverage/measurements.json",
     "data/coverage/measure-wire.json",
     "data/coverage/tier-b.json",

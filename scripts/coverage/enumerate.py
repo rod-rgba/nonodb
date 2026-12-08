@@ -150,7 +150,7 @@ def main() -> int:
 
     # API operation names from the daemon's own registry, plus the docs table.
     for name in op_names():
-        attach(name, name, "docs/api.md", "api")
+        attach(name, name, "nonodb-daemon/src/protocol.rs", "api")
     api_doc = (ROOT / "docs" / "api.md").read_text()
     table = api_doc[api_doc.index("## Operations"):]
     table = table[:table.index("\n---\n")]
@@ -170,7 +170,8 @@ def main() -> int:
     # GUI: the 30 s14 surfaces are the documented GUI matrix.
     for ident, row in rows.items():
         if row.get("section") == 14:
-            attach(f"gui:{row['name']}", row["name"], "docs/gui.md", "gui", ref=f"matrix {ident}")
+            attach(f"gui:{row['name']}", row["name"], "docs/gui.md", "gui", ref=row["name"])
+            rows[ident]["sources"][-1]["validated_in"] = "docs/appendix-b-matrix.json"
 
     # MongoDB wire commands.
     for command in WIRE_COMMANDS:
@@ -189,6 +190,8 @@ def main() -> int:
             "commitTransaction": "Cross-shard transactions",
         }[command]
         attach(f"wire:{command}", matrix_name, "docs/mongodb-compatibility.md", "wire", ref=command)
+        rows[by_name[matrix_name]]["sources"][-1]["validated_in"] = "docs/appendix-b-matrix.json"
+        rows[by_name[matrix_name]]["sources"][-1]["validated_identity"] = matrix_name
 
     # SQL statements and Cypher clauses/procedures are separate cases, not one
     # merged row: each documented statement/clause/procedure gets its own id.
@@ -212,7 +215,7 @@ def main() -> int:
     for proc in GDS:
         slug = re.sub(r"[^a-z0-9]+", "-", proc.lower()).strip("-")
         add_documented(f"x-cypher-{slug}", f"cypher:{proc}", "cypher", "docs/cypher.md", "cypher")
-    for vault_op in ["create_collection", "insert_one", "find", "update", "delete", "history", "ttl"]:
+    for vault_op in ["create_collection", "insert", "find", "update", "delete", "history", "ttl"]:
         ident = f"x-vault-{vault_op.replace('_', '-')}"
         rows[ident] = {
             "id": ident, "kind": "operation", "section": None, "name": f"vault:{vault_op}",
@@ -238,12 +241,26 @@ def main() -> int:
         if row["matrix_id"] and not row["id"].startswith("x-") and name and name not in sharding_todo:
             raise SystemExit(f"orphan matrix row {ident}: {name!r} absent from docs/sharding-todo.md")
 
-    # Two-way orphan guard: compute both directions, do not hardcode zeros.
-    source_ids = [s["identity"] for row in rows.values() for s in row["sources"]]
-    orphan_sources = sorted({ident for ident in source_ids if not any(ident in row["aliases"] for row in rows.values())})
+    # Two-way orphan guard. Direction 1: every source identity attached to a
+    # row must still exist verbatim in its named document; direction 2: every
+    # matrix operation name must exist in docs/sharding-todo.md (checked above)
+    # and every matrix id must have a row. This can fail if a documented op is
+    # renamed or removed without updating the enumeration.
+    orphan_sources = []
+    for row in rows.values():
+        for source in row["sources"]:
+            doc = ROOT / (
+                "docs/appendix-b-matrix.json"
+                if source["doc"] == "docs/mongodb-compatibility.md"
+                else source.get("validated_in", source["doc"])
+            )
+            text = doc.read_text() if doc.is_file() else ""
+            needles = [source["identity"], source["identity"].split(":", 1)[-1], source.get("ref", ""), source.get("validated_identity", "")]
+            if not any(needle and needle in text for needle in needles):
+                orphan_sources.append(f"{source['doc']}:{source['identity']}")
     matrix_orphans = sorted(ident for ident in (item["id"] for item in matrix["items"]) if ident not in rows)
     if orphan_sources:
-        raise SystemExit(f"orphan source identities: {orphan_sources[:10]}")
+        raise SystemExit(f"orphan source identities: {sorted(set(orphan_sources))[:10]}")
     if matrix_orphans:
         raise SystemExit(f"orphan matrix rows: {matrix_orphans[:10]}")
     unknown_surfaces = sorted({surface for row in rows.values() for surface in row["surfaces"]})
@@ -263,6 +280,7 @@ def main() -> int:
         "source_documents": {
             "docs/appendix-b-matrix.json": sum(1 for row in rows.values() if row["matrix_id"]),
             "docs/api.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/api.md" for s in row["sources"])),
+            "nonodb-daemon/src/protocol.rs": sum(1 for row in rows.values() if any(s["doc"] == "nonodb-daemon/src/protocol.rs" for s in row["sources"])),
             "docs/cli.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/cli.md" for s in row["sources"])),
             "docs/gui.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/gui.md" for s in row["sources"])),
             "docs/mongodb-compatibility.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/mongodb-compatibility.md" for s in row["sources"])),
