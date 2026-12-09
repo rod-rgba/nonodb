@@ -51,5 +51,9 @@
         "aggregate_group_ms": 711298.186
       }
     }
-  }
+  },
+  "command": "python3 scripts/coverage/measure_s17_rows.py",
+  "started_utc": "2026-12-09T08:31:50.672760+00:00",
+  "run_environment": "roots: data/comparable-1m, data/single-10m, data/coverage-work/tier-a-100m; daemon sha256 recorded above",
+  "source_build_commit": "7da432ad11018ffcf87e934f18b16273bd40472b"
 }

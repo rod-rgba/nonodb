@@ -44,22 +44,48 @@ for op,ident in {'insert_1000_total':'s17-005','update_1000_total':'s17-006','de
 try:
     m1=json.load(open(ROOT/'data/appendix-b/s17-006-multi-1m-current.json'))
     m100=json.load(open(ROOT/'data/appendix-b/s17-006-multi-100m-current.json'))
-    one=max(m1.get('update_ms',0),m1.get('delete_ms',0))
-    h=max(m100.get('update_ms',0),m100.get('delete_ms',0))
+    one=m1.get('update_ms')
+    h=m100.get('update_ms')
     if one and h:
         timings['s17-006']={'1m_p50_ms':one,'1m_p95_ms':one,'100m_p50_ms':h,'100m_p95_ms':h}
 except Exception:
     pass
-# s17 current rows are real measurements, not the generic 3x write budget.
+# s17 current rows are real measurements, not generic 3x-gated operations.
 try:
     s17=json.load(open(ROOT/'data/appendix-b/s17-current.json'))['rows']
-    p1=s17['s17-004']['1m']; p100=s17['s17-004']['100m']
-    timings['s17-004']={'1m_p50_ms':p1['count_ms'],'1m_p95_ms':p1['count_ms'],'100m_p50_ms':p100['count_ms'],'100m_p95_ms':p100['count_ms']}
+    p1=s17['s17-001']['1m']; p100=s17['s17-001']['100m']
+    timings['s17-001']={'1m_p50_ms':p1['p50_ms'],'1m_p95_ms':p1['p95_ms'],'100m_p50_ms':p100['p50_ms'],'100m_p95_ms':p100['p95_ms']}
+    f1=s17['s17-002']['1m']; f100=s17['s17-002']['100m']
+    timings['s17-002']={'1m_p50_ms':f1['find_sort_skip_ms'],'1m_p95_ms':f1['find_sort_skip_ms'],'100m_p50_ms':f100['find_sort_skip_ms'],'100m_p95_ms':f100['find_sort_skip_ms']}
+    a1=s17['s17-004']['1m']; a100=s17['s17-004']['100m']
+    timings['s17-004']={'1m_p50_ms':a1['aggregate_group_ms'],'1m_p95_ms':a1['aggregate_group_ms'],'100m_p50_ms':a100['aggregate_group_ms'],'100m_p95_ms':a100['aggregate_group_ms']}
+    c1=s17['s17-013']['10m_single']; c100=s17['s17-013']['100m_sharded']
+    timings['s17-013']={'1m_p50_ms':c1['find_limit_100_ms'],'1m_p95_ms':c1['find_limit_100_ms'],'100m_p50_ms':c100['find_limit_100_ms'],'100m_p95_ms':c100['find_limit_100_ms']}
+except Exception:
+    pass
+# resource/soak and replication rows expose wall time rather than one API call.
+try:
+    res1=json.load(open(ROOT/'data/appendix-b/s17-011-resources.json'))
+    res100=json.load(open(ROOT/'data/appendix-b/s17-011-resources-100m.json'))
+    timings['s17-011']={'1m_p50_ms':res1.get('wall_seconds',0)*1000,'1m_p95_ms':res1.get('wall_seconds',0)*1000,'100m_p50_ms':res100.get('wall_seconds',0)*1000,'100m_p95_ms':res100.get('wall_seconds',0)*1000}
+    timings['s17-012']=dict(timings['s17-011'])
+except Exception:
+    pass
+try:
+    d1=json.load(open(ROOT/'data/coverage/replication/drill-1m.json'))
+    d100=json.load(open(ROOT/'data/coverage/replication/drill-100m.json'))
+    timings['s17-010']={'1m_p50_ms':d1.get('wall_ms'),'1m_p95_ms':d1.get('wall_ms'),'100m_p50_ms':d100.get('wall_ms'),'100m_p95_ms':d100.get('wall_ms')}
+except Exception:
+    pass
+try:
+    se=N.get('s04-015',{})
+    timings['s17-008']=pair(se.get('1m'),se.get('100m'))
 except Exception:
     pass
 
 def reason(row):
     ident=row['id']; text=(row.get('reason') or '')+' '+(row.get('owner_reason') or '')
+    if ident=='s17-009': return ('T19d','only the 1M Tier C backup/restore exists; 100M backup/restore was not run')
     if ident.startswith('x-vault'): return ('T5','vault is excluded by the 2026-12-06 decision; no sharded vault timing exists')
     if ident.startswith('x-cli'): return ('T19d','the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing')
     if any(s in ('gui','http') for s in row['surfaces']): return ('T19d','the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row')

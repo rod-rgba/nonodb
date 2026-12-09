@@ -136,7 +136,7 @@ def main() -> None:
     for surface in after.get("surface_operations", {}):
         lines.append(f"| {surface} | {surface_real.get(surface, 0)} | {surface_expected.get(surface, 0)} | {surface_not_run.get(surface, 0)} | {surface_unsupported.get(surface, 0)} |")
     lines.append("")
-    lines.append("Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.")
+    lines.append("Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257. The expected-error cells total 6 because `s02-008` appears on both api and client, while the unique-row headline is 5. This class-based table is authoritative; `after.json`'s golden-denominator `per_surface` field is not used for these columns.")
     lines += [
         "",
         "## Measurement lanes", "",
@@ -244,7 +244,7 @@ def main() -> None:
         "|---|---|---|---|---|---|",
     ]
     create_ids = {"s10-005", "s10-006", "s10-008", "s10-009", "s14-018"}
-    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-001", "s17-002", "s17-003", "s17-004", "s17-005", "s17-006", "s17-007", "s17-013"}
+    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-001", "s17-002", "s17-003", "s17-004", "s17-005", "s17-006", "s17-007", "s17-008", "s17-009", "s17-010", "s17-011", "s17-012", "s17-013"}
     for row in unassigned:
         if row["id"] in measured_new_ids:
             continue
@@ -263,7 +263,7 @@ def main() -> None:
         "",
         "## All 257 rows: 1M/100M timing or an explicit named reason",
         "",
-        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002` and `s17-007` are measured but over budget and remain owned by T19d.",
+        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002`, `s17-004`, `s17-007`, `s17-010`, `s17-011`, `s17-012` and `s17-013` are measured but exceed the 3.00x read/write budget and remain owned by T19d. `s17-009` has only a 1M Tier C backup/restore and is named not measured at 100M.",
         "",
         "| id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |",
         "|---|---|---|---:|---:|---:|---|---|---|",

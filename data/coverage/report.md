@@ -28,7 +28,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 | vault | 0 | 0 | 0 | 7 |
 | wire | 8 | 1 | 0 | 0 |
 
-Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.
+Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257. The expected-error cells total 6 because `s02-008` appears on both api and client, while the unique-row headline is 5. This class-based table is authoritative; `after.json`'s golden-denominator `per_surface` field is not used for these columns.
 
 ## Measurement lanes
 
@@ -323,11 +323,6 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 | `s16-008` | Partial commit of insert_many and retry | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s16-009` | Shard key change | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s16-010` | Shard add/remove | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-008` | search/fuzzy/vector TopK | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-009` | backup/restore time and size | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-010` | replication lag | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-011` | CPU, peak RSS, I/O, disk | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-012` | no OOM or timeouts | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `x-cli-backup` | cli:backup | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `x-cli-compact` | cli:compact | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `x-cli-import` | cli:import | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
@@ -337,7 +332,7 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002` and `s17-007` are measured but over budget and remain owned by T19d.
+Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002`, `s17-004`, `s17-007`, `s17-010`, `s17-011`, `s17-012` and `s17-013` are measured but exceed the 3.00x read/write budget and remain owned by T19d. `s17-009` has only a 1M Tier C backup/restore and is named not measured at 100M.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -547,19 +542,19 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s16-008` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s16-009` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s16-010` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-001` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-002` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
+| `s17-001` | performance | pass | 0.642 | 0.754 | 1.174 | PASS |  | measured |
+| `s17-002` | performance | pass | 5.667 | 708169.756 | 124963.783 | FAIL | T19d | ratio 124963.783x exceeds the 3.00x budget; sharded scaling is owned by T19d |
 | `s17-003` | performance | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
-| `s17-004` | performance | pass | 0.643 | 0.696 | 1.082 | PASS |  | measured |
+| `s17-004` | performance | pass | 3.024 | 711298.186 | 235217.654 | FAIL | T19d | ratio 235217.654x exceeds the 3.00x budget; sharded scaling is owned by T19d |
 | `s17-005` | performance | pass | 594.709 | 795.901 | 1.338 | PASS |  | measured |
-| `s17-006` | performance | pass | 9.533 | 6.392 | 0.671 | PASS |  | measured |
+| `s17-006` | performance | pass | 5.288 | 6.392 | 1.209 | PASS |  | measured |
 | `s17-007` | performance | pass | 1571.534 | 246370.49 | 156.771 | FAIL | T19d | ratio 156.771x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-008` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-009` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-010` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-011` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-012` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-013` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
+| `s17-008` | performance | pass | 1.079658 | 1.092995 | 1.012 | PASS |  | measured |
+| `s17-009` | performance | pass | not measured | not measured | n/a | N/A | T19d | only the 1M Tier C backup/restore exists; 100M backup/restore was not run |
+| `s17-010` | performance | pass | 789 | 652785 | 827.357 | FAIL | T19d | ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s17-011` | performance | pass | 589.0 | 763771.0 | 1296.725 | FAIL | T19d | ratio 1296.725x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s17-012` | performance | pass | 589.0 | 763771.0 | 1296.725 | FAIL | T19d | ratio 1296.725x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s17-013` | performance | pass | 6.212 | 19.656 | 3.164 | FAIL | T19d | ratio 3.164x exceeds the 3.00x budget; sharded scaling is owned by T19d |
 | `x-cli-backup` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
 | `x-cli-compact` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
 | `x-cli-import` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |

@@ -3540,16 +3540,14 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 0.642,
+      "1m_p95_ms": 0.774,
+      "100m_p50_ms": 0.754,
+      "100m_p95_ms": 1.058,
+      "ratio": 1.174,
       "budget": 3.0,
-      "verdict": "N/A",
-      "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "verdict": "PASS"
     },
     {
       "id": "s17-002",
@@ -3558,16 +3556,16 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 5.667,
+      "1m_p95_ms": 5.667,
+      "100m_p50_ms": 708169.756,
+      "100m_p95_ms": 708169.756,
+      "ratio": 124963.783,
       "budget": 3.0,
-      "verdict": "N/A",
+      "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "reason": "ratio 124963.783x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s17-003",
@@ -3593,13 +3591,15 @@
       ],
       "class": "pass",
       "source": "measured",
-      "1m_p50_ms": 0.643,
-      "1m_p95_ms": 0.643,
-      "100m_p50_ms": 0.696,
-      "100m_p95_ms": 0.696,
-      "ratio": 1.082,
+      "1m_p50_ms": 3.024,
+      "1m_p95_ms": 3.024,
+      "100m_p50_ms": 711298.186,
+      "100m_p95_ms": 711298.186,
+      "ratio": 235217.654,
       "budget": 3.0,
-      "verdict": "PASS"
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "ratio 235217.654x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s17-005",
@@ -3625,11 +3625,11 @@
       ],
       "class": "pass",
       "source": "measured",
-      "1m_p50_ms": 9.533,
-      "1m_p95_ms": 9.533,
+      "1m_p50_ms": 5.288,
+      "1m_p95_ms": 5.288,
       "100m_p50_ms": 6.392,
       "100m_p95_ms": 6.392,
-      "ratio": 0.671,
+      "ratio": 1.209,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -3658,16 +3658,14 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 1.079658,
+      "1m_p95_ms": 1.079658,
+      "100m_p50_ms": 1.092995,
+      "100m_p95_ms": 1.092995,
+      "ratio": 1.012,
       "budget": 3.0,
-      "verdict": "N/A",
-      "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "verdict": "PASS"
     },
     {
       "id": "s17-009",
@@ -3685,7 +3683,7 @@
       "budget": 3.0,
       "verdict": "N/A",
       "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "reason": "only the 1M Tier C backup/restore exists; 100M backup/restore was not run"
     },
     {
       "id": "s17-010",
@@ -3694,16 +3692,16 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 789,
+      "1m_p95_ms": 789,
+      "100m_p50_ms": 652785,
+      "100m_p95_ms": 652785,
+      "ratio": 827.357,
       "budget": 3.0,
-      "verdict": "N/A",
+      "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "reason": "ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s17-011",
@@ -3712,16 +3710,16 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 589.0,
+      "1m_p95_ms": 589.0,
+      "100m_p50_ms": 763771.0,
+      "100m_p95_ms": 763771.0,
+      "ratio": 1296.725,
       "budget": 3.0,
-      "verdict": "N/A",
+      "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "reason": "ratio 1296.725x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s17-012",
@@ -3730,16 +3728,16 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 589.0,
+      "1m_p95_ms": 589.0,
+      "100m_p50_ms": 763771.0,
+      "100m_p95_ms": 763771.0,
+      "ratio": 1296.725,
       "budget": 3.0,
-      "verdict": "N/A",
+      "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "reason": "ratio 1296.725x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "s17-013",
@@ -3748,16 +3746,16 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 6.212,
+      "1m_p95_ms": 6.212,
+      "100m_p50_ms": 19.656,
+      "100m_p95_ms": 19.656,
+      "ratio": 3.164,
       "budget": 3.0,
-      "verdict": "N/A",
+      "verdict": "FAIL",
       "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "reason": "ratio 3.164x exceeds the 3.00x budget; sharded scaling is owned by T19d"
     },
     {
       "id": "x-cli-backup",
