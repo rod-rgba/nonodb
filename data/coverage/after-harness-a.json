@@ -62,7 +62,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-3623454-1796773603068"
+            "_id": "mut-insert-3737737-1796779332430"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -78,8 +78,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-3623454-1796773603068-1",
-                "mut-many-3623454-1796773603068-2"
+                "mut-many-3737737-1796779332430-1",
+                "mut-many-3737737-1796779332430-2"
               ]
             }
           }
@@ -238,7 +238,7 @@
           ]
         },
         "single_sha256": "3782d8246024fd427189179c7a331e061618c43769fabe7adc97913902151939",
-        "sharded_sha256": "cde5533c1e473dff5867488fc9be33010306c3ecc8a253d3176bbc19f1cb9101"
+        "sharded_sha256": "c390f1a29971332dd7428467c7f145a043eb0d103d09842afc9736f43265a4d6"
       }
     },
     "s04-004": {
@@ -832,8 +832,8 @@
         "mode": "measured",
         "op": "cypher",
         "query": "MATCH (n) RETURN n._id AS id LIMIT 3",
-        "rows": 9,
-        "result_sha256": "097b61c96c3e2cd860075898e32cba3b30d363bfa74f47a79bb74ce2806bd8aa"
+        "rows": 3,
+        "result_sha256": "8a9079883dc394a2960f95be03b7ef7d68597881f60892fab837d73551618522"
       }
     },
     "x-cypher-skip": {
@@ -842,8 +842,8 @@
         "mode": "measured",
         "op": "cypher",
         "query": "MATCH (n) RETURN n._id AS id SKIP 2",
-        "rows": 6,
-        "result_sha256": "58712c8c7b085e4cd0a47d8e5647b59bed152e3726ffdaa091ce67403a7d0241"
+        "rows": 10,
+        "result_sha256": "a34c92652a71b0f75bb2ffcef2f0231ed504cf28ddcd56e9531e0b4131d2f378"
       }
     },
     "x-cypher-order-by": {
@@ -901,9 +901,9 @@
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "query": "MATCH (n) OPTIONAL MATCH (m) RETURN n._id AS id",
-        "rows": 1,
-        "result_sha256": "dee8f139f3022c14438874032aec16852c82ed06dca3b69f38fd2b4e095e2849"
+        "query": "MATCH (n) OPTIONAL MATCH (n)-[r]->(m) RETURN n._id AS id",
+        "rows": 12,
+        "result_sha256": "3ef1763c3bfa2120db45c694b6972aeb5c85733c6625c49743973aae0b517f06"
       }
     },
     "x-cypher-call": {
@@ -1824,9 +1824,9 @@
         "promotion_100m": {
           "epoch": 1,
           "fencing": {
-            "fenced_at_ms": 1796755278653,
-            "method": "drill_placeholder",
-            "peer_token_sha256": "drill"
+            "fenced_at_ms": 1796774404355,
+            "method": "peer_token_rotation",
+            "peer_token_sha256": "bb68706375c45e6eb25d6a81dcb88042749c027b2b46cdfc79e7bc09bedaf133"
           },
           "max_lag": 0,
           "node_id": "drill-replica",
@@ -1835,11 +1835,11 @@
           "role": "primary",
           "shards": [
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-00",
@@ -1847,11 +1847,11 @@
               "shard": 0
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-01",
@@ -1859,11 +1859,11 @@
               "shard": 1
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-02",
@@ -1871,11 +1871,11 @@
               "shard": 2
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-03",
@@ -1883,11 +1883,11 @@
               "shard": 3
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-04",
@@ -1895,11 +1895,11 @@
               "shard": 4
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-05",
@@ -1907,11 +1907,11 @@
               "shard": 5
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-06",
@@ -1919,11 +1919,11 @@
               "shard": 6
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-07",
@@ -1931,11 +1931,11 @@
               "shard": 7
             },
             {
-              "applied": 0,
+              "applied": 4,
               "collection": "docs",
               "database": "default",
-              "epoch": 0,
-              "head": 0,
+              "epoch": 1,
+              "head": 4,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-08",
@@ -1943,11 +1943,11 @@
               "shard": 8
             },
             {
-              "applied": 3,
+              "applied": 7,
               "collection": "docs",
               "database": "default",
               "epoch": 1,
-              "head": 3,
+              "head": 7,
               "lag": 0,
               "origin": "node-a",
               "relative": "shard-09",
@@ -1955,12 +1955,12 @@
               "shard": 9
             }
           ],
-          "watermark": 0
+          "watermark": 4
         },
         "promotion_ms_1m": 3,
         "promotion_ms_100m": 4,
         "drill_wall_ms_1m": 789,
-        "drill_wall_ms_100m": 620983
+        "drill_wall_ms_100m": 652785
       }
     },
     "s12-012": {
@@ -1990,11 +1990,11 @@
           "promoted": false
         },
         "refused_100m": {
-          "applied": 2,
+          "applied": 3,
           "code": "replication_lag",
-          "head": 3,
+          "head": 4,
           "lag": 1,
-          "lagging_shard": "default/docs/9",
+          "lagging_shard": "default/docs/0",
           "promoted": false
         },
         "post_write_found_1m": true,
@@ -2112,7 +2112,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796773604174"
+        "id": "wire-1796779333718"
       }
     },
     "s13-005": {
@@ -2371,7 +2371,7 @@
           ]
         },
         "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
-        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
+        "sharded_sha256": "b993a17ffa9d9f3de05fbe33b07b198752bba8adb3201f99f6f94181f818d0c8"
       }
     },
     "s14-024": {
@@ -2611,9 +2611,9 @@
         "mode": "measured",
         "command": "cargo test --workspace --quiet",
         "suites": 58,
-        "passed": 837,
+        "passed": 839,
         "failed": 0,
-        "detail": "58 suites, 837 passed, 0 failed"
+        "detail": "58 suites, 839 passed, 0 failed"
       }
     },
     "s15-008": {
@@ -2630,7 +2630,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_point_ops_and_scatter_find"
+        "test": "sharded_one_shard_matches_single_collection_path"
       }
     },
     "s16-002": {
@@ -2638,7 +2638,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_point_ops_and_scatter_find"
+        "test": "sharded_two_shards_route_and_apply_multi_writes"
       }
     },
     "s16-003": {
@@ -2646,7 +2646,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_skip_and_limit_are_applied_globally"
+        "test": "sharded_lookup_matches_single_on_ten_shards"
       }
     },
     "s16-004": {
@@ -2732,20 +2732,20 @@
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
-        "1m_ms": 5051.263907,
+        "1m_ms": 5095.168955,
         "100m_ms": 117.764,
         "100m_rows": 500,
         "100m_filter": "_id $in 500 sampled ids",
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=5051.263907 100m=117.764 rows=500"
+        "detail": "1m=5095.168955 100m=117.764 rows=500"
       }
     },
     "s17-004": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "count_1m_ms": 0.626285,
-        "aggregate_1m_ms": 2.158393,
+        "count_1m_ms": 0.685802,
+        "aggregate_1m_ms": 2.156401,
         "aggregate_100m_ms": 325.69,
         "aggregate_100m_rows": 4,
         "source": "data/appendix-b/s17-001-004-shard-100m.log"
@@ -2769,10 +2769,11 @@
         "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": true,
         "update_multi": true,
+        "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
         "one_hundred_m": {
           "source": "data/appendix-b/s17-006-multi-100m-current.json",
-          "update_ms": 15.084,
-          "delete_ms": 14.989,
+          "update_ms": 35.301,
+          "delete_ms": 21.807,
           "update_modified": 253,
           "delete_deleted": 253
         }

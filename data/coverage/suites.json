@@ -278,20 +278,20 @@
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
-        "1m_ms": 5051.263907,
+        "1m_ms": 5095.168955,
         "100m_ms": 117.764,
         "100m_rows": 500,
         "100m_filter": "_id $in 500 sampled ids",
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=5051.263907 100m=117.764 rows=500"
+        "detail": "1m=5095.168955 100m=117.764 rows=500"
       }
     },
     "s17-004": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "count_1m_ms": 0.626285,
-        "aggregate_1m_ms": 2.158393,
+        "count_1m_ms": 0.685802,
+        "aggregate_1m_ms": 2.156401,
         "aggregate_100m_ms": 325.69,
         "aggregate_100m_rows": 4,
         "source": "data/appendix-b/s17-001-004-shard-100m.log"
@@ -318,8 +318,8 @@
         "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
         "one_hundred_m": {
           "source": "data/appendix-b/s17-006-multi-100m-current.json",
-          "update_ms": 27.951,
-          "delete_ms": 23.273,
+          "update_ms": 35.301,
+          "delete_ms": 21.807,
           "update_modified": 253,
           "delete_deleted": 253
         }

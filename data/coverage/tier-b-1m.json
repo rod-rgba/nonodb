@@ -2,8 +2,8 @@
   "artifact": "data/coverage/tier-b.json",
   "tier": "B",
   "build": {
-    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
-    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+    "commit": "9f152d3a59ab19d7be9cda57b98e01085a997a5f",
+    "daemon_sha256": "22a9e7491d8a4206318dc9826f64a2479f8c8af108511e9782d000bca116fe18"
   },
   "named_scaling_sensitive": [
     "insert_1000_total",
@@ -22,18 +22,18 @@
       "runs": [
         {
           "run": 1,
-          "restore_seconds": 2.416,
+          "restore_seconds": 2.405,
           "documents_before": 1000000,
-          "free_before_gib": 118.08,
+          "free_before_gib": 117.93,
           "ms": {
-            "insert_200_single": 364.656,
-            "insert_800_batch": 11.464,
-            "insert_1000_total": 376.12,
-            "update_1000_total": 1735.282,
-            "find_and_modify_200_total": 346.717,
-            "delete_1000_total": 1763.853,
-            "create_index": 1661.966,
-            "set_collection_ttl": 13.4
+            "insert_200_single": 2514.661,
+            "insert_800_batch": 262.586,
+            "insert_1000_total": 2777.247,
+            "update_1000_total": 2595.301,
+            "find_and_modify_200_total": 526.282,
+            "delete_1000_total": 3234.395,
+            "create_index": 1622.716,
+            "set_collection_ttl": 26.072
           },
           "not_measured": {},
           "attempted": {
@@ -43,67 +43,67 @@
       ],
       "medians": {
         "insert_200_single": {
-          "median": 364.656,
-          "min": 364.656,
-          "max": 364.656,
+          "median": 2514.661,
+          "min": 2514.661,
+          "max": 2514.661,
           "runs": [
-            364.656
+            2514.661
           ]
         },
         "insert_800_batch": {
-          "median": 11.464,
-          "min": 11.464,
-          "max": 11.464,
+          "median": 262.586,
+          "min": 262.586,
+          "max": 262.586,
           "runs": [
-            11.464
+            262.586
           ]
         },
         "insert_1000_total": {
-          "median": 376.12,
-          "min": 376.12,
-          "max": 376.12,
+          "median": 2777.247,
+          "min": 2777.247,
+          "max": 2777.247,
           "runs": [
-            376.12
+            2777.247
           ]
         },
         "update_1000_total": {
-          "median": 1735.282,
-          "min": 1735.282,
-          "max": 1735.282,
+          "median": 2595.301,
+          "min": 2595.301,
+          "max": 2595.301,
           "runs": [
-            1735.282
+            2595.301
           ]
         },
         "find_and_modify_200_total": {
-          "median": 346.717,
-          "min": 346.717,
-          "max": 346.717,
+          "median": 526.282,
+          "min": 526.282,
+          "max": 526.282,
           "runs": [
-            346.717
+            526.282
           ]
         },
         "delete_1000_total": {
-          "median": 1763.853,
-          "min": 1763.853,
-          "max": 1763.853,
+          "median": 3234.395,
+          "min": 3234.395,
+          "max": 3234.395,
           "runs": [
-            1763.853
+            3234.395
           ]
         },
         "create_index": {
-          "median": 1661.966,
-          "min": 1661.966,
-          "max": 1661.966,
+          "median": 1622.716,
+          "min": 1622.716,
+          "max": 1622.716,
           "runs": [
-            1661.966
+            1622.716
           ]
         },
         "set_collection_ttl": {
-          "median": 13.4,
-          "min": 13.4,
-          "max": 13.4,
+          "median": 26.072,
+          "min": 26.072,
+          "max": 26.072,
           "runs": [
-            13.4
+            26.072
           ]
         }
       },

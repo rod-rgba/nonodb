@@ -1,6 +1,6 @@
 {
   "artifact": "data/coverage/regression-gate.json",
-  "commit": "c2c3118",
+  "commit": "9f152d3a59ab19d7be9cda57b98e01085a997a5f",
   "workspace_test": {
     "status": "pass",
     "evidence": {
@@ -47,14 +47,13 @@
     }
   },
   "measurement_build": {
-    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
-    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9",
+    "commit": "9f152d3a59ab19d7be9cda57b98e01085a997a5f",
+    "daemon_sha256": "22a9e7491d8a4206318dc9826f64a2479f8c8af108511e9782d000bca116fe18",
     "new_operations": 143,
     "new_operations_both_sizes": 143,
-    "tier_a_and_b_prior_build_commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",
-    "note": "All timing artifacts name build 3b873d0 with daemon fb96235; later commits only add tests/report scripts and do not change the daemon binary.",
-    "source_build_commit": "c46e42b",
-    "rust_diff_from_measurement_to_final": "daemon source unchanged; subsequent commits add gate tests and reporting only",
+    "tier_a_and_b_prior_build_commit": "9f152d3a59ab19d7be9cda57b98e01085a997a5f",
+    "note": "All timing artifacts in this commit name the same build commit and daemon sha. Tier B 100M remains explicitly not measured because the 60GB restore was OOM-killed.",
+    "rust_diff_from_measurement_to_final": "none; later commits add artifacts only",
     "drill_evidence": [
       "data/coverage/replication/drill-1m.json",
       "data/coverage/replication/drill-100m.json"
@@ -82,7 +81,7 @@
     "passed": 26,
     "failed": 0,
     "artifact": "data/coverage/cargo-shard-tests.log",
-    "sha256": "5e2d08279415d0283683ace80174bf3206addc69f36f2a9f669425f9c8239d83",
-    "note": "The shard integration binary includes the new 1-shard and 2-shard routing tests and the 10-shard lookup test."
+    "sha256": "659d941986ae610a27f5d18cc7220320343dd73446b2703c5a78e2c6f7fbf781",
+    "note": "The shard integration binary includes 1-shard, 2-shard and 10-shard tests."
   }
 }

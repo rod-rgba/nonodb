@@ -2,8 +2,8 @@
   "artifact": "data/coverage/measure-wire.json",
   "tier": "A",
   "build": {
-    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
-    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+    "commit": "9f152d3a59ab19d7be9cda57b98e01085a997a5f",
+    "daemon_sha256": "22a9e7491d8a4206318dc9826f64a2479f8c8af108511e9782d000bca116fe18"
   },
   "sizes": {
     "1m": {
@@ -14,12 +14,12 @@
         "wire_hello_buildInfo_getParameter": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.138926,
-          "p95_ms": 0.999586,
+          "p50_ms": 0.139779,
+          "p95_ms": 0.557709,
           "runs": [
             {
-              "p50_ms": 0.13892633333333335,
-              "p95_ms": 0.999586,
+              "p50_ms": 0.13977933333333334,
+              "p95_ms": 0.5577093333333333,
               "samples": 20
             }
           ],
@@ -43,12 +43,12 @@
         "wire_hello_buildInfo_getParameter": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.205665,
-          "p95_ms": 0.553983,
+          "p50_ms": 0.141216,
+          "p95_ms": 0.509342,
           "runs": [
             {
-              "p50_ms": 0.205665,
-              "p95_ms": 0.553983,
+              "p50_ms": 0.141216,
+              "p95_ms": 0.5093416666666667,
               "samples": 20
             }
           ],
