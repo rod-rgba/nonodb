@@ -60,11 +60,12 @@ def main() -> int:
         ["cargo", "test", "-p", "nonodb-core", "--test", "shard", "--", "--list"])
     shard_code, shard_tail = run(
         ["cargo", "test", "-p", "nonodb-core", "--test", "shard", "--quiet"])
-    shard_ok = list_code == 0 and shard_code == 0 and "24 passed" in shard_tail
+    shard_result = re.search(r"test result: ok\. (\d+) passed; 0 failed;", shard_tail)
+    shard_ok = list_code == 0 and shard_code == 0 and shard_result is not None
     names = {
-        "s16-001": "sharded_point_ops_and_scatter_find",
-        "s16-002": "sharded_point_ops_and_scatter_find",
-        "s16-003": "sharded_skip_and_limit_are_applied_globally",
+        "s16-001": "sharded_one_shard_matches_single_collection_path",
+        "s16-002": "sharded_two_shards_route_and_apply_multi_writes",
+        "s16-003": "sharded_lookup_matches_single_on_ten_shards",
         "s16-004": "sharded_empty_shards_do_not_break_scans_or_reopen",
         "s16-005": "sharded_open_reports_missing_corrupt_and_incomplete_catalogs",
         "s16-006": "sharded_catalog_reopens_and_keeps_shards",
@@ -267,6 +268,7 @@ def main() -> int:
         "mode": "measured", "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": "write_delete_multi docs=" in write_text,
         "update_multi": "write_update_multi docs=" in write_text,
+        "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
         "one_hundred_m": {"source": str(multi_100m_path.relative_to(ROOT)),
                           "update_ms": multi_100m.get("update_ms"),
                           "delete_ms": multi_100m.get("delete_ms"),

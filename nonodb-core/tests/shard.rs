@@ -991,3 +991,48 @@ fn sharded_history_and_get_version_merge_one_timeline() {
     assert_eq!(page.len(), 2);
     assert!(page.iter().all(|entry| entry.doc.is_none()));
 }
+
+#[test]
+fn sharded_one_shard_matches_single_collection_path() {
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(1)).unwrap();
+    assert_eq!(docs.shard_count(), 1);
+    for index in 0..12 {
+        docs.insert_one(doc(&format!("one-{index:03}"), index))
+            .unwrap();
+    }
+    assert_eq!(docs.count(&json!({})).unwrap(), 12);
+    assert_eq!(docs.find_by_key("one-007").unwrap().unwrap()["v"], 7);
+    let rows = docs
+        .find(&FindQuery {
+            filter: json!({"v": {"$gte": 10}}),
+            sort: vec![("v".into(), 1)],
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1]["v"], 11);
+}
+
+#[test]
+fn sharded_two_shards_route_and_apply_multi_writes() {
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(2)).unwrap();
+    assert_eq!(docs.shard_count(), 2);
+    for index in 0..20 {
+        docs.insert_one(doc(&format!("two-{index:03}"), index))
+            .unwrap();
+    }
+    let ids: Vec<String> = (0..20).map(|index| format!("two-{index:03}")).collect();
+    let routed: std::collections::BTreeSet<usize> =
+        ids.iter().map(|id| docs.route_shard(id)).collect();
+    assert_eq!(routed.len(), 2);
+    assert_eq!(
+        docs.update(&json!({}), &json!({"$set": {"twos": true}}), true)
+            .unwrap(),
+        20
+    );
+    assert_eq!(docs.count(&json!({"twos": true})).unwrap(), 20);
+    assert_eq!(docs.delete(&json!({"twos": true}), true).unwrap(), 20);
+    assert_eq!(docs.count(&json!({})).unwrap(), 0);
+}

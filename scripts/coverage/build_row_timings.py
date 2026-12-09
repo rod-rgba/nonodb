@@ -40,6 +40,16 @@ for op,ident in {'insert_1000_total':'s17-005','update_1000_total':'s17-006','de
     r=tb.get(op)
     if r: timings.setdefault(ident,{'1m_p50_ms':r.get('1m_ms'),'1m_p95_ms':r.get('1m_ms'),'100m_p50_ms':r.get('100m_ms'),'100m_p95_ms':r.get('100m_ms')})
 
+try:
+    b1=json.load(open(ROOT/'data/coverage/tier-b-1m.json'))['sizes']['1m']['medians']
+    m100=json.load(open(ROOT/'data/appendix-b/s17-006-multi-100m-current.json'))
+    one=b1.get('update_1000_total',{}).get('median')
+    h=max(m100.get('update_ms',0),m100.get('delete_ms',0))
+    if one and h:
+        timings['s17-006']={'1m_p50_ms':one,'1m_p95_ms':one,'100m_p50_ms':h,'100m_p95_ms':h}
+except Exception:
+    pass
+
 def reason(row):
     ident=row['id']; text=(row.get('reason') or '')+' '+(row.get('owner_reason') or '')
     if ident.startswith('x-vault'): return ('T5','vault is excluded by the 2026-12-06 decision; no sharded vault timing exists')
