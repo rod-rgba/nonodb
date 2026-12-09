@@ -1,8 +1,9 @@
 {
   "artifact": "data/coverage/row-timings.json",
   "build": {
-    "commit": "4f390e3dadbc28e1a4d881c7474d575d671a165f",
-    "daemon_sha256": "053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106"
+    "commit": "7da432ad11018ffcf87e934f18b16273bd40472b",
+    "daemon_sha256": "053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106",
+    "note": "derived from measurement artifacts all built at 7da432a; later commits add harness assertions/report only"
   },
   "rows": [
     {
