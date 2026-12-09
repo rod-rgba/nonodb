@@ -57,8 +57,20 @@ def main() -> int:
                 ]
             lines.append("")
     lines += ["## Lane 3 — declined", ""]
+    seen = {item["id"] for lane in ("1", "2") for item in data["lanes"][lane]}
     for item in data.get("declined", []):
+        seen.add(item["id"])
         lines.append(f"- `{item['id']}` — {item['reason']}")
+    ledger = ROOT / "data/coverage/row-timings.json"
+    if ledger.is_file():
+        rows = json.loads(ledger.read_text())["rows"]
+        for row in rows:
+            if row["id"] in seen:
+                continue
+            lines.append(
+                f"- `{row['id']}` — not re-measured under the three-lane ledger; "
+                "the legacy matrix timing remains only in row-timings.json and is not a lane ratio."
+            )
     lines.append("")
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}")
