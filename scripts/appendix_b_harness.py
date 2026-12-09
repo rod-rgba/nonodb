@@ -1018,7 +1018,7 @@ def cypher_cases(h: Harness) -> None:
         "x-cypher-distinct": "MATCH (n) RETURN DISTINCT n.label",
         "x-cypher-with": "MATCH (n) WITH n RETURN n._id AS id",
         "x-cypher-unwind": "UNWIND [1,2,3] AS x RETURN x",
-        "x-cypher-optional-match": "MATCH (n) OPTIONAL MATCH (m) RETURN n._id AS id",
+        "x-cypher-optional-match": "MATCH (n) OPTIONAL MATCH (n)-[r]->(m) RETURN n._id AS id",
         "x-cypher-call": "CALL gds.pagerank.stream() YIELD nodeId, score RETURN nodeId, score",
         "x-cypher-shortestpath": "MATCH p=shortestPath((a {_id:'d0000000'})-[*..3]->(b {_id:'d0000003'})) RETURN p",
         "x-cypher-allshortestpaths": "MATCH p=allShortestPaths((a {_id:'d0000000'})-[*..3]->(b {_id:'d0000003'})) RETURN p",

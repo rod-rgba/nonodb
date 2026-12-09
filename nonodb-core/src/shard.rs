@@ -2786,7 +2786,20 @@ impl ShardedCollection {
     }
 
     pub fn graph_cypher(&self, options: CypherOptions) -> Result<Value> {
-        self.fan_out_graph(|collection| collection.graph_cypher(options.clone()))
+        let (query, limit, skip) = split_global_cypher_window(&options.query);
+        let mut per_shard = options;
+        per_shard.query = query;
+        let mut merged =
+            self.fan_out_graph(|collection| collection.graph_cypher(per_shard.clone()))?;
+        if let Some(rows) = merged.get_mut("rows").and_then(Value::as_array_mut) {
+            if let Some(skip) = skip {
+                rows.drain(0..skip.min(rows.len()));
+            }
+            if let Some(limit) = limit {
+                rows.truncate(limit);
+            }
+        }
+        Ok(merged)
     }
 
     fn fan_out_graph(
@@ -2999,6 +3012,34 @@ fn merge_group_row(
         }
     }
     Ok(())
+}
+
+/// Strips trailing `SKIP n` / `LIMIT n` clauses so they can be applied to the
+/// merged cross-shard row set instead of once per shard.
+fn split_global_cypher_window(query: &str) -> (String, Option<usize>, Option<usize>) {
+    let mut words: Vec<&str> = query.split_whitespace().collect();
+    let mut limit = None;
+    let mut skip = None;
+    loop {
+        if words.len() < 2 {
+            break;
+        }
+        let keyword = words[words.len() - 2].to_ascii_uppercase();
+        let value = words[words.len() - 1].parse::<usize>().ok();
+        let Some(value) = value else { break };
+        match keyword.as_str() {
+            "LIMIT" if limit.is_none() => {
+                limit = Some(value);
+                words.truncate(words.len() - 2);
+            }
+            "SKIP" if skip.is_none() => {
+                skip = Some(value);
+                words.truncate(words.len() - 2);
+            }
+            _ => break,
+        }
+    }
+    (words.join(" "), limit, skip)
 }
 
 fn merge_graph_values(values: Vec<Value>) -> Value {
