@@ -324,7 +324,7 @@ Source: `data/coverage/new-op-measurements-current.json` raw log `data/coverage/
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `7a728641ab20dabb7ce9c1bde0c147a75b15001d` daemon sha256 `fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
+Build commit `3b873d0a15c5361a32ef319969afd7c9bee2001d` daemon sha256 `fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|

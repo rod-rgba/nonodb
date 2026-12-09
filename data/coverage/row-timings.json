@@ -1,7 +1,7 @@
 {
   "artifact": "data/coverage/row-timings.json",
   "build": {
-    "commit": "7a728641ab20dabb7ce9c1bde0c147a75b15001d",
+    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
     "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
   },
   "rows": [
