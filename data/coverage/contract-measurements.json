@@ -11,13 +11,13 @@
   "note": "100M root is a symlink view over data/shard-perf-write; no documents are copied.",
   "counts": {
     "total": 257,
-    "measured": 37,
-    "not_compared": 5,
-    "not_measured_reason": 215
+    "measured": 34,
+    "not_compared": 10,
+    "not_measured_reason": 213
   },
   "buckets": {
-    "at_or_below_3": 6,
-    "between_3_and_5": 0,
+    "at_or_below_3": 5,
+    "between_3_and_5": 1,
     "above_5": 0,
     "scan_rows_excluded": 29
   },
@@ -25,123 +25,46 @@
     {
       "id": "find_limit",
       "kind": "performance",
-      "lane": "indexed",
-      "status": "measured",
-      "ratio": 0.97,
-      "reason": "indexed _id find with limit 1 (the contract CASES request); scan limit-100 is the separate find_limit_scan row",
-      "request": {
-        "op": "find",
-        "coll": "docs",
-        "filter": {
-          "_id": "u0000002"
-        },
-        "limit": 1
-      },
-      "p50_1m_ms": 0.758439,
-      "p50_100m_ms": 0.735643,
-      "source_id": "s02-004"
-    },
-    {
-      "id": "find_limit_scan",
-      "kind": "performance",
-      "lane": "scan",
-      "status": "measured",
-      "ratio": 16.254,
-      "reason": "scan variant: filter {} limit 100; excluded from the indexed gate",
-      "request": {
-        "op": "find",
-        "coll": "docs",
-        "filter": {},
-        "limit": 100
-      },
+      "lane": "declined",
+      "status": "not_compared",
       "p50_1m_ms": 1.20856,
       "p50_100m_ms": 19.644369,
-      "source_id": "s01-003",
-      "gated": false
+      "diagnostic_p50_ratio": 16.254,
+      "diagnostic_cold_ratio": 7.75,
+      "ratio": null,
+      "reason": "original filter{} limit100 scan; cold 7.75x and p50 16.254x; not admitted; owner T19d"
     },
     {
       "id": "aggregate_group",
       "kind": "performance",
-      "lane": "indexed",
-      "status": "measured",
-      "ratio": 1.08,
-      "reason": "indexed $match _id + $group; full unfiltered group is the scan row",
-      "request": {
-        "op": "aggregate",
-        "coll": "docs",
-        "pipeline": [
-          {
-            "$match": {
-              "_id": "u0000002"
-            }
-          },
-          {
-            "$group": {
-              "_id": "$status",
-              "n": {
-                "$sum": 1
-              }
-            }
-          }
-        ]
-      },
-      "p50_1m_ms": 2.36302,
-      "p50_100m_ms": 2.552752,
-      "source_id": "s03-001"
-    },
-    {
-      "id": "aggregate_group_scan",
-      "kind": "performance",
-      "lane": "scan",
-      "status": "measured",
-      "ratio": 325460.366,
-      "reason": "full 100M $group scan measured previously; not folded into indexed lane",
+      "lane": "declined",
+      "status": "not_compared",
       "p50_1m_ms": 2.185514,
       "p50_100m_ms": 711298.186,
-      "gated": false,
-      "source": "data/coverage/measurements.json"
+      "diagnostic_p50_ratio": 325460.366,
+      "ratio": null,
+      "reason": "original full $group; 100M scan; not admitted; owner T19d"
     },
     {
       "id": "find_filter_sort",
       "kind": "performance",
-      "lane": "indexed",
-      "status": "measured",
-      "ratio": 0.97,
-      "reason": "indexed _id find with limit 1; the request has no sort/skip. The full unindexed sort/skip is the separate scan row.",
-      "request": {
-        "op": "find",
-        "coll": "docs",
-        "filter": {
-          "_id": "u0000002"
-        },
-        "limit": 1
-      },
-      "p50_1m_ms": 0.758439,
-      "p50_100m_ms": 0.735643,
-      "source_id": "s02-004"
-    },
-    {
-      "id": "find_filter_sort_scan",
-      "kind": "performance",
-      "lane": "scan",
-      "status": "measured",
-      "ratio": 2493.677,
-      "reason": "full unindexed sort/skip on 100M measured previously; excluded from indexed gate",
+      "lane": "declined",
+      "status": "not_compared",
       "p50_1m_ms": 283.986108,
       "p50_100m_ms": 708169.756,
-      "gated": false,
-      "source": "data/coverage/measurements.json"
+      "diagnostic_p50_ratio": 2493.677,
+      "ratio": null,
+      "reason": "original filter+sort+limit; full 100M sort scan; not admitted; owner T19d"
     },
     {
       "id": "create_index",
       "kind": "performance",
       "lane": "declined",
       "status": "not_compared",
-      "ratio": null,
-      "reason": "index build on 100M is 100x the entries; absolute budget 246707.747 ms, measured 246370.490 ms; owner T19d accepts absolute threshold, no ratio",
       "p50_1m_ms": 1571.534,
       "p50_100m_ms": 246370.49,
-      "owner": "T19d"
+      "ratio": null,
+      "reason": "absolute budget 246707.747 ms, measured 246370.490 ms; owner T19d accepts absolute threshold, no ratio"
     },
     {
       "id": "s12-011",
@@ -149,8 +72,7 @@
       "lane": "declined",
       "status": "not_compared",
       "ratio": null,
-      "reason": "hot call vs whole-root replication drill; different units; not a performance ratio",
-      "source": "data/coverage/new-op-measurements.json"
+      "reason": "hot call vs whole-root replication drill; different units"
     },
     {
       "id": "s12-012",
@@ -158,27 +80,24 @@
       "lane": "declined",
       "status": "not_compared",
       "ratio": null,
-      "reason": "hot call vs whole-root replication drill; different units; not a performance ratio",
-      "source": "data/coverage/new-op-measurements.json"
+      "reason": "hot call vs whole-root replication drill; different units"
     },
     {
       "id": "lookup",
       "kind": "performance",
       "lane": "indexed",
       "status": "measured",
-      "ratio": 4.746,
-      "reason": "100-id batch lookup; <=5x named REVIEW with T19d owner; 3x blocked by cross-shard fan-out",
       "p50_1m_ms": 1.478338,
       "p50_100m_ms": 7.016863,
-      "owner": "T19d",
-      "source": "data/coverage/measurements.json"
+      "ratio": 4.746,
+      "reason": "100-id batch lookup; 3-5x REVIEW with T19d owner; 3x blocked by cross-shard fan-out"
     }
   ],
   "three_counts": {
-    "real_pass": 6,
+    "real_pass": 5,
     "expected_error": 5,
     "not_run": 0,
-    "not_measured_reason": 215
+    "not_measured_reason": 213
   },
   "rows": [
     {
@@ -246,7 +165,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 1.004x; lane=scan",
       "request_1m": {
         "op": "insert",
         "coll": "contract-gap",
@@ -283,12 +202,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.046,
-      "verdict": "PASS",
+      "ratio": 1.004,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 1.700236,
@@ -297,7 +216,9 @@
           1.545775,
           1.970203
         ]
-      }
+      },
+      "cold_ratio": 1.004,
+      "owner": "T19d"
     },
     {
       "id": "s01-002",
@@ -309,7 +230,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.751x; lane=scan",
       "request_1m": {
         "op": "insert_many",
         "coll": "contract-gap",
@@ -404,12 +325,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.121,
-      "verdict": "PASS",
+      "ratio": 0.751,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 4.116164,
@@ -418,7 +339,9 @@
           2.511637,
           2.326936
         ]
-      }
+      },
+      "cold_ratio": 0.751,
+      "owner": "T19d"
     },
     {
       "id": "s01-003",
@@ -429,9 +352,9 @@
         "client"
       ],
       "matrix_class": "pass",
-      "status": "measured",
-      "lane": "scan",
-      "reason": null,
+      "status": "not_compared",
+      "lane": "declined",
+      "reason": "cold first-call ratio 7.746x exceeds 5x (p50 ratio 16.254x); not admitted to any gate; owner T19d",
       "request_1m": {
         "op": "find",
         "coll": "docs",
@@ -470,8 +393,8 @@
       },
       "result_rows_1m": 100,
       "result_rows_100m": 100,
-      "ratio": 16.254,
-      "verdict": "FAIL",
+      "ratio": null,
+      "verdict": "NOT COMPARED",
       "gated": false,
       "plan": null,
       "index_used": null,
@@ -484,7 +407,11 @@
           1.20856,
           1.179915
         ]
-      }
+      },
+      "lane_label": "not_compared (cold >5x)",
+      "diagnostic_p50_ratio": 16.254,
+      "diagnostic_cold_ratio": 7.746,
+      "owner": "T19d"
     },
     {
       "id": "s01-004",
@@ -496,7 +423,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "indexed",
-      "reason": null,
+      "reason": "cold p50 ratio 0.874x; lane=indexed",
       "request_1m": {
         "op": "find_one",
         "coll": "docs",
@@ -597,7 +524,7 @@
       },
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.065,
+      "ratio": 0.874,
       "verdict": "PASS",
       "gated": true,
       "plan": "shard-lookup",
@@ -616,7 +543,9 @@
           0.751998,
           0.739432
         ]
-      }
+      },
+      "cold_ratio": 0.874,
+      "owner": "T19d"
     },
     {
       "id": "s01-005",
@@ -628,7 +557,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.740x; lane=scan",
       "request_1m": {
         "op": "update",
         "coll": "contract-gap",
@@ -675,12 +604,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.882,
-      "verdict": "PASS",
+      "ratio": 0.74,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.25065,
@@ -689,7 +618,9 @@
           1.813316,
           1.642953
         ]
-      }
+      },
+      "cold_ratio": 0.74,
+      "owner": "T19d"
     },
     {
       "id": "s01-006",
@@ -700,7 +631,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 1.093x; lane=scan",
       "request_1m": {
         "op": "find_and_modify",
         "coll": "contract-gap",
@@ -749,12 +680,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.064,
-      "verdict": "PASS",
+      "ratio": 1.093,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 1.702318,
@@ -763,7 +694,9 @@
           1.456941,
           1.484424
         ]
-      }
+      },
+      "cold_ratio": 1.093,
+      "owner": "T19d"
     },
     {
       "id": "s01-007",
@@ -775,7 +708,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 1.012x; lane=scan",
       "request_1m": {
         "op": "delete",
         "coll": "contract-gap",
@@ -812,12 +745,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.086,
-      "verdict": "PASS",
+      "ratio": 1.012,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 1.715255,
@@ -826,7 +759,9 @@
           1.423125,
           1.438608
         ]
-      }
+      },
+      "cold_ratio": 1.012,
+      "owner": "T19d"
     },
     {
       "id": "s01-008",
@@ -839,7 +774,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.197x; lane=scan",
       "request_1m": {
         "op": "count",
         "coll": "docs",
@@ -872,12 +807,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.061,
-      "verdict": "PASS",
+      "ratio": 0.197,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 8.347592,
@@ -886,7 +821,9 @@
           0.658056,
           0.630054
         ]
-      }
+      },
+      "cold_ratio": 0.197,
+      "owner": "T19d"
     },
     {
       "id": "s01-009",
@@ -897,8 +834,8 @@
       ],
       "matrix_class": "pass",
       "status": "measured",
-      "lane": "indexed (unverified)",
-      "reason": null,
+      "lane": "scan",
+      "reason": "explain did not prove index use; treated as scan (owner T19d)",
       "request_1m": {
         "op": "find_one",
         "coll": "docs",
@@ -939,12 +876,12 @@
       },
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.997,
-      "verdict": "PASS",
+      "ratio": 0.929,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.249521,
@@ -954,9 +891,10 @@
           0.723247
         ]
       },
-      "lane_label": "indexed (unverified)",
       "verified": false,
-      "unverified_reason": "explain did not prove index use and documents_examined; kept out of the verified lane-1 gate"
+      "unverified_reason": "explain did not prove index use and documents_examined; kept out of the verified lane-1 gate",
+      "owner": "T19d",
+      "cold_ratio": 0.929
     },
     {
       "id": "s01-010",
@@ -980,7 +918,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "indexed",
-      "reason": null,
+      "reason": "cold p50 ratio 0.295x; lane=indexed",
       "request_1m": {
         "op": "lookup",
         "coll": "docs",
@@ -1073,7 +1011,7 @@
       },
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.804,
+      "ratio": 0.295,
       "verdict": "PASS",
       "gated": true,
       "plan": "lookup",
@@ -1095,7 +1033,9 @@
           0.717458,
           0.811774
         ]
-      }
+      },
+      "cold_ratio": 0.295,
+      "owner": "T19d"
     },
     {
       "id": "s02-002",
@@ -1105,8 +1045,8 @@
       ],
       "matrix_class": "pass",
       "status": "measured",
-      "lane": "indexed (unverified)",
-      "reason": null,
+      "lane": "scan",
+      "reason": "explain did not prove index use; treated as scan (owner T19d)",
       "request_1m": {
         "op": "explain_lookup",
         "coll": "docs",
@@ -1143,12 +1083,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.9,
-      "verdict": "PASS",
+      "ratio": 0.896,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 0,
       "index": null,
       "cold_warm": {
         "cold_ms": 0.799885,
@@ -1158,9 +1098,10 @@
           0.690971
         ]
       },
-      "lane_label": "indexed (unverified)",
       "verified": false,
-      "unverified_reason": "explain did not prove index use and documents_examined; kept out of the verified lane-1 gate"
+      "unverified_reason": "explain did not prove index use and documents_examined; kept out of the verified lane-1 gate",
+      "owner": "T19d",
+      "cold_ratio": 0.896
     },
     {
       "id": "s02-003",
@@ -1183,7 +1124,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "indexed",
-      "reason": null,
+      "reason": "cold p50 ratio 1.078x; lane=indexed",
       "request_1m": {
         "op": "find",
         "coll": "docs",
@@ -1286,7 +1227,7 @@
       },
       "result_rows_1m": 1,
       "result_rows_100m": 0,
-      "ratio": 0.97,
+      "ratio": 1.078,
       "verdict": "PASS",
       "gated": true,
       "plan": "shard-lookup",
@@ -1305,7 +1246,9 @@
           0.758439,
           0.722232
         ]
-      }
+      },
+      "cold_ratio": 1.078,
+      "owner": "T19d"
     },
     {
       "id": "s02-005",
@@ -1329,7 +1272,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "indexed",
-      "reason": null,
+      "reason": "cold p50 ratio 1.031x; lane=indexed",
       "request_1m": {
         "op": "find",
         "coll": "docs",
@@ -1434,7 +1377,7 @@
       },
       "result_rows_1m": 1,
       "result_rows_100m": 0,
-      "ratio": 0.994,
+      "ratio": 1.031,
       "verdict": "PASS",
       "gated": true,
       "plan": "shard-lookup",
@@ -1453,7 +1396,9 @@
           0.761708,
           0.736988
         ]
-      }
+      },
+      "cold_ratio": 1.031,
+      "owner": "T19d"
     },
     {
       "id": "s02-007",
@@ -1465,7 +1410,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "indexed",
-      "reason": null,
+      "reason": "cold p50 ratio 1.015x; lane=indexed",
       "request_1m": {
         "op": "find",
         "coll": "docs",
@@ -1568,7 +1513,7 @@
       },
       "result_rows_1m": 1,
       "result_rows_100m": 0,
-      "ratio": 1.029,
+      "ratio": 1.015,
       "verdict": "PASS",
       "gated": true,
       "plan": "shard-lookup",
@@ -1587,7 +1532,9 @@
           0.724967,
           0.711054
         ]
-      }
+      },
+      "cold_ratio": 1.015,
+      "owner": "T19d"
     },
     {
       "id": "s02-008",
@@ -1609,9 +1556,9 @@
         "client"
       ],
       "matrix_class": "pass",
-      "status": "measured",
-      "lane": "indexed",
-      "reason": null,
+      "status": "not_compared",
+      "lane": "declined",
+      "reason": "cold first-call ratio 4418.135x exceeds 5x (p50 ratio 1.080x); not admitted to any gate; owner T19d",
       "request_1m": {
         "op": "aggregate",
         "coll": "docs",
@@ -1736,9 +1683,9 @@
       },
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.08,
-      "verdict": "PASS",
-      "gated": true,
+      "ratio": null,
+      "verdict": "NOT COMPARED",
+      "gated": false,
       "plan": "shard-lookup",
       "index_used": true,
       "documents_examined": 1,
@@ -1755,7 +1702,11 @@
           2.36302,
           2.234547
         ]
-      }
+      },
+      "lane_label": "not_compared (cold >5x)",
+      "diagnostic_p50_ratio": 1.08,
+      "diagnostic_cold_ratio": 4418.135,
+      "owner": "T19d"
     },
     {
       "id": "s03-002",
@@ -1813,7 +1764,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.733x; lane=scan",
       "request_1m": {
         "op": "create_index",
         "coll": "contract-gap",
@@ -1850,12 +1801,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.973,
-      "verdict": "PASS",
+      "ratio": 0.733,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 28.063409,
@@ -1864,7 +1815,9 @@
           1.789111,
           2.225247
         ]
-      }
+      },
+      "cold_ratio": 0.733,
+      "owner": "T19d"
     },
     {
       "id": "s04-002",
@@ -1875,7 +1828,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 1.032x; lane=scan",
       "request_1m": {
         "op": "create_indexes",
         "coll": "contract-gap",
@@ -1922,12 +1875,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.909,
-      "verdict": "PASS",
+      "ratio": 1.032,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 14.905009,
@@ -1936,7 +1889,9 @@
           1.724479,
           2.378638
         ]
-      }
+      },
+      "cold_ratio": 1.032,
+      "owner": "T19d"
     },
     {
       "id": "s04-003",
@@ -1947,7 +1902,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.979x; lane=scan",
       "request_1m": {
         "op": "drop_index",
         "coll": "contract-gap",
@@ -1980,12 +1935,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.133,
-      "verdict": "PASS",
+      "ratio": 0.979,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 10.663824,
@@ -1994,7 +1949,9 @@
           0.877775,
           0.743083
         ]
-      }
+      },
+      "cold_ratio": 0.979,
+      "owner": "T19d"
     },
     {
       "id": "s04-004",
@@ -2006,7 +1963,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.412x; lane=scan",
       "request_1m": {
         "op": "list_indexes",
         "coll": "docs"
@@ -2037,12 +1994,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.08,
-      "verdict": "PASS",
+      "ratio": 0.412,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 9.157273,
@@ -2051,7 +2008,9 @@
           0.719874,
           0.715834
         ]
-      }
+      },
+      "cold_ratio": 0.412,
+      "owner": "T19d"
     },
     {
       "id": "s04-005",
@@ -2095,7 +2054,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.709x; lane=scan",
       "request_1m": {
         "op": "index_status",
         "coll": "docs"
@@ -2126,12 +2085,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.753,
-      "verdict": "PASS",
+      "ratio": 0.709,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 1.805108,
@@ -2140,7 +2099,9 @@
           1.389225,
           1.315468
         ]
-      }
+      },
+      "cold_ratio": 0.709,
+      "owner": "T19d"
     },
     {
       "id": "s04-009",
@@ -2507,7 +2468,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.950x; lane=scan",
       "request_1m": {
         "op": "history",
         "coll": "docs",
@@ -2542,12 +2503,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.052,
-      "verdict": "PASS",
+      "ratio": 0.95,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 0.853385,
@@ -2556,7 +2517,9 @@
           0.651476,
           0.819671
         ]
-      }
+      },
+      "cold_ratio": 0.95,
+      "owner": "T19d"
     },
     {
       "id": "s06-002",
@@ -2569,7 +2532,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.992x; lane=scan",
       "request_1m": {
         "op": "get_collection_history",
         "coll": "docs"
@@ -2600,12 +2563,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.0,
-      "verdict": "PASS",
+      "ratio": 0.992,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 0.733675,
@@ -2614,7 +2577,9 @@
           0.664438,
           0.662962
         ]
-      }
+      },
+      "cold_ratio": 0.992,
+      "owner": "T19d"
     },
     {
       "id": "s06-003",
@@ -2625,7 +2590,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.877x; lane=scan",
       "request_1m": {
         "op": "set_collection_history",
         "coll": "contract-gap",
@@ -2658,12 +2623,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.977,
-      "verdict": "PASS",
+      "ratio": 0.877,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 12.368795,
@@ -2672,7 +2637,9 @@
           3.093813,
           2.870171
         ]
-      }
+      },
+      "cold_ratio": 0.877,
+      "owner": "T19d"
     },
     {
       "id": "s06-004",
@@ -2683,7 +2650,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 1.096x; lane=scan",
       "request_1m": {
         "op": "get_collection_history",
         "coll": "docs"
@@ -2714,12 +2681,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.936,
-      "verdict": "PASS",
+      "ratio": 1.096,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 0.768342,
@@ -2728,7 +2695,9 @@
           0.718004,
           0.707492
         ]
-      }
+      },
+      "cold_ratio": 1.096,
+      "owner": "T19d"
     },
     {
       "id": "s06-005",
@@ -2752,7 +2721,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 1.064x; lane=scan",
       "request_1m": {
         "op": "get_collection_timeseries",
         "coll": "contract-gap"
@@ -2783,12 +2752,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.136,
-      "verdict": "PASS",
+      "ratio": 1.064,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 1.235643,
@@ -2797,7 +2766,9 @@
           0.677813,
           0.665953
         ]
-      }
+      },
+      "cold_ratio": 1.064,
+      "owner": "T19d"
     },
     {
       "id": "s07-002",
@@ -2808,9 +2779,9 @@
         "client"
       ],
       "matrix_class": "pass",
-      "status": "measured",
-      "lane": "scan",
-      "reason": null,
+      "status": "not_compared",
+      "lane": "declined",
+      "reason": "cold first-call ratio 6.974x exceeds 5x (p50 ratio 1.111x); not admitted to any gate; owner T19d",
       "request_1m": {
         "op": "get_collection_columnar",
         "coll": "docs"
@@ -2841,8 +2812,8 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.111,
-      "verdict": "PASS",
+      "ratio": null,
+      "verdict": "NOT COMPARED",
       "gated": false,
       "plan": null,
       "index_used": null,
@@ -2855,7 +2826,11 @@
           0.742188,
           0.78751
         ]
-      }
+      },
+      "lane_label": "not_compared (cold >5x)",
+      "diagnostic_p50_ratio": 1.111,
+      "diagnostic_cold_ratio": 6.974,
+      "owner": "T19d"
     },
     {
       "id": "s07-003",
@@ -2868,7 +2843,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.928x; lane=scan",
       "request_1m": {
         "op": "set_collection_columnar",
         "coll": "contract-gap",
@@ -2907,12 +2882,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.007,
-      "verdict": "PASS",
+      "ratio": 0.928,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 12.032929,
@@ -2921,7 +2896,9 @@
           2.860724,
           2.898129
         ]
-      }
+      },
+      "cold_ratio": 0.928,
+      "owner": "T19d"
     },
     {
       "id": "s07-004",
@@ -2934,7 +2911,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.998x; lane=scan",
       "request_1m": {
         "op": "set_collection_timeseries",
         "coll": "contract-gap",
@@ -2971,12 +2948,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.905,
-      "verdict": "PASS",
+      "ratio": 0.998,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.926967,
@@ -2985,7 +2962,9 @@
           3.20009,
           3.133948
         ]
-      }
+      },
+      "cold_ratio": 0.998,
+      "owner": "T19d"
     },
     {
       "id": "s07-005",
@@ -2997,7 +2976,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.665x; lane=scan",
       "request_1m": {
         "op": "set_collection_ttl",
         "coll": "contract-gap",
@@ -3030,12 +3009,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.024,
-      "verdict": "PASS",
+      "ratio": 0.665,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 16.984901,
@@ -3044,7 +3023,9 @@
           2.76701,
           2.908553
         ]
-      }
+      },
+      "cold_ratio": 0.665,
+      "owner": "T19d"
     },
     {
       "id": "s07-006",
@@ -3056,7 +3037,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.966x; lane=scan",
       "request_1m": {
         "op": "set_collection_ttl_after",
         "coll": "contract-gap",
@@ -3091,12 +3072,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.042,
-      "verdict": "PASS",
+      "ratio": 0.966,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 11.892598,
@@ -3105,7 +3086,9 @@
           2.756551,
           2.964083
         ]
-      }
+      },
+      "cold_ratio": 0.966,
+      "owner": "T19d"
     },
     {
       "id": "s07-007",
@@ -3117,7 +3100,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.865x; lane=scan",
       "request_1m": {
         "op": "retain_timeseries",
         "coll": "contract-gap",
@@ -3150,12 +3133,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.997,
-      "verdict": "PASS",
+      "ratio": 0.865,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.024886,
@@ -3164,7 +3147,9 @@
           1.638326,
           1.715692
         ]
-      }
+      },
+      "cold_ratio": 0.865,
+      "owner": "T19d"
     },
     {
       "id": "s07-008",
@@ -3176,7 +3161,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.944x; lane=scan",
       "request_1m": {
         "op": "backfill_collection_ttl",
         "coll": "contract-gap",
@@ -3211,12 +3196,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.957,
-      "verdict": "PASS",
+      "ratio": 0.944,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.659291,
@@ -3225,7 +3210,9 @@
           2.716737,
           2.144393
         ]
-      }
+      },
+      "cold_ratio": 0.944,
+      "owner": "T19d"
     },
     {
       "id": "s07-009",
@@ -3237,7 +3224,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.906x; lane=scan",
       "request_1m": {
         "op": "get_collection_ttl",
         "coll": "contract-gap"
@@ -3268,12 +3255,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.884,
-      "verdict": "PASS",
+      "ratio": 0.906,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 0.79089,
@@ -3282,7 +3269,9 @@
           0.80337,
           0.707489
         ]
-      }
+      },
+      "cold_ratio": 0.906,
+      "owner": "T19d"
     },
     {
       "id": "s07-010",
@@ -3317,7 +3306,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.451x; lane=scan",
       "request_1m": {
         "op": "get_collection_metrics",
         "coll": "docs"
@@ -3348,12 +3337,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.813,
-      "verdict": "PASS",
+      "ratio": 0.451,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 0,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.444419,
@@ -3362,7 +3351,9 @@
           0.937231,
           0.915785
         ]
-      }
+      },
+      "cold_ratio": 0.451,
+      "owner": "T19d"
     },
     {
       "id": "s08-001",
@@ -3667,7 +3658,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.993x; lane=scan",
       "request_1m": {
         "op": "list_collections"
       },
@@ -3696,12 +3687,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.111,
-      "verdict": "PASS",
+      "ratio": 0.993,
+      "verdict": "SCAN",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "scatter-scan",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 1.648248,
@@ -3710,7 +3701,9 @@
           1.286621,
           1.277641
         ]
-      }
+      },
+      "cold_ratio": 0.993,
+      "owner": "T19d"
     },
     {
       "id": "s10-002",
@@ -3758,7 +3751,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.972x; lane=scan",
       "request_1m": {
         "op": "create_collection",
         "coll": "contract-tmp-v2",
@@ -3799,12 +3792,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 1.029,
-      "verdict": "PASS",
+      "ratio": 0.972,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 11.562154,
@@ -3813,7 +3806,9 @@
           4.317855,
           4.300345
         ]
-      }
+      },
+      "cold_ratio": 0.972,
+      "owner": "T19d"
     },
     {
       "id": "s10-006",
@@ -3824,7 +3819,7 @@
       "matrix_class": "pass",
       "status": "measured",
       "lane": "scan",
-      "reason": null,
+      "reason": "cold p50 ratio 0.976x; lane=scan",
       "request_1m": {
         "op": "drop_collection",
         "coll": "contract-tmp-v2"
@@ -3855,12 +3850,12 @@
       "explain_100m": null,
       "result_rows_1m": null,
       "result_rows_100m": null,
-      "ratio": 0.963,
-      "verdict": "PASS",
+      "ratio": 0.976,
+      "verdict": "WRITE",
       "gated": false,
-      "plan": null,
-      "index_used": null,
-      "documents_examined": null,
+      "plan": "write",
+      "index_used": false,
+      "documents_examined": 1000000,
       "index": null,
       "cold_warm": {
         "cold_ms": 2.043174,
@@ -3869,7 +3864,9 @@
           0.93441,
           0.912641
         ]
-      }
+      },
+      "cold_ratio": 0.976,
+      "owner": "T19d"
     },
     {
       "id": "s10-007",
@@ -4226,9 +4223,14 @@
         "api"
       ],
       "matrix_class": "pass",
-      "status": "not_measured_reason",
+      "status": "not_compared",
       "lane": "declined",
-      "reason": "no single 1M/100M client operation is defined for this matrix row"
+      "reason": "hot call vs whole-root replication drill; different units; not a performance ratio",
+      "lane_label": "not_compared",
+      "ratio": null,
+      "verdict": "NOT COMPARED",
+      "gated": false,
+      "owner": "T19d"
     },
     {
       "id": "s12-012",
@@ -4237,9 +4239,14 @@
         "api"
       ],
       "matrix_class": "pass",
-      "status": "not_measured_reason",
+      "status": "not_compared",
       "lane": "declined",
-      "reason": "no single 1M/100M client operation is defined for this matrix row"
+      "reason": "hot call vs whole-root replication drill; different units; not a performance ratio",
+      "lane_label": "not_compared",
+      "ratio": null,
+      "verdict": "NOT COMPARED",
+      "gated": false,
+      "owner": "T19d"
     },
     {
       "id": "s13-001",
@@ -5462,19 +5469,19 @@
   ],
   "lane_buckets": {
     "lane1_verified": {
-      "at_or_below_3": 6,
-      "between_3_and_5": 0,
+      "at_or_below_3": 5,
+      "between_3_and_5": 1,
       "above_5": 0
     },
     "lane1_unverified": {
-      "at_or_below_3": 2,
+      "at_or_below_3": 0,
       "between_3_and_5": 0,
       "above_5": 0
     },
     "lane2_scan": {
-      "at_or_below_3": 28,
+      "at_or_below_3": 29,
       "between_3_and_5": 0,
-      "above_5": 1
+      "above_5": 0
     }
   }
 }

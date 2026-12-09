@@ -1,26 +1,11 @@
 {
   "artifact": "data/coverage/contract-paired-probe.json",
-  "status": "pass",
-  "method": "frozen golden oracle verification already recorded in data/coverage/golden-live.verify.json",
-  "golden_live_verify": {
-    "artifact": "data/coverage/golden-live.json",
-    "golden": "data/golden/appendix-b-single.json",
-    "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
-    "verdict_snapshot": "data/golden/appendix-b-single.verdicts.json",
-    "verdict_snapshot_sha256": "20046708de07d10a74ebf6e125dde6660cc943861d837535703b47651bbdcae8",
-    "verdicts_unchanged": true,
-    "live_capture_sha256": "81a236b631cb2069033e8d3eadf53e393a8ae35ddda7bd053e47634cb1ee3275",
-    "harness_exit_code": 1,
-    "golden_pass_rows": 69,
-    "checked_rows": 69,
-    "parity_rows_with_single_digest": 19,
-    "daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500",
-    "drift": [],
-    "verdict": "pass"
-  },
-  "measurement_build": {
-    "commit": "86c5ce13f704049150a74c731b99092c628b4622",
-    "daemon_sha256": "053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106"
-  },
-  "note": "The frozen-oracle probe was captured at golden daemon sha 73c0ab7b; the measurement daemon is 053ec7ca. No product code was changed during the measurement/contract work; only harness/data artifacts were added. A same-daemon golden rerun is not claimed."
+  "status": "fail",
+  "daemon_sha256": "053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106",
+  "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
+  "harness_exit_code": 1,
+  "checked_rows": 0,
+  "drift": [],
+  "error": "unsupported_operation: sharded: cursor_aggregate not supported (aggregate_cursor_needs_catalog_resume_token)",
+  "note": "Same-daemon Appendix-B paired probe attempted against the frozen golden and failed before producing a capture. The 1M/100M contract measurements are separate. This is reported as FAIL, not pass."
 }
