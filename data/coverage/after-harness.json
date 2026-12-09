@@ -62,7 +62,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-111110-1796801231379"
+            "_id": "mut-insert-113831-1796801233205"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -78,8 +78,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-111110-1796801231379-1",
-                "mut-many-111110-1796801231379-2"
+                "mut-many-113831-1796801233205-1",
+                "mut-many-113831-1796801233205-2"
               ]
             }
           }
@@ -238,7 +238,7 @@
           ]
         },
         "single_sha256": "3782d8246024fd427189179c7a331e061618c43769fabe7adc97913902151939",
-        "sharded_sha256": "c390f1a29971332dd7428467c7f145a043eb0d103d09842afc9736f43265a4d6"
+        "sharded_sha256": "cde5533c1e473dff5867488fc9be33010306c3ecc8a253d3176bbc19f1cb9101"
       }
     },
     "s04-004": {
@@ -2885,7 +2885,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796801232211"
+        "id": "wire-1796801234049"
       }
     },
     "s13-005": {
@@ -3144,7 +3144,7 @@
           ]
         },
         "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
-        "sharded_sha256": "b993a17ffa9d9f3de05fbe33b07b198752bba8adb3201f99f6f94181f818d0c8"
+        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
       }
     },
     "s14-024": {
@@ -3387,7 +3387,7 @@
         "passed": 839,
         "failed": 0,
         "log": "data/coverage/workspace-test-current.log",
-        "log_sha256": "beb542014a403ef2a35f5887f7644be724406ac48cba5f8e27ff66b440357016",
+        "log_sha256": "6fe4cb108ac369f100e31f45c6358fd6ea5cfe8e78421fcd8ad4e417e4cb1132",
         "detail": "58 suites, 839 passed, 0 failed"
       }
     },
@@ -3508,11 +3508,15 @@
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 5113.877083,
-        "100m_ms": 117.764,
+        "100m_ms": 105.837,
         "100m_rows": 500,
-        "100m_filter": "_id $in 500 sampled ids",
+        "100m_filter": {
+          "_id": {
+            "$in": "500 sampled ids"
+          }
+        },
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=5113.877083 100m=117.764 rows=500"
+        "detail": "1m=5113.877083 100m=105.837 rows=500"
       }
     },
     "s17-004": {

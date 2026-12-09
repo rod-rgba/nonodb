@@ -2,7 +2,7 @@
   "artifact": "data/coverage/after-b.json",
   "label": "after",
   "raw": "data/coverage/after-harness-b.json",
-  "raw_sha256": "10161e478f940e38c4e42c691cda1096170c37dd228933d140ba4d11c0c1ecd3",
+  "raw_sha256": "4d3420e6e743e7301deb12ddf6b521bcaa3c21ff9c75ab5b3bfc9cf8639a9cd7",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
@@ -10409,7 +10409,7 @@
         "passed": 839,
         "failed": 0,
         "log": "data/coverage/workspace-test-current.log",
-        "log_sha256": "a04a93e10d5cce415c50a741b6ce45df6f33d9abdd973729e127fd41bd8c8aa0",
+        "log_sha256": "6fe4cb108ac369f100e31f45c6358fd6ea5cfe8e78421fcd8ad4e417e4cb1132",
         "detail": "58 suites, 839 passed, 0 failed"
       },
       "typed_reason": null,
@@ -10810,11 +10810,15 @@
         "mode": "measured",
         "op": "cursor_find_get_more",
         "1m_ms": 5113.877083,
-        "100m_ms": 117.764,
+        "100m_ms": 105.837,
         "100m_rows": 500,
-        "100m_filter": "_id $in 500 sampled ids",
+        "100m_filter": {
+          "_id": {
+            "$in": "500 sampled ids"
+          }
+        },
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=5113.877083 100m=117.764 rows=500"
+        "detail": "1m=5113.877083 100m=105.837 rows=500"
       },
       "typed_reason": null,
       "reason": null,

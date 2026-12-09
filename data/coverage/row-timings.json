@@ -1,7 +1,7 @@
 {
   "artifact": "data/coverage/row-timings.json",
   "build": {
-    "commit": "25d1c7321d2ac1376de25c1a90c734c0aa5f5da8",
+    "commit": "4f390e3dadbc28e1a4d881c7474d575d671a165f",
     "daemon_sha256": "053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106"
   },
   "rows": [
@@ -338,9 +338,9 @@
       "source": "measured",
       "1m_p50_ms": 2798.415505,
       "1m_p95_ms": 2943.095535,
-      "100m_p50_ms": 117.764,
-      "100m_p95_ms": 117.764,
-      "ratio": 0.042,
+      "100m_p50_ms": 105.837,
+      "100m_p95_ms": 105.837,
+      "ratio": 0.038,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -372,9 +372,9 @@
       "source": "measured",
       "1m_p50_ms": 2798.415505,
       "1m_p95_ms": 2943.095535,
-      "100m_p50_ms": 117.764,
-      "100m_p95_ms": 117.764,
-      "ratio": 0.042,
+      "100m_p50_ms": 105.837,
+      "100m_p95_ms": 105.837,
+      "ratio": 0.038,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -389,9 +389,9 @@
       "source": "measured",
       "1m_p50_ms": 2798.415505,
       "1m_p95_ms": 2943.095535,
-      "100m_p50_ms": 117.764,
-      "100m_p95_ms": 117.764,
-      "ratio": 0.042,
+      "100m_p50_ms": 105.837,
+      "100m_p95_ms": 105.837,
+      "ratio": 0.038,
       "budget": 3.0,
       "verdict": "PASS"
     },
@@ -3578,9 +3578,9 @@
       "source": "measured",
       "1m_p50_ms": 2798.415505,
       "1m_p95_ms": 2943.095535,
-      "100m_p50_ms": 117.764,
-      "100m_p95_ms": 117.764,
-      "ratio": 0.042,
+      "100m_p50_ms": 105.837,
+      "100m_p95_ms": 105.837,
+      "ratio": 0.038,
       "budget": 3.0,
       "verdict": "PASS"
     },

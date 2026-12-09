@@ -281,7 +281,7 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 
 `s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.
 
-`s17-003` uses `data/coverage/replication/cursor-100m.json`: a 500-document `$in` cursor was drained in 117.8 ms on the 100M root, after the same cursor measured 2798.4 ms on 1M.
+`s17-003` uses `data/coverage/replication/cursor-100m.json`: a 500-document `$in` cursor was drained in 105.8 ms on the 100M root; the cursor artifact records the build, daemon sha, query and runs.
 
 ### Remaining pass operations outside the measured tables
 
@@ -343,7 +343,7 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `25d1c7321d2ac1376de25c1a90c734c0aa5f5da8` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
+Build commit `4f390e3dadbc28e1a4d881c7474d575d671a165f` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -365,10 +365,10 @@ Build commit `25d1c7321d2ac1376de25c1a90c734c0aa5f5da8` daemon sha256 `053ec7cae
 | `s02-001` | api,client | pass | 0.916642 | 1.947168 | 2.124 | PASS |  | measured |
 | `s02-002` | api | pass | 0.781864 | 1.079409 | 1.381 | PASS |  | measured |
 | `s02-003` | api | pass | 0.981644 | 0.704086 | 0.717 | PASS |  | measured |
-| `s02-004` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
+| `s02-004` | api,client | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
 | `s02-005` | api,client | pass | 0.777787 | 0.733131 | 0.943 | PASS |  | measured |
-| `s02-006` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
-| `s02-007` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
+| `s02-006` | api,client | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
+| `s02-007` | api,client | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
 | `s02-008` | api,client | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: watch not supported (no_global_sequence) |
 | `s03-001` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s03-002` | api,cli | pass | 1.113127 | 1.383242 | 1.243 | PASS |  | measured |
@@ -555,7 +555,7 @@ Build commit `25d1c7321d2ac1376de25c1a90c734c0aa5f5da8` daemon sha256 `053ec7cae
 | `s16-010` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-001` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-002` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-003` | performance | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
+| `s17-003` | performance | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
 | `s17-004` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-005` | performance | pass | 594.709 | 795.901 | 1.338 | PASS |  | measured |
 | `s17-006` | performance | pass | 2595.301 | 6.392 | 0.002 | PASS |  | measured |

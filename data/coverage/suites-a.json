@@ -283,9 +283,13 @@
         "1m_ms": 5113.877083,
         "100m_ms": 117.764,
         "100m_rows": 500,
-        "100m_filter": "_id $in 500 sampled ids",
+        "100m_filter": {
+          "_id": {
+            "$in": "500 sampled ids"
+          }
+        },
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=5113.877083 100m=117.764 rows=500"
+        "detail": "1m=5113.877083 100m=105.837 rows=500"
       }
     },
     "s17-004": {
