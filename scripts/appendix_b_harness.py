@@ -1031,8 +1031,19 @@ def cypher_cases(h: Harness) -> None:
         result = h.exec({"op": "cypher", "coll": "sharded-graph", "query": query})
         rows = result.get("rows")
         assert isinstance(rows, list), (ident, result)
-        h.record(ident, "pass", {"mode": "measured", "op": "cypher", "query": query,
-                                 "rows": len(rows), "result_sha256": digest(rows)})
+        evidence = {"mode": "measured", "op": "cypher", "query": query,
+                    "rows": len(rows), "result_sha256": digest(rows)}
+        if ident == "x-cypher-limit":
+            assert len(rows) == 3, (ident, len(rows))
+        if ident == "x-cypher-skip":
+            assert len(rows) == 22, (ident, len(rows))
+        if ident == "x-cypher-order-by":
+            ids = [row.get("id") for row in rows]
+            assert ids == sorted(ids), (ident, ids)
+            evidence["ordered_ids"] = ids
+            evidence["head"] = ids[:3]
+            evidence["tail"] = ids[-3:]
+        h.record(ident, "pass", evidence)
 
     hybrid_payload = {"field": "vec", "vector": [1.0, 0.0], "k": 4, "max_depth": 1,
                       "limit": 4, "vector_weight": 0.6, "graph_weight": 0.4}

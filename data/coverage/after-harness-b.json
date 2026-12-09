@@ -62,7 +62,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-107458-1796801130935"
+            "_id": "mut-insert-113831-1796801233205"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -78,8 +78,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-107458-1796801130935-1",
-                "mut-many-107458-1796801130935-2"
+                "mut-many-113831-1796801233205-1",
+                "mut-many-113831-1796801233205-2"
               ]
             }
           }
@@ -853,7 +853,43 @@
         "op": "cypher",
         "query": "MATCH (n) RETURN n._id AS id ORDER BY id",
         "rows": 24,
-        "result_sha256": "70e957fe381a1c19c81493b641dece8f8d25ff4e2415ce4d81ba1df66253e47c"
+        "result_sha256": "70e957fe381a1c19c81493b641dece8f8d25ff4e2415ce4d81ba1df66253e47c",
+        "ordered_ids": [
+          "d0000000",
+          "d0000001",
+          "d0000002",
+          "d0000003",
+          "d0000004",
+          "d0000005",
+          "d0000006",
+          "d0000007",
+          "d0000008",
+          "d0000009",
+          "d0000010",
+          "d0000011",
+          "edge-00",
+          "edge-01",
+          "edge-02",
+          "edge-03",
+          "edge-04",
+          "edge-05",
+          "edge-06",
+          "edge-07",
+          "edge-08",
+          "edge-09",
+          "edge-10",
+          "edge-11"
+        ],
+        "head": [
+          "d0000000",
+          "d0000001",
+          "d0000002"
+        ],
+        "tail": [
+          "edge-09",
+          "edge-10",
+          "edge-11"
+        ]
       }
     },
     "x-cypher-where": {
@@ -2849,7 +2885,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796801132066"
+        "id": "wire-1796801234049"
       }
     },
     "s13-005": {

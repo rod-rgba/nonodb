@@ -62,7 +62,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-104742-1796801128826"
+            "_id": "mut-insert-111110-1796801231379"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -78,8 +78,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-104742-1796801128826-1",
-                "mut-many-104742-1796801128826-2"
+                "mut-many-111110-1796801231379-1",
+                "mut-many-111110-1796801231379-2"
               ]
             }
           }
@@ -238,7 +238,7 @@
           ]
         },
         "single_sha256": "3782d8246024fd427189179c7a331e061618c43769fabe7adc97913902151939",
-        "sharded_sha256": "cde5533c1e473dff5867488fc9be33010306c3ecc8a253d3176bbc19f1cb9101"
+        "sharded_sha256": "c390f1a29971332dd7428467c7f145a043eb0d103d09842afc9736f43265a4d6"
       }
     },
     "s04-004": {
@@ -853,7 +853,43 @@
         "op": "cypher",
         "query": "MATCH (n) RETURN n._id AS id ORDER BY id",
         "rows": 24,
-        "result_sha256": "70e957fe381a1c19c81493b641dece8f8d25ff4e2415ce4d81ba1df66253e47c"
+        "result_sha256": "70e957fe381a1c19c81493b641dece8f8d25ff4e2415ce4d81ba1df66253e47c",
+        "ordered_ids": [
+          "d0000000",
+          "d0000001",
+          "d0000002",
+          "d0000003",
+          "d0000004",
+          "d0000005",
+          "d0000006",
+          "d0000007",
+          "d0000008",
+          "d0000009",
+          "d0000010",
+          "d0000011",
+          "edge-00",
+          "edge-01",
+          "edge-02",
+          "edge-03",
+          "edge-04",
+          "edge-05",
+          "edge-06",
+          "edge-07",
+          "edge-08",
+          "edge-09",
+          "edge-10",
+          "edge-11"
+        ],
+        "head": [
+          "d0000000",
+          "d0000001",
+          "d0000002"
+        ],
+        "tail": [
+          "edge-09",
+          "edge-10",
+          "edge-11"
+        ]
       }
     },
     "x-cypher-where": {
@@ -2849,7 +2885,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796801129945"
+        "id": "wire-1796801232211"
       }
     },
     "s13-005": {
@@ -3108,7 +3144,7 @@
           ]
         },
         "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
-        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
+        "sharded_sha256": "b993a17ffa9d9f3de05fbe33b07b198752bba8adb3201f99f6f94181f818d0c8"
       }
     },
     "s14-024": {
