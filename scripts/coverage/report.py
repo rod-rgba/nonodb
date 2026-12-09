@@ -216,7 +216,7 @@ def main() -> None:
         "|---|---|---|---|---|---|",
     ]
     create_ids = {"s10-005", "s10-006", "s10-008", "s10-009", "s14-018"}
-    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-003"}
+    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-003", "s17-006"}
     for row in unassigned:
         if row["id"] in measured_new_ids:
             continue
