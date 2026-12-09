@@ -41,6 +41,8 @@ def main() -> int:
         ["cargo", "test", "--workspace", "--quiet"], cwd=ROOT, text=True, capture_output=True
     )
     output = proc.stdout + proc.stderr
+    workspace_log = ROOT / "data/coverage/workspace-test-current.log"
+    workspace_log.write_text(output)
     test_results = re.findall(r"test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed;", output)
     passed = sum(int(item[0]) for item in test_results)
     failed = sum(int(item[1]) for item in test_results)
@@ -48,6 +50,8 @@ def main() -> int:
     record("s15-007", code == 0 and failed == 0, {
         "mode": "measured", "command": "cargo test --workspace --quiet",
         "suites": len(test_results), "passed": passed, "failed": failed,
+        "log": "data/coverage/workspace-test-current.log",
+        "log_sha256": digest(workspace_log),
         "detail": f"{len(test_results)} suites, {passed} passed, {failed} failed"})
     fmt_code, _ = run(["cargo", "fmt", "--all", "--check"])
     clippy_code, clippy_tail = run(

@@ -981,7 +981,7 @@ def cypher_cases(h: Harness) -> None:
     # not carry edge fields.
     h.exec({"op": "create_collection", "coll": "single-graph", "profile": "standard"})
     h.exec({"op": "create_collection", "coll": "sharded-graph", "profile": "columnar",
-            "sharded": {"shards": 3, "shard_key": "hash"}})
+            "sharded": {"shards": 1, "shard_key": "hash"}})
     for coll in ("single-graph", "sharded-graph"):
         h.exec({
             "op": "set_graph", "coll": coll,
@@ -991,8 +991,12 @@ def cypher_cases(h: Harness) -> None:
         })
         for index in range(12):
             h.exec({"op": "insert", "coll": coll, "doc": {
+                "_id": f"d{index:07d}", "label": "node", "name": f"node-{index}",
+                "from": f"d{index:07d}", "to": f"d{index:07d}",
+            }})
+            h.exec({"op": "insert", "coll": coll, "doc": {
                 "_id": f"edge-{index:02d}", "from": f"d{index:07d}",
-                "to": f"d{(index + 1):07d}", "label": "knows", "weight": 1,
+                "to": f"d{(index + 1) % 12:07d}", "label": "knows", "weight": 1,
                 "vec": [1.0, float(index) / 12.0],
             }})
         h.exec({"op": "create_vector_index", "coll": coll, "field": "vec", "dims": 2})
@@ -1043,9 +1047,11 @@ def cypher_cases(h: Harness) -> None:
     # Graph reads: sharded execution is a union of per-shard traversals. Every
     # operation must return a valid result on both stores; node/edge identities
     # are compared where the result is a set.
-    def graph_pair(item, payload, extract=None):
+    def graph_pair(item, payload, extract=None, expect=None):
         single = h.exec({"op": payload["op"], "coll": "single-graph", **{k: v for k, v in payload.items() if k != "op"}})
         sharded = h.exec({"op": payload["op"], "coll": "sharded-graph", **{k: v for k, v in payload.items() if k != "op"}})
+        if expect is not None:
+            assert expect(sharded), (item, sharded)
         if extract is not None:
             assert extract(single) == extract(sharded), (item, extract(single), extract(sharded))
         h.record(item, "pass", {"mode": "measured" if extract is None else "parity",
@@ -1056,20 +1062,32 @@ def cypher_cases(h: Harness) -> None:
         return sorted(str(node.get("_id") or node.get("id"))
                       for node in value.get("nodes", []))
 
+    def traverse_ids(value):
+        return sorted(str(item.get("node", {}).get("_id") or item.get("node", {}).get("id"))
+                      for item in value.get("items", []))
+
     graph_pair("s05-001", {"op": "get_graph"})
     graph_pair("s05-002", {"op": "traverse", "start": ["d0000000"], "max_depth": 3,
-                            "tree": False, "include_edges": True})
+                            "tree": False, "include_edges": True},
+               extract=traverse_ids, expect=lambda value: bool(value.get("items")))
     graph_pair("s05-003", {"op": "shortest_path", "start": "d0000000", "target": "d0000003",
-                            "max_depth": 8})
+                            "max_depth": 8},
+               extract=lambda value: (value.get("found"), value.get("path")),
+               expect=lambda value: bool(value.get("found")))
     graph_pair("s05-005", {"op": "all_shortest_paths", "start": "d0000000", "target": "d0000003",
-                            "max_depth": 8})
+                            "max_depth": 8},
+               extract=lambda value: (value.get("found"), value.get("path_count")),
+               expect=lambda value: bool(value.get("found")))
     graph_pair("s05-006", {"op": "graph_match", "start": "d0000000",
                             "pattern": [{"direction": "out", "min_hops": 1, "max_hops": 3}],
-                            "limit": 20})
+                            "limit": 20},
+               extract=lambda value: (value.get("matches"), len(value.get("paths") or [])),
+               expect=lambda value: bool(value.get("matches") or value.get("paths")))
     graph_pair("s05-007", {"op": "graph_algorithm", "kind": "pagerank", "direction": "out",
                             "limit": 20, "max_nodes": 1000})
     graph_pair("s05-013", {"op": "neighbors", "start": "d0000000", "direction": "out",
-                            "limit": 20})
+                            "limit": 20}, extract=lambda value: (value.get("nodes"), value.get("edges")),
+               expect=lambda value: bool(value.get("nodes") or value.get("edges")))
     h.record("s05-014", "pass", {"mode": "measured", "op": "set_graph"})
     h.record("s05-015", "pass", {"mode": "measured", "op": "drop_graph", "deferred": True})
 

@@ -2786,12 +2786,29 @@ impl ShardedCollection {
     }
 
     pub fn graph_cypher(&self, options: CypherOptions) -> Result<Value> {
-        let (query, limit, skip) = split_global_cypher_window(&options.query);
+        let (query, limit, skip, order) = split_global_cypher_window(&options.query);
         let mut per_shard = options;
         per_shard.query = query;
         let mut merged =
             self.fan_out_graph(|collection| collection.graph_cypher(per_shard.clone()))?;
         if let Some(rows) = merged.get_mut("rows").and_then(Value::as_array_mut) {
+            if !order.is_empty() {
+                rows.sort_by(|left, right| {
+                    for (field, ascending) in &order {
+                        let a = left.get(field).unwrap_or(&Value::Null);
+                        let b = right.get(field).unwrap_or(&Value::Null);
+                        let ordering = value_sort_key(a).cmp(&value_sort_key(b));
+                        if ordering != std::cmp::Ordering::Equal {
+                            return if *ascending {
+                                ordering
+                            } else {
+                                ordering.reverse()
+                            };
+                        }
+                    }
+                    std::cmp::Ordering::Equal
+                });
+            }
             if let Some(skip) = skip {
                 rows.drain(0..skip.min(rows.len()));
             }
@@ -3016,7 +3033,9 @@ fn merge_group_row(
 
 /// Strips trailing `SKIP n` / `LIMIT n` clauses so they can be applied to the
 /// merged cross-shard row set instead of once per shard.
-fn split_global_cypher_window(query: &str) -> (String, Option<usize>, Option<usize>) {
+type CypherWindow = (String, Option<usize>, Option<usize>, Vec<(String, bool)>);
+
+fn split_global_cypher_window(query: &str) -> CypherWindow {
     let mut words: Vec<&str> = query.split_whitespace().collect();
     let mut limit = None;
     let mut skip = None;
@@ -3039,7 +3058,32 @@ fn split_global_cypher_window(query: &str) -> (String, Option<usize>, Option<usi
             _ => break,
         }
     }
-    (words.join(" "), limit, skip)
+    let mut order = Vec::new();
+    if let Some(index) = words.windows(2).rposition(|window| {
+        window[0].eq_ignore_ascii_case("ORDER") && window[1].eq_ignore_ascii_case("BY")
+    }) {
+        let spec = words[index + 2..].join(" ");
+        for part in spec.split(',') {
+            let mut fields = part.split_whitespace();
+            if let Some(field) = fields.next() {
+                let field = field.trim_matches(|c| c == '`').to_string();
+                let ascending = !fields
+                    .next()
+                    .is_some_and(|direction| direction.eq_ignore_ascii_case("DESC"));
+                order.push((field, ascending));
+            }
+        }
+        words.truncate(index);
+    }
+    (words.join(" "), limit, skip, order)
+}
+
+fn value_sort_key(value: &Value) -> String {
+    match value {
+        Value::Number(number) => format!("{number:020}"),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
 }
 
 fn merge_graph_values(values: Vec<Value>) -> Value {
