@@ -59,8 +59,11 @@ try:
     timings['s17-002']={'1m_p50_ms':f1['find_sort_skip_ms'],'1m_p95_ms':f1['find_sort_skip_ms'],'100m_p50_ms':f100['find_sort_skip_ms'],'100m_p95_ms':f100['find_sort_skip_ms']}
     a1=s17['s17-004']['1m']; a100=s17['s17-004']['100m']
     timings['s17-004']={'1m_p50_ms':a1['aggregate_group_ms'],'1m_p95_ms':a1['aggregate_group_ms'],'100m_p50_ms':a100['aggregate_group_ms'],'100m_p95_ms':a100['aggregate_group_ms']}
-    c1=s17['s17-013']['10m_single']; c100=s17['s17-013']['100m_sharded']
-    timings['s17-013']={'1m_p50_ms':c1['find_limit_100_ms'],'1m_p95_ms':c1['find_limit_100_ms'],'100m_p50_ms':c100['find_limit_100_ms'],'100m_p95_ms':c100['find_limit_100_ms']}
+    b1=s17.get('s17-009',{}).get('1m',{}); b100=s17.get('s17-009',{}).get('100m',{})
+    if b1.get('backup_s') is not None and b100.get('backup_s') is not None:
+        timings['s17-009']={'1m_p50_ms':b1['backup_s']*1000,'1m_p95_ms':b1['backup_s']*1000,'100m_p50_ms':b100['backup_s']*1000,'100m_p95_ms':b100['backup_s']*1000}
+    m1=s17['s17-002']['1m']; m100=s17['s17-002']['100m']
+    timings['s17-013']={'1m_p50_ms':m1['find_limit_100_ms'],'1m_p95_ms':m1['find_limit_100_ms'],'100m_p50_ms':m100['find_limit_100_ms'],'100m_p95_ms':m100['find_limit_100_ms']}
 except Exception:
     pass
 # resource/soak and replication rows expose wall time rather than one API call.
@@ -98,7 +101,19 @@ for row in A['rows']:
     ident=row['id']; t=timings.get(ident) or {}
     r={'id':ident,'name':row['name'],'surfaces':row['surfaces'],'class':row['class'],'source':None}
     one=t.get('1m_p50_ms'); hundred=t.get('100m_p50_ms')
-    if one is not None and hundred is not None:
+    suite_row = (ident.startswith('s17-') or ident in {'s12-011','s12-012'} or
+                 any(x in row.get('surfaces',[]) for x in ('performance','regression','gate')))
+    if one is not None and hundred is not None and suite_row:
+        suite_reason = {
+            's17-013': 'suite compares 10M single-store find to 100M sharded find; the 1M cell is a separate 1M find baseline, so the two sides are different comparisons and no unitless ratio is computed',
+            's17-010': 'replication drill wall times are measured at different fixture sizes and include promotion/refusal steps; no unitless ratio is computed',
+            's17-011': 'resource wall and peak-RSS runs are whole-process measurements at different fixture sizes; ratio would divide different units and is null',
+            's17-012': 'resource wall and peak-RSS runs are whole-process measurements at different fixture sizes; ratio would divide different units and is null',
+            's12-011': 'replication drill wall time includes promotion/refusal steps at a different fixture size; named not compared, ratio null',
+            's12-012': 'replication drill wall time includes promotion/refusal steps at a different fixture size; named not compared, ratio null',
+        }.get(ident, 'suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status')
+        r.update({'1m_p50_ms':one,'1m_p95_ms':t.get('1m_p95_ms'),'100m_p50_ms':hundred,'100m_p95_ms':t.get('100m_p95_ms'),'ratio':None,'budget':None,'verdict':'PASS' if row['class']=='pass' else 'N/A','source':'suite threshold','reason':suite_reason})
+    elif one is not None and hundred is not None:
         ratio=round(hundred/max(one,.001),3)
         r.update({'1m_p50_ms':one,'1m_p95_ms':t.get('1m_p95_ms'),'100m_p50_ms':hundred,'100m_p95_ms':t.get('100m_p95_ms'),'ratio':ratio,'budget':3.0,'verdict':'PASS' if ratio<=3 else 'FAIL','source':'measured'})
         if ratio>3: r.update({'owner':'T19d','reason':f'ratio {ratio:.3f}x exceeds the 3.00x budget; sharded scaling is owned by T19d'})

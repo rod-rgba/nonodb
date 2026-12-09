@@ -224,14 +224,16 @@ def main() -> None:
         "",
         f"Source: `{new_ops['artifact']}` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `{new_ops['build']['daemon_sha256']}`; commit `{new_ops['build']['commit']}`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.",
         "",
-        "| id | operation | 1M ms | 100M ms | ratio |",
-        "|---|---|---:|---:|---:|",
+        "Some rows execute against a small disposable collection inside the 1M/100M root; the `dataset scope` column states the documents actually touched. They are not a full-collection scan and are not used as lane-1 ratios.",
+        "",
+        "| id | operation | 1M ms | 100M ms | ratio | dataset scope |",
+        "|---|---|---:|---:|---:|---|",
     ]
     for ident, row in new_ops["operations"].items():
         one = row.get("1m", {}).get("ms")
         hundred = row.get("100m", {}).get("ms")
         ratio = f"{hundred / one:.3f}x" if one and hundred else "n/a"
-        lines.append(f"| `{ident}` | {row['name']} | {one if one is not None else 'error'} | {hundred if hundred is not None else 'error'} | {ratio} |")
+        lines.append(f"| `{ident}` | {row['name']} | {one if one is not None else 'error'} | {hundred if hundred is not None else 'error'} | {ratio} | {row.get('dataset_scope', 'docs collection')} |")
     lines += [
         "",
         "`s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.",
@@ -263,7 +265,7 @@ def main() -> None:
         "",
         "## All 257 rows: 1M/100M timing or an explicit named reason",
         "",
-        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002`, `s17-004`, `s17-007`, `s17-010`, `s17-011`, `s17-012` and `s17-013` are measured but exceed the 3.00x read/write budget and remain owned by T19d. `s17-009` has only a 1M Tier C backup/restore and is named not measured at 100M.",
+        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. Suite/threshold rows show their two-side values but carry `ratio: null` and derive the verdict from the suite status; they are never folded into the per-operation 3.00x gate. Rows that measure different things are named not compared in the reason column. `s17-009` now has an explicit 1M/100M backup pair from Tier C and the archived T12a3 whole-root run.",
         "",
         "| id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |",
         "|---|---|---|---:|---:|---:|---|---|---|",

@@ -1648,28 +1648,17 @@
           }
         },
         "cursor_find_get_more": {
-          "tier": "A",
-          "budget": 3.0,
           "p50_ms": 105.837,
           "p95_ms": 123.691,
-          "error": "timeout: request timed out",
-          "payload": {
-            "op": "find_cursor",
-            "filter": {
-              "_id": {
-                "$in": "500 sampled ids"
-              }
-            },
-            "batch_size": 100,
-            "limit": 500
-          },
           "runs": [
             {
               "p50_ms": 105.837,
               "p95_ms": 123.691
             }
           ],
-          "iterations": 1
+          "iterations": 1,
+          "source": "data/coverage/replication/cursor-100m.json",
+          "status": "measured"
         },
         "list_databases": {
           "tier": "A",
@@ -2192,7 +2181,9 @@
       "100m_p95_ms": 123.691,
       "ratio": 0.021,
       "budget": 3.0,
-      "verdict": "PASS"
+      "verdict": "FAIL",
+      "owner": "T19d",
+      "reason": "Tier A 100M cursor attempt timed out; the separate 500-row cursor artifact is used only for s17-003, not as this Tier A PASS"
     },
     {
       "op": "list_databases",

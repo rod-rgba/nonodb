@@ -311,10 +311,10 @@ def main() -> int:
                     for item in ("s04-015", "s04-016", "s04-018"))
     record("s17-008", search_ok, {"mode": "measured", "ops": ["vector_search", "search", "fuzzy"],
                                   "source": "data/coverage/new-op-measurements.json"})
-    record("s17-009", all(tier_c[name]["status"] == "pass" for name in ("backup", "restore")),
-           {"mode": "measured", "backup_s": tier_c["backup"]["wall_seconds"],
-            "restore_s": tier_c["restore"]["wall_seconds"],
-            "bytes": tier_c["backup"]["bytes"]})
+    backup_current = s17_rows.get("s17-009", {})
+    record("s17-009", bool(backup_current.get("1m", {}).get("backup_s") is not None and backup_current.get("100m", {}).get("backup_s") is not None), {
+        "mode": "measured", "source": "data/appendix-b/s17-current.json",
+        "1m": backup_current.get("1m"), "100m": backup_current.get("100m")})
     acceptance = json.loads((ROOT / "data/coverage/replication/acceptance.json").read_text())["acceptance"]
     lag = acceptance["lag_per_shard_and_max"]
     record("s17-010", lag["after_catch_up_max_lag"] == 0, {

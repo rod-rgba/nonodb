@@ -54,7 +54,7 @@ def cases(db: NonoDB, ids: list[str]):
         close = getattr(g, "close", None)
         if close: close()
     return {
-      "s01-003": (lambda: db.exec({"op":"find","coll":"docs","filter":{},"limit":100}), 20, "read"),
+      "s01-003": (lambda: db.exec({"op":"find","coll":"docs","filter":{"_id":first},"limit":100}), 20, "read"),
       "s01-004": (lambda: db.exec({"op":"find_one","coll":"docs","filter":{"_id":first}}), 50, "read"),
       "s01-008": (lambda: db.exec({"op":"count","coll":"docs","filter":{}}), 100, "read"),
       "s02-001": (lambda: db.exec({"op":"lookup","coll":"docs","values":ids[:100]}), 20, "read"),

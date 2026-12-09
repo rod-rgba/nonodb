@@ -23,7 +23,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs/TEMP_COLL batch; not a full scan"
     },
     "s01-010": {
       "id": "s01-010",
@@ -39,7 +40,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs/TEMP_COLL batch; not a full scan"
     },
     "s02-003": {
       "id": "s02-003",
@@ -55,7 +57,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s02-005": {
       "id": "s02-005",
@@ -71,7 +74,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s03-002": {
       "id": "s03-002",
@@ -87,7 +91,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; _id predicate)"
     },
     "s03-003": {
       "id": "s03-003",
@@ -103,7 +108,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; _id predicate)"
     },
     "s04-005": {
       "id": "s04-005",
@@ -119,7 +125,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-006": {
       "id": "s04-006",
@@ -135,7 +142,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-007": {
       "id": "s04-007",
@@ -151,7 +159,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-009": {
       "id": "s04-009",
@@ -167,7 +176,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-010": {
       "id": "s04-010",
@@ -183,7 +193,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-011": {
       "id": "s04-011",
@@ -199,7 +210,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-012": {
       "id": "s04-012",
@@ -215,7 +227,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-013": {
       "id": "s04-013",
@@ -231,7 +244,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-014": {
       "id": "s04-014",
@@ -247,7 +261,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-015": {
       "id": "s04-015",
@@ -263,7 +278,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-016": {
       "id": "s04-016",
@@ -279,7 +295,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-017": {
       "id": "s04-017",
@@ -295,7 +312,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-018": {
       "id": "s04-018",
@@ -311,7 +329,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-019": {
       "id": "s04-019",
@@ -327,7 +346,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-020": {
       "id": "s04-020",
@@ -343,7 +363,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s04-021": {
       "id": "s04-021",
@@ -359,7 +380,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-search disposable collection (50 docs)"
     },
     "s05-001": {
       "id": "s05-001",
@@ -375,7 +397,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-002": {
       "id": "s05-002",
@@ -391,7 +414,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-003": {
       "id": "s05-003",
@@ -407,7 +431,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-004": {
       "id": "s05-004",
@@ -423,7 +448,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-005": {
       "id": "s05-005",
@@ -439,7 +465,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-006": {
       "id": "s05-006",
@@ -455,7 +482,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-007": {
       "id": "s05-007",
@@ -471,7 +499,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-008": {
       "id": "s05-008",
@@ -487,7 +516,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-009": {
       "id": "s05-009",
@@ -503,7 +533,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-010": {
       "id": "s05-010",
@@ -519,7 +550,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-011": {
       "id": "s05-011",
@@ -535,7 +567,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-012": {
       "id": "s05-012",
@@ -551,7 +584,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-013": {
       "id": "s05-013",
@@ -567,7 +601,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-014": {
       "id": "s05-014",
@@ -583,7 +618,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-015": {
       "id": "s05-015",
@@ -599,7 +635,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-016": {
       "id": "s05-016",
@@ -615,7 +652,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-017": {
       "id": "s05-017",
@@ -631,7 +669,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-018": {
       "id": "s05-018",
@@ -647,7 +686,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s05-019": {
       "id": "s05-019",
@@ -663,7 +703,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "s07-010": {
       "id": "s07-010",
@@ -679,7 +720,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s07-011": {
       "id": "s07-011",
@@ -695,7 +737,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s08-001": {
       "id": "s08-001",
@@ -711,7 +754,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-002": {
       "id": "s08-002",
@@ -727,7 +771,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-003": {
       "id": "s08-003",
@@ -743,7 +788,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-004": {
       "id": "s08-004",
@@ -759,7 +805,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-005": {
       "id": "s08-005",
@@ -775,7 +822,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-006": {
       "id": "s08-006",
@@ -791,7 +839,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-007": {
       "id": "s08-007",
@@ -807,7 +856,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-008": {
       "id": "s08-008",
@@ -823,7 +873,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-009": {
       "id": "s08-009",
@@ -839,7 +890,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-010": {
       "id": "s08-010",
@@ -855,7 +907,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-011": {
       "id": "s08-011",
@@ -871,7 +924,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-012": {
       "id": "s08-012",
@@ -887,7 +941,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-013": {
       "id": "s08-013",
@@ -903,7 +958,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-014": {
       "id": "s08-014",
@@ -919,7 +975,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-015": {
       "id": "s08-015",
@@ -935,7 +992,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s08-016": {
       "id": "s08-016",
@@ -951,7 +1009,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "one-document disposable TEMP_COLL"
     },
     "s09-001": {
       "id": "s09-001",
@@ -967,7 +1026,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-002": {
       "id": "s09-002",
@@ -983,7 +1043,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-003": {
       "id": "s09-003",
@@ -999,7 +1060,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-004": {
       "id": "s09-004",
@@ -1015,7 +1077,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-005": {
       "id": "s09-005",
@@ -1031,7 +1094,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-006": {
       "id": "s09-006",
@@ -1047,7 +1111,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-007": {
       "id": "s09-007",
@@ -1063,7 +1128,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-008": {
       "id": "s09-008",
@@ -1079,7 +1145,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-009": {
       "id": "s09-009",
@@ -1095,7 +1162,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s09-010": {
       "id": "s09-010",
@@ -1111,7 +1179,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s10-002": {
       "id": "s10-002",
@@ -1127,7 +1196,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s10-003": {
       "id": "s10-003",
@@ -1143,7 +1213,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s10-004": {
       "id": "s10-004",
@@ -1159,7 +1230,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s10-010": {
       "id": "s10-010",
@@ -1175,7 +1247,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s10-011": {
       "id": "s10-011",
@@ -1191,7 +1264,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s10-012": {
       "id": "s10-012",
@@ -1207,7 +1281,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-007": {
       "id": "s11-007",
@@ -1223,7 +1298,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-008": {
       "id": "s11-008",
@@ -1239,7 +1315,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-009": {
       "id": "s11-009",
@@ -1255,7 +1332,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-010": {
       "id": "s11-010",
@@ -1271,7 +1349,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-011": {
       "id": "s11-011",
@@ -1287,7 +1366,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-012": {
       "id": "s11-012",
@@ -1303,7 +1383,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-013": {
       "id": "s11-013",
@@ -1319,7 +1400,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s11-014": {
       "id": "s11-014",
@@ -1335,7 +1417,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-001": {
       "id": "s12-001",
@@ -1351,7 +1434,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-002": {
       "id": "s12-002",
@@ -1367,7 +1451,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-003": {
       "id": "s12-003",
@@ -1383,7 +1468,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-004": {
       "id": "s12-004",
@@ -1399,7 +1485,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-005": {
       "id": "s12-005",
@@ -1415,7 +1502,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-006": {
       "id": "s12-006",
@@ -1431,7 +1519,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-007": {
       "id": "s12-007",
@@ -1447,7 +1536,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-008": {
       "id": "s12-008",
@@ -1463,7 +1553,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-009": {
       "id": "s12-009",
@@ -1479,7 +1570,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-010": {
       "id": "s12-010",
@@ -1495,7 +1587,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-011": {
       "id": "s12-011",
@@ -1511,7 +1604,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s12-012": {
       "id": "s12-012",
@@ -1527,7 +1621,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-001": {
       "id": "s13-001",
@@ -1543,7 +1638,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-002": {
       "id": "s13-002",
@@ -1559,7 +1655,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-003": {
       "id": "s13-003",
@@ -1575,7 +1672,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-004": {
       "id": "s13-004",
@@ -1591,7 +1689,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-005": {
       "id": "s13-005",
@@ -1607,7 +1706,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-006": {
       "id": "s13-006",
@@ -1623,7 +1723,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s13-008": {
       "id": "s13-008",
@@ -1639,7 +1740,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-002": {
       "id": "s14-002",
@@ -1655,7 +1757,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-003": {
       "id": "s14-003",
@@ -1671,7 +1774,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-004": {
       "id": "s14-004",
@@ -1687,7 +1791,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-006": {
       "id": "s14-006",
@@ -1703,7 +1808,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-007": {
       "id": "s14-007",
@@ -1719,7 +1825,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-008": {
       "id": "s14-008",
@@ -1735,7 +1842,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-009": {
       "id": "s14-009",
@@ -1751,7 +1859,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-010": {
       "id": "s14-010",
@@ -1767,7 +1876,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-011": {
       "id": "s14-011",
@@ -1783,7 +1893,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-012": {
       "id": "s14-012",
@@ -1799,7 +1910,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-013": {
       "id": "s14-013",
@@ -1815,7 +1927,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-014": {
       "id": "s14-014",
@@ -1831,7 +1944,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-021": {
       "id": "s14-021",
@@ -1847,7 +1961,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-022": {
       "id": "s14-022",
@@ -1863,7 +1978,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-029": {
       "id": "s14-029",
@@ -1879,7 +1995,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "s14-030": {
       "id": "s14-030",
@@ -1895,7 +2012,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "x-cypher-allshortestpaths": {
       "id": "x-cypher-allshortestpaths",
@@ -1911,7 +2029,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-call": {
       "id": "x-cypher-call",
@@ -1927,7 +2046,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-distinct": {
       "id": "x-cypher-distinct",
@@ -1943,7 +2063,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-connectedcomponents-stream": {
       "id": "x-cypher-gds-connectedcomponents-stream",
@@ -1959,7 +2080,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-degree-stream": {
       "id": "x-cypher-gds-degree-stream",
@@ -1975,7 +2097,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-degreedistribution-stream": {
       "id": "x-cypher-gds-degreedistribution-stream",
@@ -1991,7 +2114,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-kcore-stream": {
       "id": "x-cypher-gds-kcore-stream",
@@ -2007,7 +2131,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-labelpropagation-stream": {
       "id": "x-cypher-gds-labelpropagation-stream",
@@ -2023,7 +2148,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-nodesimilarity-stream": {
       "id": "x-cypher-gds-nodesimilarity-stream",
@@ -2039,7 +2165,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-gds-pagerank-stream": {
       "id": "x-cypher-gds-pagerank-stream",
@@ -2055,7 +2182,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-limit": {
       "id": "x-cypher-limit",
@@ -2071,7 +2199,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-match": {
       "id": "x-cypher-match",
@@ -2087,7 +2216,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-optional-match": {
       "id": "x-cypher-optional-match",
@@ -2103,7 +2233,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-order-by": {
       "id": "x-cypher-order-by",
@@ -2119,7 +2250,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-return": {
       "id": "x-cypher-return",
@@ -2135,7 +2267,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-shortestpath": {
       "id": "x-cypher-shortestpath",
@@ -2151,7 +2284,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-skip": {
       "id": "x-cypher-skip",
@@ -2167,7 +2301,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-unwind": {
       "id": "x-cypher-unwind",
@@ -2183,7 +2318,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-where": {
       "id": "x-cypher-where",
@@ -2199,7 +2335,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-cypher-with": {
       "id": "x-cypher-with",
@@ -2215,7 +2352,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "new-ops-graph disposable collection (12 docs)"
     },
     "x-sql-delete": {
       "id": "x-sql-delete",
@@ -2231,7 +2369,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "x-sql-explain": {
       "id": "x-sql-explain",
@@ -2247,7 +2386,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "x-sql-insert": {
       "id": "x-sql-insert",
@@ -2263,7 +2403,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "x-sql-select": {
       "id": "x-sql-select",
@@ -2279,7 +2420,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     },
     "x-sql-update": {
       "id": "x-sql-update",
@@ -2295,7 +2437,8 @@
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
-      }
+      },
+      "dataset_scope": "docs collection (1M/100M real rows; point predicate)"
     }
   },
   "suite_rows": [

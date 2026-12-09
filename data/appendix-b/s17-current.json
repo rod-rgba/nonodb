@@ -50,6 +50,22 @@
         "find_limit_100_ms": 19.656,
         "aggregate_group_ms": 711298.186
       }
+    },
+    "s17-009": {
+      "1m": {
+        "backup_s": 69.055,
+        "restore_s": 2.468,
+        "bytes": 14346767,
+        "source": "data/coverage/tier-c.json"
+      },
+      "100m": {
+        "backup_s": 7169.43767,
+        "restore_s": 664.571192,
+        "bytes": 20180307801,
+        "documents": 100000045,
+        "source": "data/t12a3/report.json",
+        "note": "100M backup/restore from the archived T12a3 whole-root run; archive 20.18 GB, backup 119.49 min, restore 11.08 min"
+      }
     }
   },
   "command": "python3 scripts/coverage/measure_s17_rows.py",

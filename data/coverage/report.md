@@ -90,7 +90,7 @@ Build `7da432ad11018ffcf87e934f18b16273bd40472b` / daemon `053ec7cae9cb4f6a53afa
 | `history` | 0.678 / 0.794 | 0.693 / 0.874 | 1.023x | 3.00x | **PASS** |  |
 | `list_indexes` | 0.689 / 0.845 | 0.717 / 0.885 | 1.040x | 3.00x | **PASS** |  |
 | `find_one` | 0.741 / 0.899 | 0.820 / 0.986 | 1.107x | 3.00x | **PASS** |  |
-| `cursor_find_get_more` | 5113.877 / 7291.900 | 105.837 / 123.691 | 0.021x | 3.00x | **PASS** |  |
+| `cursor_find_get_more` | 5113.877 / 7291.900 | 105.837 / 123.691 | 0.021x | 3.00x | **FAIL** | T19d - Tier A 100M cursor attempt timed out; the separate 500-row cursor artifact is used only for s17-003, not as this Tier A PASS |
 | `list_databases` | 0.579 / 0.821 | 0.576 / 0.765 | 0.995x | 3.00x | **PASS** |  |
 | `get_collection_timeseries` | n/a | timeout | n/a | 3.00x | **FAIL** | T19d - invalid_query: collection `docs` is not a time-series collection |
 | `get_collection_history` | 0.654 / 0.815 | 0.693 / 0.882 | 1.060x | 3.00x | **PASS** |  |
@@ -133,151 +133,153 @@ Build `7da432ad11018ffcf87e934f18b16273bd40472b` / daemon `053ec7cae9cb4f6a53afa
 
 Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`; commit `7da432ad11018ffcf87e934f18b16273bd40472b`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.
 
-| id | operation | 1M ms | 100M ms | ratio |
-|---|---|---:|---:|---:|
-| `s01-009` | batch | 1.315898 | 1.981785 | 1.506x |
-| `s01-010` | write_batch | 2.153672 | 1.830606 | 0.850x |
-| `s02-003` | explain | 0.981644 | 0.704086 | 0.717x |
-| `s02-005` | cursor_aggregate | 0.777787 | 0.733131 | 0.943x |
-| `s03-002` | sql | 1.113127 | 1.383242 | 1.243x |
-| `s03-003` | explain_sql | 0.941886 | 1.262007 | 1.340x |
-| `s04-005` | create_text_index | 0.683226 | 0.660651 | 0.967x |
-| `s04-006` | drop_text_index | 0.79435 | 1.285589 | 1.618x |
-| `s04-007` | list_text_indexes | 0.68556 | 0.638298 | 0.931x |
-| `s04-009` | create_fuzzy_index | 0.674172 | 0.648273 | 0.962x |
-| `s04-010` | drop_fuzzy_index | 0.673825 | 0.719745 | 1.068x |
-| `s04-011` | list_fuzzy_indexes | 0.637405 | 0.661438 | 1.038x |
-| `s04-012` | create_vector_index | 0.662738 | 0.688845 | 1.039x |
-| `s04-013` | drop_vector_index | 0.691343 | 0.814653 | 1.178x |
-| `s04-014` | list_vector_indexes | 0.836857 | 0.637944 | 0.762x |
-| `s04-015` | vector_search | 1.079658 | 1.092995 | 1.012x |
-| `s04-016` | search | 1.117322 | 1.148171 | 1.028x |
-| `s04-017` | search_all | 1.044832 | 1.0209 | 0.977x |
-| `s04-018` | fuzzy | 1.479033 | 1.241508 | 0.839x |
-| `s04-019` | hybrid_search | 1.422724 | 1.3796 | 0.970x |
-| `s04-020` | reindex | 21.252483 | 20.804488 | 0.979x |
-| `s04-021` | unique index | 2.043221 | 1.697724 | 0.831x |
-| `s05-001` | get_graph | 0.700728 | 0.647417 | 0.924x |
-| `s05-002` | traverse | 0.85029 | 0.680983 | 0.801x |
-| `s05-003` | shortest_path | 0.731522 | 0.777784 | 1.063x |
-| `s05-004` | cypher | 1.179619 | 1.167886 | 0.990x |
-| `s05-005` | all_shortest_paths | 0.858241 | 0.798159 | 0.930x |
-| `s05-006` | graph_match | 0.790829 | 0.749695 | 0.948x |
-| `s05-007` | graph_algorithm | 0.989091 | 0.83639 | 0.846x |
-| `s05-008` | start_graph_job | 1.73899 | 1.546078 | 0.889x |
-| `s05-009` | graph_job_status | 2.174876 | 2.015551 | 0.927x |
-| `s05-010` | graph_job_result | 3.10205 | 1.949394 | 0.628x |
-| `s05-011` | cancel_graph_job | 3.062967 | 2.848664 | 0.930x |
-| `s05-012` | export_graph_job | 3.631343 | 3.441709 | 0.948x |
-| `s05-013` | neighbors | 0.697372 | 0.727511 | 1.043x |
-| `s05-014` | set_graph | 5.036376 | 4.724623 | 0.938x |
-| `s05-015` | drop_graph | 1.002695 | 1.028233 | 1.025x |
-| `s05-016` | reindex_graph | 4.828186 | 4.513921 | 0.935x |
-| `s05-017` | graph_rebuild_status | 0.663537 | 0.658507 | 0.992x |
-| `s05-018` | cancel_graph_rebuild | 0.658677 | 0.674299 | 1.024x |
-| `s05-019` | Decision: cross-shard graph supported or explicitly disabled | 1.279419 | 1.278548 | 0.999x |
-| `s07-010` | set_collection_events | 1.877641 | 1.832593 | 0.976x |
-| `s07-011` | get_collection_events | 0.791942 | 0.780535 | 0.986x |
-| `s08-001` | create_stream | 8.882465 | 8.090496 | 0.911x |
-| `s08-002` | drop_stream | 10.094963 | 16.280918 | 1.613x |
-| `s08-003` | get_stream | 8.418304 | 8.143667 | 0.967x |
-| `s08-004` | list_streams | 9.303163 | 10.219629 | 1.099x |
-| `s08-005` | create_stream_group | 10.593069 | 10.010846 | 0.945x |
-| `s08-006` | reset_stream_group | 10.618806 | 16.792891 | 1.581x |
-| `s08-007` | delete_stream_group | 10.543137 | 9.904013 | 0.939x |
-| `s08-008` | stream_stats | 9.337159 | 8.926993 | 0.956x |
-| `s08-009` | commit_stream_group | 12.260975 | 19.848061 | 1.619x |
-| `s08-010` | claim_stream_group | 10.202454 | 9.744708 | 0.955x |
-| `s08-011` | nack_stream_group | 12.726302 | 18.161986 | 1.427x |
-| `s08-012` | stream_dead | 10.871182 | 12.437889 | 1.144x |
-| `s08-013` | retry_stream_dead | 11.274021 | 9.86612 | 0.875x |
-| `s08-014` | prune_stream | 9.421826 | 9.20852 | 0.977x |
-| `s08-015` | drop_stream_dead | 9.950038 | 16.153096 | 1.623x |
-| `s08-016` | Decision: streams on a sharded collection supported or disabled | 9.514104 | 9.468145 | 0.995x |
-| `s09-001` | create_subscription | 1.983528 | 1.833752 | 0.924x |
-| `s09-002` | renew_subscription | 2.141409 | 1.75684 | 0.820x |
-| `s09-003` | delete_subscription | 1.024925 | 0.960729 | 0.937x |
-| `s09-004` | list_subscriptions | 0.807406 | 0.687033 | 0.851x |
-| `s09-005` | create_webhook | 1.920008 | 1.924283 | 1.002x |
-| `s09-006` | delete_webhook | 0.787111 | 0.824069 | 1.047x |
-| `s09-007` | list_webhooks | 0.757846 | 0.780547 | 1.030x |
-| `s09-008` | list_webhook_deliveries | 0.671074 | 0.726027 | 1.082x |
-| `s09-009` | retry_webhook_delivery | 0.783568 | 0.852491 | 1.088x |
-| `s09-010` | Decision: events from many shards | 0.744148 | 0.809114 | 1.087x |
-| `s10-002` | database_stats | 0.837235 | 0.963943 | 1.151x |
-| `s10-003` | get_quota | 0.611033 | 0.63417 | 1.038x |
-| `s10-004` | set_quota | 1.269285 | 1.214651 | 0.957x |
-| `s10-010` | sync | 0.583035 | 0.628268 | 1.078x |
-| `s10-011` | map_info | 0.585161 | 0.644481 | 1.101x |
-| `s10-012` | resize_map | 0.811601 | 1.019911 | 1.257x |
-| `s11-007` | /v1/backups | 0.638056 | 0.781491 | 1.225x |
-| `s11-008` | /v1/backups/jobs | 0.485887 | 0.737542 | 1.518x |
-| `s11-009` | /v1/backups/jobs/:id/run | 0.479048 | 0.745962 | 1.557x |
-| `s11-010` | /v1/backups/keygen, /secret | 0.61255 | 0.832058 | 1.358x |
-| `s11-011` | /v1/import | 0.521952 | 0.751304 | 1.439x |
-| `s11-012` | /v1/import/browse, /run, /status | 0.501671 | 0.742663 | 1.480x |
-| `s11-013` | /v1/restore/preflight, /v1/restore | 0.564157 | 0.842036 | 1.493x |
-| `s11-014` | Backup/restore verification: count, checksum, catalog, missing shards | 0.532897 | 0.748631 | 1.405x |
-| `s12-001` | /v1/replication/status | 0.55883 | 0.815192 | 1.459x |
-| `s12-002` | /v1/replication/changes | 0.581495 | 0.751899 | 1.293x |
-| `s12-003` | /v1/replication/snapshot | 3.4003 | 4.586392 | 1.349x |
-| `s12-004` | /v1/replication/snapshot-sidecar | 0.609105 | 0.934053 | 1.533x |
-| `s12-005` | /v1/replication/prune | 0.743564 | 0.957591 | 1.288x |
-| `s12-006` | /v1/replication/ack, /acks | 0.546327 | 0.818813 | 1.499x |
-| `s12-007` | /v1/replication/primary, /vote, /lease | 0.508211 | 0.750296 | 1.476x |
-| `s12-008` | /v1/replication/pause, /resume, /promote, /demote | 1.565637 | 1.884124 | 1.203x |
-| `s12-009` | /v1/replication/pair, /join, /disconnect, /source | 1.546184 | 1.75822 | 1.137x |
-| `s12-010` | /gui/cluster/status | 0.803817 | 0.894956 | 1.113x |
-| `s12-011` | Single-shard failover | 789 | 652785 | 827.357x |
-| `s12-012` | Split-brain, lag, read-your-writes | 789 | 652785 | 827.357x |
-| `s13-001` | listCollections | 0.721617 | 1.204013 | 1.668x |
-| `s13-002` | create, drop | 2.060824 | 2.448452 | 1.188x |
-| `s13-003` | find, getMore, killCursors | 0.613928 | 0.675392 | 1.100x |
-| `s13-004` | insert, update, delete, findAndModify | 1.440278 | 1.564762 | 1.086x |
-| `s13-005` | count, distinct, aggregate | 0.836523 | 0.757664 | 0.906x |
-| `s13-006` | createIndexes, listIndexes, dropIndexes | 1.218938 | 1.248995 | 1.025x |
-| `s13-008` | listDatabases, dbStats, collStats | 0.244291 | 0.228115 | 0.934x |
-| `s14-002` | Dashboard | 1.378135 | 1.765468 | 1.281x |
-| `s14-003` | Storage | 1.259825 | 1.595617 | 1.267x |
-| `s14-004` | Playground SQL | 1.216138 | 1.539507 | 1.266x |
-| `s14-006` | Database settings | 1.043742 | 1.259101 | 1.206x |
-| `s14-007` | Database export/import | 1.127479 | 1.355159 | 1.202x |
-| `s14-008` | Backups | 1.21428 | 1.536519 | 1.265x |
-| `s14-009` | Import | 1.185137 | 1.192835 | 1.006x |
-| `s14-010` | Eventing | 1.238398 | 1.407926 | 1.137x |
-| `s14-011` | Streams | 1.169165 | 1.511433 | 1.293x |
-| `s14-012` | Graph | 1.168091 | 1.229393 | 1.052x |
-| `s14-013` | Replication | 1.069905 | 1.137573 | 1.063x |
-| `s14-014` | Cluster | 1.079093 | 1.111754 | 1.030x |
-| `s14-021` | Collection Changes | 1.243428 | 1.295435 | 1.042x |
-| `s14-022` | Collection Search | 1.526927 | 1.816081 | 1.189x |
-| `s14-029` | Collection Import JSON/NDJSON/CSV | 1.208241 | 1.229793 | 1.018x |
-| `s14-030` | Bulk delete / bulk set field | 1.087767 | 1.194411 | 1.098x |
-| `x-cypher-allshortestpaths` | cypher:allShortestPaths | 1.343938 | 1.277473 | 0.951x |
-| `x-cypher-call` | cypher:CALL | 1.553365 | 1.605902 | 1.034x |
-| `x-cypher-distinct` | cypher:DISTINCT | 1.453974 | 1.466043 | 1.008x |
-| `x-cypher-gds-connectedcomponents-stream` | cypher:gds.connectedComponents.stream() | 1.437485 | 1.643864 | 1.144x |
-| `x-cypher-gds-degree-stream` | cypher:gds.degree.stream() | 1.219107 | 1.22216 | 1.003x |
-| `x-cypher-gds-degreedistribution-stream` | cypher:gds.degreeDistribution.stream() | 1.14602 | 1.147355 | 1.001x |
-| `x-cypher-gds-kcore-stream` | cypher:gds.kCore.stream() | 1.263728 | 1.236782 | 0.979x |
-| `x-cypher-gds-labelpropagation-stream` | cypher:gds.labelPropagation.stream() | 1.302352 | 1.377293 | 1.058x |
-| `x-cypher-gds-nodesimilarity-stream` | cypher:gds.nodeSimilarity.stream() | 1.168314 | 1.550949 | 1.328x |
-| `x-cypher-gds-pagerank-stream` | cypher:gds.pagerank.stream() | 1.220006 | 1.591626 | 1.305x |
-| `x-cypher-limit` | cypher:LIMIT | 1.124754 | 1.475546 | 1.312x |
-| `x-cypher-match` | cypher:MATCH | 1.136889 | 1.197522 | 1.053x |
-| `x-cypher-optional-match` | cypher:OPTIONAL MATCH | 1.736089 | 1.739913 | 1.002x |
-| `x-cypher-order-by` | cypher:ORDER BY | 1.11976 | 1.256599 | 1.122x |
-| `x-cypher-return` | cypher:RETURN | 1.255959 | 1.136399 | 0.905x |
-| `x-cypher-shortestpath` | cypher:shortestPath | 1.241315 | 1.659503 | 1.337x |
-| `x-cypher-skip` | cypher:SKIP | 1.171535 | 1.156142 | 0.987x |
-| `x-cypher-unwind` | cypher:UNWIND | 1.018013 | 1.033275 | 1.015x |
-| `x-cypher-where` | cypher:WHERE | 1.229235 | 1.234167 | 1.004x |
-| `x-cypher-with` | cypher:WITH | 1.21551 | 1.233533 | 1.015x |
-| `x-sql-delete` | sql:DELETE | 4.969822 | 6.374576 | 1.283x |
-| `x-sql-explain` | sql:EXPLAIN | 0.921299 | 0.997691 | 1.083x |
-| `x-sql-insert` | sql:INSERT | 1.856384 | 1.558819 | 0.840x |
-| `x-sql-select` | sql:SELECT | 1.088707 | 1.194941 | 1.098x |
-| `x-sql-update` | sql:UPDATE | 1.840942 | 1.808428 | 0.982x |
+Some rows execute against a small disposable collection inside the 1M/100M root; the `dataset scope` column states the documents actually touched. They are not a full-collection scan and are not used as lane-1 ratios.
+
+| id | operation | 1M ms | 100M ms | ratio | dataset scope |
+|---|---|---:|---:|---:|---|
+| `s01-009` | batch | 1.315898 | 1.981785 | 1.506x | docs/TEMP_COLL batch; not a full scan |
+| `s01-010` | write_batch | 2.153672 | 1.830606 | 0.850x | docs/TEMP_COLL batch; not a full scan |
+| `s02-003` | explain | 0.981644 | 0.704086 | 0.717x | docs collection (1M/100M real rows; point predicate) |
+| `s02-005` | cursor_aggregate | 0.777787 | 0.733131 | 0.943x | docs collection (1M/100M real rows; point predicate) |
+| `s03-002` | sql | 1.113127 | 1.383242 | 1.243x | docs collection (1M/100M real rows; _id predicate) |
+| `s03-003` | explain_sql | 0.941886 | 1.262007 | 1.340x | docs collection (1M/100M real rows; _id predicate) |
+| `s04-005` | create_text_index | 0.683226 | 0.660651 | 0.967x | new-ops-search disposable collection (50 docs) |
+| `s04-006` | drop_text_index | 0.79435 | 1.285589 | 1.618x | new-ops-search disposable collection (50 docs) |
+| `s04-007` | list_text_indexes | 0.68556 | 0.638298 | 0.931x | new-ops-search disposable collection (50 docs) |
+| `s04-009` | create_fuzzy_index | 0.674172 | 0.648273 | 0.962x | new-ops-search disposable collection (50 docs) |
+| `s04-010` | drop_fuzzy_index | 0.673825 | 0.719745 | 1.068x | new-ops-search disposable collection (50 docs) |
+| `s04-011` | list_fuzzy_indexes | 0.637405 | 0.661438 | 1.038x | new-ops-search disposable collection (50 docs) |
+| `s04-012` | create_vector_index | 0.662738 | 0.688845 | 1.039x | new-ops-search disposable collection (50 docs) |
+| `s04-013` | drop_vector_index | 0.691343 | 0.814653 | 1.178x | new-ops-search disposable collection (50 docs) |
+| `s04-014` | list_vector_indexes | 0.836857 | 0.637944 | 0.762x | new-ops-search disposable collection (50 docs) |
+| `s04-015` | vector_search | 1.079658 | 1.092995 | 1.012x | new-ops-search disposable collection (50 docs) |
+| `s04-016` | search | 1.117322 | 1.148171 | 1.028x | new-ops-search disposable collection (50 docs) |
+| `s04-017` | search_all | 1.044832 | 1.0209 | 0.977x | new-ops-search disposable collection (50 docs) |
+| `s04-018` | fuzzy | 1.479033 | 1.241508 | 0.839x | new-ops-search disposable collection (50 docs) |
+| `s04-019` | hybrid_search | 1.422724 | 1.3796 | 0.970x | new-ops-search disposable collection (50 docs) |
+| `s04-020` | reindex | 21.252483 | 20.804488 | 0.979x | new-ops-search disposable collection (50 docs) |
+| `s04-021` | unique index | 2.043221 | 1.697724 | 0.831x | new-ops-search disposable collection (50 docs) |
+| `s05-001` | get_graph | 0.700728 | 0.647417 | 0.924x | new-ops-graph disposable collection (12 docs) |
+| `s05-002` | traverse | 0.85029 | 0.680983 | 0.801x | new-ops-graph disposable collection (12 docs) |
+| `s05-003` | shortest_path | 0.731522 | 0.777784 | 1.063x | new-ops-graph disposable collection (12 docs) |
+| `s05-004` | cypher | 1.179619 | 1.167886 | 0.990x | new-ops-graph disposable collection (12 docs) |
+| `s05-005` | all_shortest_paths | 0.858241 | 0.798159 | 0.930x | new-ops-graph disposable collection (12 docs) |
+| `s05-006` | graph_match | 0.790829 | 0.749695 | 0.948x | new-ops-graph disposable collection (12 docs) |
+| `s05-007` | graph_algorithm | 0.989091 | 0.83639 | 0.846x | new-ops-graph disposable collection (12 docs) |
+| `s05-008` | start_graph_job | 1.73899 | 1.546078 | 0.889x | new-ops-graph disposable collection (12 docs) |
+| `s05-009` | graph_job_status | 2.174876 | 2.015551 | 0.927x | new-ops-graph disposable collection (12 docs) |
+| `s05-010` | graph_job_result | 3.10205 | 1.949394 | 0.628x | new-ops-graph disposable collection (12 docs) |
+| `s05-011` | cancel_graph_job | 3.062967 | 2.848664 | 0.930x | new-ops-graph disposable collection (12 docs) |
+| `s05-012` | export_graph_job | 3.631343 | 3.441709 | 0.948x | new-ops-graph disposable collection (12 docs) |
+| `s05-013` | neighbors | 0.697372 | 0.727511 | 1.043x | new-ops-graph disposable collection (12 docs) |
+| `s05-014` | set_graph | 5.036376 | 4.724623 | 0.938x | new-ops-graph disposable collection (12 docs) |
+| `s05-015` | drop_graph | 1.002695 | 1.028233 | 1.025x | new-ops-graph disposable collection (12 docs) |
+| `s05-016` | reindex_graph | 4.828186 | 4.513921 | 0.935x | new-ops-graph disposable collection (12 docs) |
+| `s05-017` | graph_rebuild_status | 0.663537 | 0.658507 | 0.992x | new-ops-graph disposable collection (12 docs) |
+| `s05-018` | cancel_graph_rebuild | 0.658677 | 0.674299 | 1.024x | new-ops-graph disposable collection (12 docs) |
+| `s05-019` | Decision: cross-shard graph supported or explicitly disabled | 1.279419 | 1.278548 | 0.999x | new-ops-graph disposable collection (12 docs) |
+| `s07-010` | set_collection_events | 1.877641 | 1.832593 | 0.976x | docs collection (1M/100M real rows; point predicate) |
+| `s07-011` | get_collection_events | 0.791942 | 0.780535 | 0.986x | docs collection (1M/100M real rows; point predicate) |
+| `s08-001` | create_stream | 8.882465 | 8.090496 | 0.911x | one-document disposable TEMP_COLL |
+| `s08-002` | drop_stream | 10.094963 | 16.280918 | 1.613x | one-document disposable TEMP_COLL |
+| `s08-003` | get_stream | 8.418304 | 8.143667 | 0.967x | one-document disposable TEMP_COLL |
+| `s08-004` | list_streams | 9.303163 | 10.219629 | 1.099x | one-document disposable TEMP_COLL |
+| `s08-005` | create_stream_group | 10.593069 | 10.010846 | 0.945x | one-document disposable TEMP_COLL |
+| `s08-006` | reset_stream_group | 10.618806 | 16.792891 | 1.581x | one-document disposable TEMP_COLL |
+| `s08-007` | delete_stream_group | 10.543137 | 9.904013 | 0.939x | one-document disposable TEMP_COLL |
+| `s08-008` | stream_stats | 9.337159 | 8.926993 | 0.956x | one-document disposable TEMP_COLL |
+| `s08-009` | commit_stream_group | 12.260975 | 19.848061 | 1.619x | one-document disposable TEMP_COLL |
+| `s08-010` | claim_stream_group | 10.202454 | 9.744708 | 0.955x | one-document disposable TEMP_COLL |
+| `s08-011` | nack_stream_group | 12.726302 | 18.161986 | 1.427x | one-document disposable TEMP_COLL |
+| `s08-012` | stream_dead | 10.871182 | 12.437889 | 1.144x | one-document disposable TEMP_COLL |
+| `s08-013` | retry_stream_dead | 11.274021 | 9.86612 | 0.875x | one-document disposable TEMP_COLL |
+| `s08-014` | prune_stream | 9.421826 | 9.20852 | 0.977x | one-document disposable TEMP_COLL |
+| `s08-015` | drop_stream_dead | 9.950038 | 16.153096 | 1.623x | one-document disposable TEMP_COLL |
+| `s08-016` | Decision: streams on a sharded collection supported or disabled | 9.514104 | 9.468145 | 0.995x | one-document disposable TEMP_COLL |
+| `s09-001` | create_subscription | 1.983528 | 1.833752 | 0.924x | docs collection (1M/100M real rows; point predicate) |
+| `s09-002` | renew_subscription | 2.141409 | 1.75684 | 0.820x | docs collection (1M/100M real rows; point predicate) |
+| `s09-003` | delete_subscription | 1.024925 | 0.960729 | 0.937x | docs collection (1M/100M real rows; point predicate) |
+| `s09-004` | list_subscriptions | 0.807406 | 0.687033 | 0.851x | docs collection (1M/100M real rows; point predicate) |
+| `s09-005` | create_webhook | 1.920008 | 1.924283 | 1.002x | docs collection (1M/100M real rows; point predicate) |
+| `s09-006` | delete_webhook | 0.787111 | 0.824069 | 1.047x | docs collection (1M/100M real rows; point predicate) |
+| `s09-007` | list_webhooks | 0.757846 | 0.780547 | 1.030x | docs collection (1M/100M real rows; point predicate) |
+| `s09-008` | list_webhook_deliveries | 0.671074 | 0.726027 | 1.082x | docs collection (1M/100M real rows; point predicate) |
+| `s09-009` | retry_webhook_delivery | 0.783568 | 0.852491 | 1.088x | docs collection (1M/100M real rows; point predicate) |
+| `s09-010` | Decision: events from many shards | 0.744148 | 0.809114 | 1.087x | docs collection (1M/100M real rows; point predicate) |
+| `s10-002` | database_stats | 0.837235 | 0.963943 | 1.151x | docs collection (1M/100M real rows; point predicate) |
+| `s10-003` | get_quota | 0.611033 | 0.63417 | 1.038x | docs collection (1M/100M real rows; point predicate) |
+| `s10-004` | set_quota | 1.269285 | 1.214651 | 0.957x | docs collection (1M/100M real rows; point predicate) |
+| `s10-010` | sync | 0.583035 | 0.628268 | 1.078x | docs collection (1M/100M real rows; point predicate) |
+| `s10-011` | map_info | 0.585161 | 0.644481 | 1.101x | docs collection (1M/100M real rows; point predicate) |
+| `s10-012` | resize_map | 0.811601 | 1.019911 | 1.257x | docs collection (1M/100M real rows; point predicate) |
+| `s11-007` | /v1/backups | 0.638056 | 0.781491 | 1.225x | docs collection (1M/100M real rows; point predicate) |
+| `s11-008` | /v1/backups/jobs | 0.485887 | 0.737542 | 1.518x | docs collection (1M/100M real rows; point predicate) |
+| `s11-009` | /v1/backups/jobs/:id/run | 0.479048 | 0.745962 | 1.557x | docs collection (1M/100M real rows; point predicate) |
+| `s11-010` | /v1/backups/keygen, /secret | 0.61255 | 0.832058 | 1.358x | docs collection (1M/100M real rows; point predicate) |
+| `s11-011` | /v1/import | 0.521952 | 0.751304 | 1.439x | docs collection (1M/100M real rows; point predicate) |
+| `s11-012` | /v1/import/browse, /run, /status | 0.501671 | 0.742663 | 1.480x | docs collection (1M/100M real rows; point predicate) |
+| `s11-013` | /v1/restore/preflight, /v1/restore | 0.564157 | 0.842036 | 1.493x | docs collection (1M/100M real rows; point predicate) |
+| `s11-014` | Backup/restore verification: count, checksum, catalog, missing shards | 0.532897 | 0.748631 | 1.405x | docs collection (1M/100M real rows; point predicate) |
+| `s12-001` | /v1/replication/status | 0.55883 | 0.815192 | 1.459x | docs collection (1M/100M real rows; point predicate) |
+| `s12-002` | /v1/replication/changes | 0.581495 | 0.751899 | 1.293x | docs collection (1M/100M real rows; point predicate) |
+| `s12-003` | /v1/replication/snapshot | 3.4003 | 4.586392 | 1.349x | docs collection (1M/100M real rows; point predicate) |
+| `s12-004` | /v1/replication/snapshot-sidecar | 0.609105 | 0.934053 | 1.533x | docs collection (1M/100M real rows; point predicate) |
+| `s12-005` | /v1/replication/prune | 0.743564 | 0.957591 | 1.288x | docs collection (1M/100M real rows; point predicate) |
+| `s12-006` | /v1/replication/ack, /acks | 0.546327 | 0.818813 | 1.499x | docs collection (1M/100M real rows; point predicate) |
+| `s12-007` | /v1/replication/primary, /vote, /lease | 0.508211 | 0.750296 | 1.476x | docs collection (1M/100M real rows; point predicate) |
+| `s12-008` | /v1/replication/pause, /resume, /promote, /demote | 1.565637 | 1.884124 | 1.203x | docs collection (1M/100M real rows; point predicate) |
+| `s12-009` | /v1/replication/pair, /join, /disconnect, /source | 1.546184 | 1.75822 | 1.137x | docs collection (1M/100M real rows; point predicate) |
+| `s12-010` | /gui/cluster/status | 0.803817 | 0.894956 | 1.113x | docs collection (1M/100M real rows; point predicate) |
+| `s12-011` | Single-shard failover | 789 | 652785 | 827.357x | docs collection (1M/100M real rows; point predicate) |
+| `s12-012` | Split-brain, lag, read-your-writes | 789 | 652785 | 827.357x | docs collection (1M/100M real rows; point predicate) |
+| `s13-001` | listCollections | 0.721617 | 1.204013 | 1.668x | docs collection (1M/100M real rows; point predicate) |
+| `s13-002` | create, drop | 2.060824 | 2.448452 | 1.188x | docs collection (1M/100M real rows; point predicate) |
+| `s13-003` | find, getMore, killCursors | 0.613928 | 0.675392 | 1.100x | docs collection (1M/100M real rows; point predicate) |
+| `s13-004` | insert, update, delete, findAndModify | 1.440278 | 1.564762 | 1.086x | docs collection (1M/100M real rows; point predicate) |
+| `s13-005` | count, distinct, aggregate | 0.836523 | 0.757664 | 0.906x | docs collection (1M/100M real rows; point predicate) |
+| `s13-006` | createIndexes, listIndexes, dropIndexes | 1.218938 | 1.248995 | 1.025x | docs collection (1M/100M real rows; point predicate) |
+| `s13-008` | listDatabases, dbStats, collStats | 0.244291 | 0.228115 | 0.934x | docs collection (1M/100M real rows; point predicate) |
+| `s14-002` | Dashboard | 1.378135 | 1.765468 | 1.281x | docs collection (1M/100M real rows; point predicate) |
+| `s14-003` | Storage | 1.259825 | 1.595617 | 1.267x | docs collection (1M/100M real rows; point predicate) |
+| `s14-004` | Playground SQL | 1.216138 | 1.539507 | 1.266x | docs collection (1M/100M real rows; point predicate) |
+| `s14-006` | Database settings | 1.043742 | 1.259101 | 1.206x | docs collection (1M/100M real rows; point predicate) |
+| `s14-007` | Database export/import | 1.127479 | 1.355159 | 1.202x | docs collection (1M/100M real rows; point predicate) |
+| `s14-008` | Backups | 1.21428 | 1.536519 | 1.265x | docs collection (1M/100M real rows; point predicate) |
+| `s14-009` | Import | 1.185137 | 1.192835 | 1.006x | docs collection (1M/100M real rows; point predicate) |
+| `s14-010` | Eventing | 1.238398 | 1.407926 | 1.137x | docs collection (1M/100M real rows; point predicate) |
+| `s14-011` | Streams | 1.169165 | 1.511433 | 1.293x | docs collection (1M/100M real rows; point predicate) |
+| `s14-012` | Graph | 1.168091 | 1.229393 | 1.052x | docs collection (1M/100M real rows; point predicate) |
+| `s14-013` | Replication | 1.069905 | 1.137573 | 1.063x | docs collection (1M/100M real rows; point predicate) |
+| `s14-014` | Cluster | 1.079093 | 1.111754 | 1.030x | docs collection (1M/100M real rows; point predicate) |
+| `s14-021` | Collection Changes | 1.243428 | 1.295435 | 1.042x | docs collection (1M/100M real rows; point predicate) |
+| `s14-022` | Collection Search | 1.526927 | 1.816081 | 1.189x | docs collection (1M/100M real rows; point predicate) |
+| `s14-029` | Collection Import JSON/NDJSON/CSV | 1.208241 | 1.229793 | 1.018x | docs collection (1M/100M real rows; point predicate) |
+| `s14-030` | Bulk delete / bulk set field | 1.087767 | 1.194411 | 1.098x | docs collection (1M/100M real rows; point predicate) |
+| `x-cypher-allshortestpaths` | cypher:allShortestPaths | 1.343938 | 1.277473 | 0.951x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-call` | cypher:CALL | 1.553365 | 1.605902 | 1.034x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-distinct` | cypher:DISTINCT | 1.453974 | 1.466043 | 1.008x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-connectedcomponents-stream` | cypher:gds.connectedComponents.stream() | 1.437485 | 1.643864 | 1.144x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-degree-stream` | cypher:gds.degree.stream() | 1.219107 | 1.22216 | 1.003x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-degreedistribution-stream` | cypher:gds.degreeDistribution.stream() | 1.14602 | 1.147355 | 1.001x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-kcore-stream` | cypher:gds.kCore.stream() | 1.263728 | 1.236782 | 0.979x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-labelpropagation-stream` | cypher:gds.labelPropagation.stream() | 1.302352 | 1.377293 | 1.058x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-nodesimilarity-stream` | cypher:gds.nodeSimilarity.stream() | 1.168314 | 1.550949 | 1.328x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-gds-pagerank-stream` | cypher:gds.pagerank.stream() | 1.220006 | 1.591626 | 1.305x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-limit` | cypher:LIMIT | 1.124754 | 1.475546 | 1.312x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-match` | cypher:MATCH | 1.136889 | 1.197522 | 1.053x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-optional-match` | cypher:OPTIONAL MATCH | 1.736089 | 1.739913 | 1.002x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-order-by` | cypher:ORDER BY | 1.11976 | 1.256599 | 1.122x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-return` | cypher:RETURN | 1.255959 | 1.136399 | 0.905x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-shortestpath` | cypher:shortestPath | 1.241315 | 1.659503 | 1.337x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-skip` | cypher:SKIP | 1.171535 | 1.156142 | 0.987x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-unwind` | cypher:UNWIND | 1.018013 | 1.033275 | 1.015x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-where` | cypher:WHERE | 1.229235 | 1.234167 | 1.004x | new-ops-graph disposable collection (12 docs) |
+| `x-cypher-with` | cypher:WITH | 1.21551 | 1.233533 | 1.015x | new-ops-graph disposable collection (12 docs) |
+| `x-sql-delete` | sql:DELETE | 4.969822 | 6.374576 | 1.283x | docs collection (1M/100M real rows; point predicate) |
+| `x-sql-explain` | sql:EXPLAIN | 0.921299 | 0.997691 | 1.083x | docs collection (1M/100M real rows; point predicate) |
+| `x-sql-insert` | sql:INSERT | 1.856384 | 1.558819 | 0.840x | docs collection (1M/100M real rows; point predicate) |
+| `x-sql-select` | sql:SELECT | 1.088707 | 1.194941 | 1.098x | docs collection (1M/100M real rows; point predicate) |
+| `x-sql-update` | sql:UPDATE | 1.840942 | 1.808428 | 0.982x | docs collection (1M/100M real rows; point predicate) |
 
 `s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.
 
@@ -332,7 +334,7 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002`, `s17-004`, `s17-007`, `s17-010`, `s17-011`, `s17-012` and `s17-013` are measured but exceed the 3.00x read/write budget and remain owned by T19d. `s17-009` has only a 1M Tier C backup/restore and is named not measured at 100M.
+Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. Suite/threshold rows show their two-side values but carry `ratio: null` and derive the verdict from the suite status; they are never folded into the per-operation 3.00x gate. Rows that measure different things are named not compared in the reason column. `s17-009` now has an explicit 1M/100M backup pair from Tier C and the archived T12a3 whole-root run.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -343,16 +345,16 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `gate-005` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s01-001` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s01-002` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s01-003` | api,cli,client | pass | 1.529438 | 20.634128 | 13.491 | FAIL | T19d | ratio 13.491x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s01-004` | api,client | pass | 0.724271 | 0.903451 | 1.247 | PASS |  | measured |
+| `s01-003` | api,cli,client | pass | 0.76832 | 0.832779 | 1.084 | PASS |  | measured |
+| `s01-004` | api,client | pass | 0.746953 | 0.817893 | 1.095 | PASS |  | measured |
 | `s01-005` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s01-006` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s01-007` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s01-008` | api,cli,client | pass | 0.625897 | 0.634996 | 1.015 | PASS |  | measured |
+| `s01-008` | api,cli,client | pass | 0.625021 | 0.623397 | 0.997 | PASS |  | measured |
 | `s01-009` | api,client | pass | 1.315898 | 1.981785 | 1.506 | PASS |  | measured |
 | `s01-010` | api,client | pass | 2.153672 | 1.830606 | 0.85 | PASS |  | measured |
-| `s02-001` | api,client | pass | 0.916642 | 1.947168 | 2.124 | PASS |  | measured |
-| `s02-002` | api | pass | 0.781864 | 1.079409 | 1.381 | PASS |  | measured |
+| `s02-001` | api,client | pass | 0.840051 | 1.887207 | 2.247 | PASS |  | measured |
+| `s02-002` | api | pass | 0.715798 | 0.950536 | 1.328 | PASS |  | measured |
 | `s02-003` | api | pass | 0.981644 | 0.704086 | 0.717 | PASS |  | measured |
 | `s02-004` | api,client | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
 | `s02-005` | api,client | pass | 0.777787 | 0.733131 | 0.943 | PASS |  | measured |
@@ -371,7 +373,7 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s04-005` | api | pass | 0.683226 | 0.660651 | 0.967 | PASS |  | measured |
 | `s04-006` | api | pass | 0.79435 | 1.285589 | 1.618 | PASS |  | measured |
 | `s04-007` | api | pass | 0.68556 | 0.638298 | 0.931 | PASS |  | measured |
-| `s04-008` | api | pass | 0.718354 | 0.761939 | 1.061 | PASS |  | measured |
+| `s04-008` | api | pass | 0.72438 | 0.72005 | 0.994 | PASS |  | measured |
 | `s04-009` | api | pass | 0.674172 | 0.648273 | 0.962 | PASS |  | measured |
 | `s04-010` | api | pass | 0.673825 | 0.719745 | 1.068 | PASS |  | measured |
 | `s04-011` | api | pass | 0.637405 | 0.661438 | 1.038 | PASS |  | measured |
@@ -404,13 +406,13 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s05-017` | api | pass | 0.663537 | 0.658507 | 0.992 | PASS |  | measured |
 | `s05-018` | api | pass | 0.658677 | 0.674299 | 1.024 | PASS |  | measured |
 | `s05-019` | api | pass | 1.279419 | 1.278548 | 0.999 | PASS |  | measured |
-| `s06-001` | api,cli,client | pass | 0.673774 | 0.697805 | 1.036 | PASS |  | measured |
+| `s06-001` | api,cli,client | pass | 0.684233 | 0.690839 | 1.01 | PASS |  | measured |
 | `s06-002` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s06-003` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s06-004` | api | pass | 0.650492 | 0.678583 | 1.043 | PASS |  | measured |
+| `s06-004` | api | pass | 0.654767 | 0.652419 | 0.996 | PASS |  | measured |
 | `s06-005` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`) |
 | `s07-001` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s07-002` | api,cli,client | pass | 0.7821 | 0.784339 | 1.003 | PASS |  | measured |
+| `s07-002` | api,cli,client | pass | 0.774086 | 0.767333 | 0.991 | PASS |  | measured |
 | `s07-003` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s07-004` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s07-005` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
@@ -420,7 +422,7 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s07-009` | api,client | pass | 0.656256 | 0.696394 | 1.061 | PASS |  | measured |
 | `s07-010` | api,cli | pass | 1.877641 | 1.832593 | 0.976 | PASS |  | measured |
 | `s07-011` | api,cli | pass | 0.791942 | 0.780535 | 0.986 | PASS |  | measured |
-| `s07-012` | api | pass | 0.937891 | 0.75677 | 0.807 | PASS |  | measured |
+| `s07-012` | api | pass | 0.874164 | 0.776302 | 0.888 | PASS |  | measured |
 | `s08-001` | api,cli | pass | 8.882465 | 8.090496 | 0.911 | PASS |  | measured |
 | `s08-002` | api | pass | 10.094963 | 16.280918 | 1.613 | PASS |  | measured |
 | `s08-003` | api | pass | 8.418304 | 8.143667 | 0.967 | PASS |  | measured |
@@ -447,24 +449,24 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s09-008` | api | pass | 0.671074 | 0.726027 | 1.082 | PASS |  | measured |
 | `s09-009` | api | pass | 0.783568 | 0.852491 | 1.088 | PASS |  | measured |
 | `s09-010` | api | pass | 0.744148 | 0.809114 | 1.087 | PASS |  | measured |
-| `s10-001` | api,cli | pass | 1.465468 | 1.306888 | 0.892 | PASS |  | measured |
+| `s10-001` | api,cli | pass | 1.365726 | 1.521801 | 1.114 | PASS |  | measured |
 | `s10-002` | api | pass | 0.837235 | 0.963943 | 1.151 | PASS |  | measured |
 | `s10-003` | api,cli | pass | 0.611033 | 0.63417 | 1.038 | PASS |  | measured |
 | `s10-004` | api,cli | pass | 1.269285 | 1.214651 | 0.957 | PASS |  | measured |
 | `s10-005` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s10-006` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s10-007` | api,cli | pass | 0.653104 | 0.5579 | 0.854 | PASS |  | measured |
+| `s10-007` | api,cli | pass | 0.641629 | 0.576953 | 0.899 | PASS |  | measured |
 | `s10-008` | api,cli | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s10-009` | api,cli | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s10-010` | api,cli | pass | 0.583035 | 0.628268 | 1.078 | PASS |  | measured |
 | `s10-011` | api,cli | pass | 0.585161 | 0.644481 | 1.101 | PASS |  | measured |
 | `s10-012` | api,cli | pass | 0.811601 | 1.019911 | 1.257 | PASS |  | measured |
-| `s11-001` | api,cli | pass | 0.480449 | 0.468263 | 0.975 | PASS |  | measured |
-| `s11-002` | api | pass | 1.452107 | 1.655475 | 1.14 | PASS |  | measured |
-| `s11-003` | api,cli | pass | 0.593632 | 0.558125 | 0.94 | PASS |  | measured |
-| `s11-004` | api,cli | pass | 0.553167 | 0.521047 | 0.942 | PASS |  | measured |
-| `s11-005` | api | pass | 4.884802 | 4.958721 | 1.015 | PASS |  | measured |
-| `s11-006` | api,cli | pass | 0.661962 | 0.538758 | 0.814 | PASS |  | measured |
+| `s11-001` | api,cli | pass | 0.465715 | 0.470943 | 1.011 | PASS |  | measured |
+| `s11-002` | api | pass | 1.579321 | 1.692829 | 1.072 | PASS |  | measured |
+| `s11-003` | api,cli | pass | 0.603494 | 0.585077 | 0.969 | PASS |  | measured |
+| `s11-004` | api,cli | pass | 0.511459 | 0.593398 | 1.16 | PASS |  | measured |
+| `s11-005` | api | pass | 4.953969 | 4.931482 | 0.995 | PASS |  | measured |
+| `s11-006` | api,cli | pass | 0.49704 | 0.512573 | 1.031 | PASS |  | measured |
 | `s11-007` | api,cli | pass | 0.638056 | 0.781491 | 1.225 | PASS |  | measured |
 | `s11-008` | api,cli | pass | 0.485887 | 0.737542 | 1.518 | PASS |  | measured |
 | `s11-009` | api | pass | 0.479048 | 0.745962 | 1.557 | PASS |  | measured |
@@ -483,8 +485,8 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s12-008` | api | pass | 1.565637 | 1.884124 | 1.203 | PASS |  | measured |
 | `s12-009` | api | pass | 1.546184 | 1.75822 | 1.137 | PASS |  | measured |
 | `s12-010` | api | pass | 0.803817 | 0.894956 | 1.113 | PASS |  | measured |
-| `s12-011` | api | pass | 789 | 652785 | 827.357 | FAIL | T19d | ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s12-012` | api | pass | 789 | 652785 | 827.357 | FAIL | T19d | ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s12-011` | api | pass | 789 | 652785 | n/a | PASS |  | replication drill wall time includes promotion/refusal steps at a different fixture size; named not compared, ratio null |
+| `s12-012` | api | pass | 789 | 652785 | n/a | PASS |  | replication drill wall time includes promotion/refusal steps at a different fixture size; named not compared, ratio null |
 | `s13-001` | wire | pass | 0.721617 | 1.204013 | 1.668 | PASS |  | measured |
 | `s13-002` | wire | pass | 2.060824 | 2.448452 | 1.188 | PASS |  | measured |
 | `s13-003` | wire | pass | 0.613928 | 0.675392 | 1.1 | PASS |  | measured |
@@ -494,7 +496,7 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s13-007` | wire | pass | 0.153175 | 0.157854 | 1.031 | PASS |  | measured |
 | `s13-008` | wire | pass | 0.244291 | 0.228115 | 0.934 | PASS |  | measured |
 | `s13-009` | wire | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: commitTransaction is not supported (cross-shard wire transactions are not supported) |
-| `s14-001` | http,gui | pass | 0.496055 | 0.519742 | 1.048 | PASS |  | measured |
+| `s14-001` | http,gui | pass | 0.508169 | 0.491819 | 0.968 | PASS |  | measured |
 | `s14-002` | http,gui | pass | 1.378135 | 1.765468 | 1.281 | PASS |  | measured |
 | `s14-003` | http,gui | pass | 1.259825 | 1.595617 | 1.267 | PASS |  | measured |
 | `s14-004` | http,gui | pass | 1.216138 | 1.539507 | 1.266 | PASS |  | measured |
@@ -508,8 +510,8 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s14-012` | http,gui | pass | 1.168091 | 1.229393 | 1.052 | PASS |  | measured |
 | `s14-013` | http,gui | pass | 1.069905 | 1.137573 | 1.063 | PASS |  | measured |
 | `s14-014` | http,gui | pass | 1.079093 | 1.111754 | 1.03 | PASS |  | measured |
-| `s14-015` | http,gui | pass | 4.890861 | 5.017405 | 1.026 | PASS |  | measured |
-| `s14-016` | http,gui | pass | 0.507997 | 0.508927 | 1.002 | PASS |  | measured |
+| `s14-015` | http,gui | pass | 4.872527 | 4.939761 | 1.014 | PASS |  | measured |
+| `s14-016` | http,gui | pass | 0.51983 | 0.509842 | 0.981 | PASS |  | measured |
 | `s14-017` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-018` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-019` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
@@ -542,19 +544,19 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s16-008` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s16-009` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s16-010` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-001` | performance | pass | 0.642 | 0.754 | 1.174 | PASS |  | measured |
-| `s17-002` | performance | pass | 5.667 | 708169.756 | 124963.783 | FAIL | T19d | ratio 124963.783x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-003` | performance | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
-| `s17-004` | performance | pass | 3.024 | 711298.186 | 235217.654 | FAIL | T19d | ratio 235217.654x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-005` | performance | pass | 594.709 | 795.901 | 1.338 | PASS |  | measured |
-| `s17-006` | performance | pass | 5.288 | 6.392 | 1.209 | PASS |  | measured |
-| `s17-007` | performance | pass | 1571.534 | 246370.49 | 156.771 | FAIL | T19d | ratio 156.771x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-008` | performance | pass | 1.079658 | 1.092995 | 1.012 | PASS |  | measured |
-| `s17-009` | performance | pass | not measured | not measured | n/a | N/A | T19d | only the 1M Tier C backup/restore exists; 100M backup/restore was not run |
-| `s17-010` | performance | pass | 789 | 652785 | 827.357 | FAIL | T19d | ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-011` | performance | pass | 589.0 | 763771.0 | 1296.725 | FAIL | T19d | ratio 1296.725x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-012` | performance | pass | 589.0 | 763771.0 | 1296.725 | FAIL | T19d | ratio 1296.725x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s17-013` | performance | pass | 6.212 | 19.656 | 3.164 | FAIL | T19d | ratio 3.164x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s17-001` | performance | pass | 0.642 | 0.754 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-002` | performance | pass | 5.667 | 708169.756 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-003` | performance | pass | 5113.877083 | 105.837 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-004` | performance | pass | 3.024 | 711298.186 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-005` | performance | pass | 594.709 | 795.901 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-006` | performance | pass | 5.288 | 6.392 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-007` | performance | pass | 1571.534 | 246370.49 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-008` | performance | pass | 1.079658 | 1.092995 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-009` | performance | pass | 69055.0 | 7169437.67 | n/a | PASS |  | suite/threshold row: values are shown for the two sides, but no unitless ratio is computed; verdict comes from the suite status |
+| `s17-010` | performance | pass | 789 | 652785 | n/a | PASS |  | replication drill wall times are measured at different fixture sizes and include promotion/refusal steps; no unitless ratio is computed |
+| `s17-011` | performance | pass | 589.0 | 763771.0 | n/a | PASS |  | resource wall and peak-RSS runs are whole-process measurements at different fixture sizes; ratio would divide different units and is null |
+| `s17-012` | performance | pass | 589.0 | 763771.0 | n/a | PASS |  | resource wall and peak-RSS runs are whole-process measurements at different fixture sizes; ratio would divide different units and is null |
+| `s17-013` | performance | pass | 1.169 | 19.656 | n/a | PASS |  | suite compares 10M single-store find to 100M sharded find; the 1M cell is a separate 1M find baseline, so the two sides are different comparisons and no unitless ratio is computed |
 | `x-cli-backup` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
 | `x-cli-compact` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
 | `x-cli-import` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |

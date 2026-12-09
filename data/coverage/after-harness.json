@@ -3387,7 +3387,7 @@
         "passed": 839,
         "failed": 0,
         "log": "data/coverage/workspace-test-current.log",
-        "log_sha256": "26e63189a08c9efc45cb09b4674a39222002c278e2d7794bfd6d77db0cdd2458",
+        "log_sha256": "4d35a75a25f188f64ed0545a0a318abb19d1eced5b21d72da271a2c69bf36909",
         "detail": "58 suites, 839 passed, 0 failed"
       }
     },
@@ -3407,7 +3407,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_one_shard_matches_single_collection_path",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-002": {
@@ -3417,7 +3417,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_two_shards_route_and_apply_multi_writes",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-003": {
@@ -3427,7 +3427,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_lookup_matches_single_on_ten_shards",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-004": {
@@ -3437,7 +3437,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_empty_shards_do_not_break_scans_or_reopen",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-005": {
@@ -3447,7 +3447,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_open_reports_missing_corrupt_and_incomplete_catalogs",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-006": {
@@ -3457,7 +3457,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_catalog_reopens_and_keeps_shards",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-007": {
@@ -3467,7 +3467,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_interrupted_batch_can_resume_after_reopen",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-008": {
@@ -3477,7 +3477,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_insert_many_partial_failure_can_be_retried",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-009": {
@@ -3487,7 +3487,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_shard_key_change_is_rejected_in_place",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s16-010": {
@@ -3497,7 +3497,7 @@
         "command": "cargo test -p nonodb-core --test shard",
         "test": "sharded_add_or_remove_shard_requires_a_new_catalog",
         "log": "data/coverage/shard-tests-current.log",
-        "log_sha256": "6c2c399b8807496528654306998eea41c368cedfe59537d7b53dc9c84b79c255"
+        "log_sha256": "025cb19fc2c7c2f038b8145d828736baa4315300ea5f588adc78aca127c91606"
       }
     },
     "s17-001": {
@@ -3627,9 +3627,21 @@
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "backup_s": 69.055,
-        "restore_s": 2.468,
-        "bytes": 14346767
+        "source": "data/appendix-b/s17-current.json",
+        "1m": {
+          "backup_s": 69.055,
+          "restore_s": 2.468,
+          "bytes": 14346767,
+          "source": "data/coverage/tier-c.json"
+        },
+        "100m": {
+          "backup_s": 7169.43767,
+          "restore_s": 664.571192,
+          "bytes": 20180307801,
+          "documents": 100000045,
+          "source": "data/t12a3/report.json",
+          "note": "100M backup/restore from the archived T12a3 whole-root run; archive 20.18 GB, backup 119.49 min, restore 11.08 min"
+        }
       }
     },
     "s17-010": {
