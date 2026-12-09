@@ -455,7 +455,7 @@ def main() -> int:
     results = {}
     for size in ("1m", "100m"):
         root = ROOTS[size]
-        if not list(root.rglob("catalog.json")):
+        if not list(root.rglob("catalog.json")) and not (root / "default/docs/catalog.json").exists():
             raise SystemExit(f"missing fixture {root}")
         proc, db, sock = start(size, root)
         gui_proc = gui_base = None

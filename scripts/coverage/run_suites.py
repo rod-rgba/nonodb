@@ -220,6 +220,7 @@ def main() -> int:
         "failures": 0 if summary_zero else None,
         "detail": "parity gate Failures: 0"})
     write_text = (DATA / "s17-006-007-shard-write.log").read_text()
+    multi_text = (DATA / "s17-006-multi-100m-current.log").read_text()
     read_text = (DATA / "s17-001-004-shard-1m.log").read_text()
     read_100m = (DATA / "s17-001-004-shard-100m.log").read_text()
     resources = json.loads((DATA / "s17-011-resources.json").read_text())
@@ -266,12 +267,12 @@ def main() -> int:
     parsed("s17-005", write_text, ["write_insert_single p50=", "write_insert_many docs="])
     multi_100m_path = DATA / "s17-006-multi-100m-current.json"
     multi_100m = json.loads(multi_100m_path.read_text()) if multi_100m_path.is_file() else {}
-    record("s17-006", all(needle in write_text for needle in ("write_delete_multi docs=", "write_update_multi docs="))
+    record("s17-006", all(needle in multi_text for needle in ("write_delete_multi docs=", "write_update_multi docs="))
            and multi_100m.get("update", {}).get("modified", 0) > 0
            and multi_100m.get("delete", {}).get("deleted", 0) > 0, {
-        "mode": "measured", "log": "data/appendix-b/s17-006-007-shard-write.log",
-        "delete_multi": "write_delete_multi docs=" in write_text,
-        "update_multi": "write_update_multi docs=" in write_text,
+        "mode": "measured", "log": "data/appendix-b/s17-006-multi-100m-current.log",
+        "delete_multi": "write_delete_multi docs=" in multi_text,
+        "update_multi": "write_update_multi docs=" in multi_text,
         "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
         "one_hundred_m": {"source": str(multi_100m_path.relative_to(ROOT)),
                           "update_ms": multi_100m.get("update_ms"),

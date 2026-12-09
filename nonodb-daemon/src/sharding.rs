@@ -1160,19 +1160,58 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             sort,
             skip,
             limit,
+            comment,
+            max_time_ms,
+            hint,
             ..
         } => {
             let catalog = collection.catalog();
-            json!({
-                "sharded": true,
-                "shards": catalog.shard_count(),
-                "shard_key": catalog.key,
-                "plan": "scatter-gather",
-                "filter": filter,
-                "sort": sort,
-                "skip": skip,
-                "limit": limit,
-            })
+            if let Some(id) = filter.get("_id").and_then(Value::as_str) {
+                let shard = collection.route_shard(id);
+                let query = FindQuery {
+                    filter: filter.clone(),
+                    sort: sort.clone(),
+                    skip: *skip,
+                    limit: *limit,
+                    projection: None,
+                    comment: comment.clone(),
+                    max_time_ms: *max_time_ms,
+                    hint: hint.clone(),
+                };
+                let mut out = collection.collection(shard)?.explain(&query)?;
+                if let Some(object) = out.as_object_mut() {
+                    object.insert("sharded".into(), Value::Bool(true));
+                    object.insert("shards".into(), Value::from(catalog.shard_count()));
+                    object.insert(
+                        "shard_key".into(),
+                        serde_json::to_value(catalog.key).unwrap_or(Value::Null),
+                    );
+                    object.insert("plan".into(), Value::String("shard-lookup".into()));
+                    object.insert("shard".into(), Value::from(shard));
+                    object.insert("filter".into(), filter.clone());
+                    object.insert(
+                        "sort".into(),
+                        serde_json::to_value(sort).unwrap_or(Value::Null),
+                    );
+                    object.insert("skip".into(), Value::from(*skip));
+                    object.insert(
+                        "limit".into(),
+                        limit.map(Value::from).unwrap_or(Value::Null),
+                    );
+                }
+                out
+            } else {
+                json!({
+                    "sharded": true,
+                    "shards": catalog.shard_count(),
+                    "shard_key": catalog.key,
+                    "plan": "scatter-gather",
+                    "filter": filter,
+                    "sort": sort,
+                    "skip": skip,
+                    "limit": limit,
+                })
+            }
         }
         Request::GraphRebuildStatus { .. } => collection.graph_rebuild_status()?,
         Request::CancelGraphRebuild { .. } => {

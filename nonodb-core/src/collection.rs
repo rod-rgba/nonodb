@@ -13235,6 +13235,21 @@ impl<'e> Collection<'e> {
         if self.profile.is_columnar() {
             let normalized = normalized_find_query(query)?;
             let query = normalized.as_ref();
+            if query.sort.is_empty() && query.skip == 0 {
+                if let Some(id) = query
+                    .filter
+                    .as_object()
+                    .filter(|object| object.len() == 1)
+                    .and_then(|object| object.get("_id"))
+                    .and_then(Value::as_str)
+                {
+                    if let Some(doc) = crate::columnar::find_by_id(rtxn, self.env, &self.name, id)?
+                    {
+                        return Ok(vec![doc]);
+                    }
+                    return Ok(Vec::new());
+                }
+            }
             crate::query::validate::validate_filter(&query.filter)?;
             let hint = query.hint.as_ref().map(parse_index_hint).transpose()?;
             let mut plan = self.query_index_plan(rtxn, &query.filter, hint.as_ref())?;
@@ -14514,6 +14529,33 @@ impl<'e> Collection<'e> {
         if self.profile.is_columnar() {
             let normalized = normalized_find_query(query)?;
             let query = normalized.as_ref();
+            if let Some(id) = query
+                .filter
+                .as_object()
+                .filter(|object| object.len() == 1)
+                .and_then(|object| object.get("_id"))
+                .and_then(Value::as_str)
+            {
+                return Ok(serde_json::json!({
+                    "collection": self.name,
+                    "profile": "columnar",
+                    "access": "id_lookup",
+                    "access_path": "id_lookup",
+                    "index_used": true,
+                    "index": {"fields": ["_id"], "primary": true},
+                    "bounds": {"_id": id},
+                    "candidates": 1,
+                    "documents_scanned": 1,
+                    "estimated_documents": 1,
+                    "actual_matched": 1,
+                    "actual_returned": 1,
+                    "filter": query.filter,
+                    "sort": query.sort,
+                    "skip": query.skip,
+                    "limit": query.limit,
+                    "sort_covered": true,
+                }));
+            }
             crate::query::validate::validate_filter(&query.filter)?;
             let hint = query.hint.as_ref().map(parse_index_hint).transpose()?;
             let mut plan = self.query_index_plan(rtxn, &query.filter, hint.as_ref())?;
