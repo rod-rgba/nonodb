@@ -149,7 +149,7 @@ def setup(db, size: str):
             pass
     db.exec({"op": "create_collection", "coll": TEMP_COLL, "profile": "columnar",
              "sharded": {"shards": 3, "shard_key": "hash"}})
-    db.exec({"op": "create_collection", "coll": "newops", "profile": "standard"})
+    db.exec({"op": "create_collection", "coll": "newops", "profile": "columnar", "sharded": {"shards": 3, "shard_key": "hash"}})
     db.exec({"op": "create_collection", "coll": "new-ops-graph", "profile": "columnar",
              "sharded": {"shards": 3, "shard_key": "hash"}})
     db.exec({"op": "set_graph", "coll": "new-ops-graph", "def": {
