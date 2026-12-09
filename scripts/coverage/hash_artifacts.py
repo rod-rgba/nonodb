@@ -69,6 +69,12 @@ FILES = [
     "data/coverage/replication/failover-1m.json",
     "data/coverage/merge_suites.py",
     "data/coverage/harness-repeat.json",
+    "data/coverage/replication/cursor-100m.log",
+    "data/coverage/shard-tests-current.log",
+    "data/appendix-b/s17-006-multi-1m-current.log",
+    "data/appendix-b/s17-006-multi-1m-current.json",
+    "data/appendix-b/s17-current-run.log",
+    "data/appendix-b/s17-current.json",
     "data/coverage/new-op-measurements.json",
     "data/coverage/new-op-measurements.log",
 ]

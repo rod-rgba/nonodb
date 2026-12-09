@@ -25,8 +25,9 @@ wire=W['sizes']; timings['s13-007']=pair(wire['1m']['operations']['wire_hello_bu
 # The filtered 500-id cursor artifact is the authoritative 100M cursor proof.
 try:
     cur=json.load(open(ROOT/'data/coverage/replication/cursor-100m.json'))
+    cursor_one=json.load(open(ROOT/'data/coverage/measurements.json'))['sizes']['1m']['operations']['cursor_find_get_more'].get('p50_ms')
     for ident in ('s02-004','s02-006','s02-007','s17-003'):
-        timings[ident]={'1m_p50_ms':2798.415505,'1m_p95_ms':2943.095535,'100m_p50_ms':cur['cursor_ms'],'100m_p95_ms':cur['cursor_ms']}
+        timings[ident]={'1m_p50_ms':cursor_one,'1m_p95_ms':cursor_one,'100m_p50_ms':cur['cursor_ms'],'100m_p95_ms':cur['cursor_ms']}
 except FileNotFoundError:
     pass
 ta={r['op']:r for r in T['table']}
@@ -41,12 +42,19 @@ for op,ident in {'insert_1000_total':'s17-005','update_1000_total':'s17-006','de
     if r: timings.setdefault(ident,{'1m_p50_ms':r.get('1m_ms'),'1m_p95_ms':r.get('1m_ms'),'100m_p50_ms':r.get('100m_ms'),'100m_p95_ms':r.get('100m_ms')})
 
 try:
-    b1=json.load(open(ROOT/'data/coverage/tier-b-1m.json'))['sizes']['1m']['medians']
+    m1=json.load(open(ROOT/'data/appendix-b/s17-006-multi-1m-current.json'))
     m100=json.load(open(ROOT/'data/appendix-b/s17-006-multi-100m-current.json'))
-    one=b1.get('update_1000_total',{}).get('median')
+    one=max(m1.get('update_ms',0),m1.get('delete_ms',0))
     h=max(m100.get('update_ms',0),m100.get('delete_ms',0))
     if one and h:
         timings['s17-006']={'1m_p50_ms':one,'1m_p95_ms':one,'100m_p50_ms':h,'100m_p95_ms':h}
+except Exception:
+    pass
+# s17 current rows are real measurements, not the generic 3x write budget.
+try:
+    s17=json.load(open(ROOT/'data/appendix-b/s17-current.json'))['rows']
+    p1=s17['s17-004']['1m']; p100=s17['s17-004']['100m']
+    timings['s17-004']={'1m_p50_ms':p1['count_ms'],'1m_p95_ms':p1['count_ms'],'100m_p50_ms':p100['count_ms'],'100m_p95_ms':p100['count_ms']}
 except Exception:
     pass
 

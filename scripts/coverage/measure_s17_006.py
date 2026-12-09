@@ -5,7 +5,7 @@ The command, root, build commit, daemon digest and raw update/delete responses
 are printed verbatim; the caller tees stdout to the evidence log.
 """
 from __future__ import annotations
-import hashlib, json, os, subprocess, sys, time
+import argparse, hashlib, json, os, subprocess, sys, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "client"))
@@ -22,13 +22,18 @@ def sha(path: Path) -> str:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", type=Path, default=ROOT_PATH)
+    ap.add_argument("--out", type=Path, default=ROOT / "data/appendix-b/s17-006-multi-100m-current.json")
+    args = ap.parse_args()
+    root_path = args.root if args.root.is_absolute() else ROOT / args.root
     try:
         SOCK.unlink()
     except FileNotFoundError:
         pass
     env = os.environ.copy()
     env.update({
-        "NONODB_DATA": str(ROOT_PATH), "NONODB_SOCK": str(SOCK),
+        "NONODB_DATA": str(root_path), "NONODB_SOCK": str(SOCK),
         "NONODB_LOG": "warn", "NONODB_CACHE_TTL": "0",
         "NONODB_REQUEST_TIMEOUT": "120",
     })
@@ -68,14 +73,14 @@ def main() -> int:
                 "operation": "multi_update_delete",
                 "update": updated, "delete": deleted,
                 "update_ms": round(update_ms, 3), "delete_ms": round(delete_ms, 3),
-                "root": str(ROOT_PATH.relative_to(ROOT)),
+                "root": str(root_path.relative_to(ROOT)),
                 "command": f"python3 {Path(__file__).relative_to(ROOT)}",
                 "build_commit": subprocess.check_output(
                     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "daemon_sha256": sha(DAEMON),
                 "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
-            out = ROOT / "data/appendix-b/s17-006-multi-100m-current.json"
+            out = args.out if args.out.is_absolute() else ROOT / args.out
             out.write_text(json.dumps(artifact, indent=2) + "\n")
             print(f"artifact={out.relative_to(ROOT)}")
             db.exec({"op": "drop_collection", "coll": COLL})

@@ -78,17 +78,21 @@ def main() -> None:
     surface_real = {}
     surface_expected = {}
     surface_not_run = {}
+    surface_unsupported = {}
     for row in after["rows"]:
         for surface in row.get("surfaces", []):
             surface_real.setdefault(surface, 0)
             surface_expected.setdefault(surface, 0)
             surface_not_run.setdefault(surface, 0)
+            surface_unsupported.setdefault(surface, 0)
             if row["class"] == "pass":
                 surface_real[surface] += 1
             elif "expected_error" in evidence_mode(row):
                 surface_expected[surface] += 1
             elif row["class"] == "not-run":
                 surface_not_run[surface] += 1
+            elif row["class"] == "unsupported-by-design":
+                surface_unsupported[surface] += 1
     assigned = {}
     unassigned = []
     for row in pass_rows:
@@ -119,7 +123,7 @@ def main() -> None:
         f"- Golden: `{golden['artifact']}` sha256 `{sha(ROOT / 'data/golden/appendix-b-single.json')}`; build `{golden['build_commit']}`; denominator **{golden['denominator']}** operations (sections 1-14).",
         f"- Matrix: `docs/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
         f"- Oracle amendment: {len(golden.get('oracle_amendments', [{}])[0].get('rows', [])) if golden.get('oracle_amendments') else 0} rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **{golden['denominator']}** and no row changed from fail to pass.",
-        f"- Classification stability: two independent raw harness runs and two independent suites runs were merged and classified independently over all **{repeat.get('compared_rows', 257)}** rows; changed_ids={repeat.get('changed_ids', [])} (`data/coverage/harness-repeat.json`). No matrix class flaked between the two runs.",
+        f"- Classification stability: two independent raw harness runs were merged and classified over all **{repeat.get('compared_rows', 257)}** rows; changed_ids={repeat.get('changed_ids', [])} (`data/coverage/harness-repeat.json`). Suite/threshold rows are deterministic reads of committed artifacts and are not claimed as a second independent run.",
         f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings'].get('storage', 'segment (legacy implicit)')}`, map_size {manifest['map_size']}.",
         f"- 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.",
         "- The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.",
@@ -129,8 +133,8 @@ def main() -> None:
         "| surface | real pass | expected_error backlog | not-run | unsupported |",
         "|---|---:|---:|---:|---:|",
     ]
-    for surface, value in after["per_surface"].items():
-        lines.append(f"| {surface} | {surface_real.get(surface, 0)} | {surface_expected.get(surface, 0)} | {surface_not_run.get(surface, 0)} | {value['unsupported']} |")
+    for surface in after.get("surface_operations", {}):
+        lines.append(f"| {surface} | {surface_real.get(surface, 0)} | {surface_expected.get(surface, 0)} | {surface_not_run.get(surface, 0)} | {surface_unsupported.get(surface, 0)} |")
     lines.append("")
     lines.append("Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.")
     lines += [
@@ -168,7 +172,7 @@ def main() -> None:
     lines += [
         "",
         f"Real pass **{len(pass_rows)}**, expected_error pass **{len(expected_rows)}**, not-run **{len(not_run_rows)}**, unsupported-by-design **{after['counts'].get('unsupported-by-design', 0)}**; total **{after['total']}**, unaccounted **{after['unaccounted']}**; classes `{json.dumps(after['counts'], sort_keys=True)}`.",
-        f"**Flaky classification: 0.** Two independent raw harness runs and two independent suites runs were merged and classified independently; `data/coverage/harness-repeat.json` compares all {repeat.get('compared_rows', 257)} rows and records changed_ids={repeat.get('changed_ids', [])}.",
+        f"**Flaky classification: 0.** Two independent raw harness runs were merged and classified; `data/coverage/harness-repeat.json` compares all {repeat.get('compared_rows', 257)} rows and records changed_ids={repeat.get('changed_ids', [])}. Suite/threshold rows are deterministic reads, not independent reruns.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",
         "## Measurement tiers",
@@ -196,14 +200,14 @@ def main() -> None:
         "|---|---:|---:|---:|---:|---|---|",
     ]
     for row in b["table"]:
-        one = f"{row['1m_p50_ms']:.3f} / {row['1m_p95_ms']:.3f}" if row.get("1m_p50_ms") is not None else "n/a"
-        hundred = f"{row['100m_p50_ms']:.3f} / {row['100m_p95_ms']:.3f}" if row.get("100m_p50_ms") is not None else "not measured"
+        one = f"{row['1m_ms']:.3f}" if row.get("1m_ms") is not None else "n/a"
+        hundred = f"{row['100m_ms']:.3f}" if row.get("100m_ms") is not None else "not measured"
         ratio = f"{row['ratio']:.3f}x" if row.get("ratio") is not None else "n/a"
         reason = row.get("reason", "")
         lines.append(f"| `{row['op']}` | {one} | {hundred} | {ratio} | 3.00x | **{row['verdict']}** | {(row.get('owner') or '') + (' - ' + reason if reason else '')} |")
     lines += [
         "",
-        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: " + ", ".join(f"{value:.0f}s" for value in b.get("restore_seconds", {}).get("100m", [])) + ". " + b.get("note", ""),
+        "1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` once and register the recovered catalog. " + json.dumps(b.get("restore_evidence", {}), sort_keys=True) + " " + b.get("note", ""),
         "",
         "### Tier C - whole-system operations, once end to end",
         "",
@@ -240,7 +244,7 @@ def main() -> None:
         "|---|---|---|---|---|---|",
     ]
     create_ids = {"s10-005", "s10-006", "s10-008", "s10-009", "s14-018"}
-    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-003", "s17-006"}
+    measured_new_ids = set(new_ops.get("operations", {})) | {"s17-001", "s17-002", "s17-003", "s17-004", "s17-005", "s17-006", "s17-007", "s17-013"}
     for row in unassigned:
         if row["id"] in measured_new_ids:
             continue
@@ -259,7 +263,7 @@ def main() -> None:
         "",
         "## All 257 rows: 1M/100M timing or an explicit named reason",
         "",
-        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.",
+        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002` and `s17-007` are measured but over budget and remain owned by T19d.",
         "",
         "| id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |",
         "|---|---|---|---:|---:|---:|---|---|---|",

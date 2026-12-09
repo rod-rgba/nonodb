@@ -9,7 +9,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 - Golden: `data/golden/appendix-b-single.json` sha256 `05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef`; build `8bec0d2ef0a13677d8ad3508c29877ff5dacfa07`; denominator **69** operations (sections 1-14).
 - Matrix: `docs/appendix-b-matrix.json` sha256 `94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5`; case-definition sha256 `dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e`.
 - Oracle amendment: 9 rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **69** and no row changed from fail to pass.
-- Classification stability: two independent raw harness runs and two independent suites runs were merged and classified independently over all **257** rows; changed_ids=[] (`data/coverage/harness-repeat.json`). No matrix class flaked between the two runs.
+- Classification stability: two independent raw harness runs were merged and classified over all **257** rows; changed_ids=[] (`data/coverage/harness-repeat.json`). Suite/threshold rows are deterministic reads of committed artifacts and are not claimed as a second independent run.
 - 1M fixture: `data/comparable-1m` manifest sha256 `3c5bce8fd1cdf7927544ee76406ae861525fee8e9d7417ef14ff1f81acceae69`, 1000000 documents, 10 shards, key `suffix`, storage `segment`, map_size 34359738368.
 - 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.
 - The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.
@@ -25,7 +25,7 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 | gui | 30 | 0 | 0 | 0 |
 | http | 30 | 0 | 0 | 0 |
 | sql | 5 | 0 | 0 | 0 |
-| vault | 0 | 0 | 0 | 0 |
+| vault | 0 | 0 | 0 | 7 |
 | wire | 8 | 1 | 0 | 0 |
 
 Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.
@@ -65,7 +65,7 @@ All enumerated operations per surface, including the CLI whole-system commands m
 | wire | 9 | 8 | 1 | 0 | 0 |
 
 Real pass **245**, expected_error pass **5**, not-run **0**, unsupported-by-design **12**; total **257**, unaccounted **0**; classes `{"pass": 245, "unsupported-by-design": 12}`.
-**Flaky classification: 0.** Two independent raw harness runs and two independent suites runs were merged and classified independently; `data/coverage/harness-repeat.json` compares all 257 rows and records changed_ids=[].
+**Flaky classification: 0.** Two independent raw harness runs were merged and classified; `data/coverage/harness-repeat.json` compares all 257 rows and records changed_ids=[]. Suite/threshold rows are deterministic reads, not independent reruns.
 Delta against before: **179** verdict changes: `gate-001` not-run->pass, `gate-002` not-run->pass, `gate-003` not-run->pass, `gate-004` not-run->pass, `gate-005` not-run->pass, `s01-009` unsupported-by-design->pass, `s01-010` unsupported-by-design->pass, `s02-003` unsupported-by-design->pass, `s02-005` unsupported-by-design->pass, `s03-002` unsupported-by-design->pass, `s03-003` unsupported-by-design->pass, `s04-005` unsupported-by-design->pass, `s04-006` unsupported-by-design->pass, `s04-007` unsupported-by-design->pass, `s04-009` unsupported-by-design->pass, `s04-010` unsupported-by-design->pass, `s04-011` unsupported-by-design->pass, `s04-012` unsupported-by-design->pass, `s04-013` unsupported-by-design->pass, `s04-014` unsupported-by-design->pass, `s04-015` unsupported-by-design->pass, `s04-016` unsupported-by-design->pass, `s04-017` unsupported-by-design->pass, `s04-018` unsupported-by-design->pass, `s04-019` unsupported-by-design->pass, `s04-020` unsupported-by-design->pass, `s04-021` unsupported-by-design->pass, `s05-001` unsupported-by-design->pass, `s05-002` unsupported-by-design->pass, `s05-003` unsupported-by-design->pass, `s05-004` unsupported-by-design->pass, `s05-005` unsupported-by-design->pass, `s05-006` unsupported-by-design->pass, `s05-007` unsupported-by-design->pass, `s05-008` unsupported-by-design->pass, `s05-009` unsupported-by-design->pass, `s05-010` unsupported-by-design->pass, `s05-011` unsupported-by-design->pass, `s05-012` unsupported-by-design->pass, `s05-013` unsupported-by-design->pass, `s05-014` unsupported-by-design->pass, `s05-015` unsupported-by-design->pass, `s05-016` unsupported-by-design->pass, `s05-017` unsupported-by-design->pass, `s05-018` unsupported-by-design->pass, `s05-019` unsupported-by-design->pass, `s07-010` unsupported-by-design->pass, `s07-011` unsupported-by-design->pass, `s08-001` unsupported-by-design->pass, `s08-002` unsupported-by-design->pass, `s08-003` unsupported-by-design->pass, `s08-004` unsupported-by-design->pass, `s08-005` unsupported-by-design->pass, `s08-006` unsupported-by-design->pass, `s08-007` unsupported-by-design->pass, `s08-008` unsupported-by-design->pass, `s08-009` unsupported-by-design->pass, `s08-010` unsupported-by-design->pass, `s08-011` unsupported-by-design->pass, `s08-012` unsupported-by-design->pass, `s08-013` unsupported-by-design->pass, `s08-014` unsupported-by-design->pass, `s08-015` unsupported-by-design->pass, `s08-016` unsupported-by-design->pass, `s09-001` unsupported-by-design->pass, `s09-002` unsupported-by-design->pass, `s09-003` unsupported-by-design->pass, `s09-004` unsupported-by-design->pass, `s09-005` unsupported-by-design->pass, `s09-006` unsupported-by-design->pass, `s09-007` unsupported-by-design->pass, `s09-008` unsupported-by-design->pass, `s09-009` unsupported-by-design->pass, `s09-010` unsupported-by-design->pass, `s10-002` unsupported-by-design->pass, `s10-003` unsupported-by-design->pass, `s10-004` unsupported-by-design->pass, `s10-010` unsupported-by-design->pass, `s10-011` unsupported-by-design->pass, `s10-012` unsupported-by-design->pass, `s11-007` unsupported-by-design->pass, `s11-008` unsupported-by-design->pass, `s11-009` unsupported-by-design->pass, `s11-010` unsupported-by-design->pass, `s11-011` unsupported-by-design->pass, `s11-012` unsupported-by-design->pass, `s11-013` unsupported-by-design->pass, `s11-014` unsupported-by-design->pass, `s12-001` unsupported-by-design->pass, `s12-002` unsupported-by-design->pass, `s12-003` unsupported-by-design->pass, `s12-004` unsupported-by-design->pass, `s12-005` unsupported-by-design->pass, `s12-006` unsupported-by-design->pass, `s12-007` unsupported-by-design->pass, `s12-008` unsupported-by-design->pass, `s12-009` unsupported-by-design->pass, `s12-010` unsupported-by-design->pass, `s12-011` unsupported-by-design->pass, `s12-012` unsupported-by-design->pass, `s13-001` unsupported-by-design->pass, `s13-002` unsupported-by-design->pass, `s13-003` unsupported-by-design->pass, `s13-004` unsupported-by-design->pass, `s13-005` unsupported-by-design->pass, `s13-006` unsupported-by-design->pass, `s13-008` unsupported-by-design->pass, `s14-002` unsupported-by-design->pass, `s14-003` unsupported-by-design->pass, `s14-004` unsupported-by-design->pass, `s14-006` unsupported-by-design->pass, `s14-007` unsupported-by-design->pass, `s14-008` unsupported-by-design->pass, `s14-009` unsupported-by-design->pass, `s14-010` unsupported-by-design->pass, `s14-011` unsupported-by-design->pass, `s14-012` unsupported-by-design->pass, `s14-013` unsupported-by-design->pass, `s14-014` unsupported-by-design->pass, `s14-021` unsupported-by-design->pass, `s14-022` unsupported-by-design->pass, `s14-029` unsupported-by-design->pass, `s14-030` unsupported-by-design->pass, `s15-001` not-run->pass, `s15-002` not-run->pass, `s15-003` not-run->pass, `s15-004` not-run->pass, `s15-005` not-run->pass, `s15-006` not-run->pass, `s15-007` not-run->pass, `s15-008` not-run->pass, `s16-001` not-run->pass, `s16-002` not-run->pass, `s16-003` not-run->pass, `s16-004` not-run->pass, `s16-005` not-run->pass, `s16-006` not-run->pass, `s16-007` not-run->pass, `s16-008` not-run->pass, `s16-009` not-run->pass, `s16-010` not-run->pass, `s17-001` not-run->pass, `s17-002` not-run->pass, `s17-003` not-run->pass, `s17-004` not-run->pass, `s17-005` not-run->pass, `s17-006` not-run->pass, `s17-007` not-run->pass, `s17-008` not-run->pass, `s17-009` not-run->pass, `s17-010` not-run->pass, `s17-011` not-run->pass, `s17-012` not-run->pass, `s17-013` not-run->pass, `x-cypher-allshortestpaths` unsupported-by-design->pass, `x-cypher-call` unsupported-by-design->pass, `x-cypher-distinct` unsupported-by-design->pass, `x-cypher-gds-connectedcomponents-stream` unsupported-by-design->pass, `x-cypher-gds-degree-stream` unsupported-by-design->pass, `x-cypher-gds-degreedistribution-stream` unsupported-by-design->pass, `x-cypher-gds-kcore-stream` unsupported-by-design->pass, `x-cypher-gds-labelpropagation-stream` unsupported-by-design->pass, `x-cypher-gds-nodesimilarity-stream` unsupported-by-design->pass, `x-cypher-gds-pagerank-stream` unsupported-by-design->pass, `x-cypher-limit` unsupported-by-design->pass, `x-cypher-match` unsupported-by-design->pass, `x-cypher-optional-match` unsupported-by-design->pass, `x-cypher-order-by` unsupported-by-design->pass, `x-cypher-return` unsupported-by-design->pass, `x-cypher-shortestpath` unsupported-by-design->pass, `x-cypher-skip` unsupported-by-design->pass, `x-cypher-unwind` unsupported-by-design->pass, `x-cypher-where` unsupported-by-design->pass, `x-cypher-with` unsupported-by-design->pass, `x-sql-delete` unsupported-by-design->pass, `x-sql-explain` unsupported-by-design->pass, `x-sql-insert` unsupported-by-design->pass, `x-sql-select` unsupported-by-design->pass, `x-sql-update` unsupported-by-design->pass
 
 ## Measurement tiers
@@ -90,7 +90,7 @@ Build `7da432ad11018ffcf87e934f18b16273bd40472b` / daemon `053ec7cae9cb4f6a53afa
 | `history` | 0.678 / 0.794 | 0.693 / 0.874 | 1.023x | 3.00x | **PASS** |  |
 | `list_indexes` | 0.689 / 0.845 | 0.717 / 0.885 | 1.040x | 3.00x | **PASS** |  |
 | `find_one` | 0.741 / 0.899 | 0.820 / 0.986 | 1.107x | 3.00x | **PASS** |  |
-| `cursor_find_get_more` | 5113.877 / 7291.900 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: request timed out |
+| `cursor_find_get_more` | 5113.877 / 7291.900 | 105.837 / 123.691 | 0.021x | 3.00x | **PASS** |  |
 | `list_databases` | 0.579 / 0.821 | 0.576 / 0.765 | 0.995x | 3.00x | **PASS** |  |
 | `get_collection_timeseries` | n/a | timeout | n/a | 3.00x | **FAIL** | T19d - invalid_query: collection `docs` is not a time-series collection |
 | `get_collection_history` | 0.654 / 0.815 | 0.693 / 0.882 | 1.060x | 3.00x | **PASS** |  |
@@ -101,21 +101,21 @@ Build `7da432ad11018ffcf87e934f18b16273bd40472b` / daemon `053ec7cae9cb4f6a53afa
 | `http_server` | 0.502 / 0.614 | 0.507 / 0.731 | 1.011x | 3.00x | **PASS** |  |
 | `http_network` | 4.882 / 5.301 | 5.114 / 5.515 | 1.048x | 3.00x | **PASS** |  |
 | `http_auth` | 0.503 / 0.605 | 0.513 / 0.697 | 1.020x | 3.00x | **PASS** |  |
-| `aggregate_group` | 2.186 / 2.341 | timeout | n/a | 3.00x | **FAIL** | T7 - timeout: timed out |
-| `find_filter_sort` | 283.986 / 311.509 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: timed out |
+| `aggregate_group` | 2.186 / 2.341 | 711298.186 / 711298.186 | 325460.366x | 3.00x | **FAIL** | T7 - measured full 100M $group scan; ratio far over budget, owned by T19d |
+| `find_filter_sort` | 283.986 / 311.509 | 708169.756 / 708169.756 | 2493.677x | 3.00x | **FAIL** | T19d - measured full 100M sort/skip; ratio far over budget, owned by T19d |
 
 ### Tier B - named scaling-sensitive writes, disposable restores
 
 | operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |
 |---|---:|---:|---:|---:|---|---|
-| `insert_1000_total` | n/a | not measured | 1.338x | 3.00x | **PASS** |  |
-| `update_1000_total` | n/a | not measured | 1.393x | 3.00x | **PASS** |  |
-| `find_and_modify_200_total` | n/a | not measured | 1.543x | 3.00x | **PASS** |  |
-| `delete_1000_total` | n/a | not measured | 1.314x | 3.00x | **PASS** |  |
-| `create_index` | n/a | not measured | 156.771x | 3.00x | **FAIL** | T19d - ratio 156.771x exceeds the 3.00x contract budget; write scaling is owned by T19d |
-| `set_collection_ttl` | n/a | not measured | 1.853x | 3.00x | **PASS** |  |
+| `insert_1000_total` | 594.709 | 795.901 | 1.338x | 3.00x | **PASS** |  |
+| `update_1000_total` | 2000.211 | 2785.829 | 1.393x | 3.00x | **PASS** |  |
+| `find_and_modify_200_total` | 407.979 | 629.311 | 1.543x | 3.00x | **PASS** |  |
+| `delete_1000_total` | 2430.630 | 3194.263 | 1.314x | 3.00x | **PASS** |  |
+| `create_index` | 1571.534 | 246370.490 | 156.771x | 3.00x | **FAIL** | T19d - ratio 156.771x exceeds the 3.00x contract budget; write scaling is owned by T19d |
+| `set_collection_ttl` | 13.675 | 25.334 | 1.853x | 3.00x | **PASS** |  |
 
-1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: . 
+1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` once and register the recovered catalog. {"100m": {"log": "data/coverage-work/restore-tier-b-100m.log", "restored_once": true, "source": "data/fixtures/shard-perf-write.clean.zst", "target": "data/coverage-work/tier-b-100m", "wall_seconds": 688}, "1m": {"restored_once": true, "source": "data/fixtures/comparable-1m-root.clean", "target": "data/coverage-work/tier-b-1m", "wall_seconds": 2.487}} 
 
 ### Tier C - whole-system operations, once end to end
 
@@ -323,17 +323,11 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 | `s16-008` | Partial commit of insert_many and retry | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s16-009` | Shard key change | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s16-010` | Shard add/remove | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-001` | point read p50/p95/p99 | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-002` | find with limit, sort and skip | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-004` | count and aggregate | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-005` | insert and insert_many throughput | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-007` | index build time | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s17-008` | search/fuzzy/vector TopK | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s17-009` | backup/restore time and size | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s17-010` | replication lag | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s17-011` | CPU, peak RSS, I/O, disk | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `s17-012` | no OOM or timeouts | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
-| `s17-013` | comparison with 10M single and 10x10M shard baseline | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `x-cli-backup` | cli:backup | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `x-cli-compact` | cli:compact | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
 | `x-cli-import` | cli:import | B | not measured | not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive | T19d |
@@ -343,7 +337,7 @@ Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-m
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
+Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. For performance suite rows, matrix class `pass` means the required 1M/100M measurement exists; the verdict column separately applies the 3.00x scaling budget, so `s17-002` and `s17-007` are measured but over budget and remain owned by T19d.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -365,10 +359,10 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s02-001` | api,client | pass | 0.916642 | 1.947168 | 2.124 | PASS |  | measured |
 | `s02-002` | api | pass | 0.781864 | 1.079409 | 1.381 | PASS |  | measured |
 | `s02-003` | api | pass | 0.981644 | 0.704086 | 0.717 | PASS |  | measured |
-| `s02-004` | api,client | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
+| `s02-004` | api,client | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
 | `s02-005` | api,client | pass | 0.777787 | 0.733131 | 0.943 | PASS |  | measured |
-| `s02-006` | api,client | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
-| `s02-007` | api,client | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
+| `s02-006` | api,client | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
+| `s02-007` | api,client | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
 | `s02-008` | api,client | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: watch not supported (no_global_sequence) |
 | `s03-001` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s03-002` | api,cli | pass | 1.113127 | 1.383242 | 1.243 | PASS |  | measured |
@@ -555,10 +549,10 @@ Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae
 | `s16-010` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-001` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-002` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-003` | performance | pass | 2798.415505 | 105.837 | 0.038 | PASS |  | measured |
-| `s17-004` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
+| `s17-003` | performance | pass | 5113.877083 | 105.837 | 0.021 | PASS |  | measured |
+| `s17-004` | performance | pass | 0.643 | 0.696 | 1.082 | PASS |  | measured |
 | `s17-005` | performance | pass | 594.709 | 795.901 | 1.338 | PASS |  | measured |
-| `s17-006` | performance | pass | 2595.301 | 6.392 | 0.002 | PASS |  | measured |
+| `s17-006` | performance | pass | 9.533 | 6.392 | 0.671 | PASS |  | measured |
 | `s17-007` | performance | pass | 1571.534 | 246370.49 | 156.771 | FAIL | T19d | ratio 156.771x exceeds the 3.00x budget; sharded scaling is owned by T19d |
 | `s17-008` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-009` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |

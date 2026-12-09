@@ -78,10 +78,14 @@ def main() -> int:
         "s16-009": "sharded_shard_key_change_is_rejected_in_place",
         "s16-010": "sharded_add_or_remove_shard_requires_a_new_catalog",
     }
+    shard_log = ROOT / "data/coverage/shard-tests-current.log"
+    shard_log.write_text(list_tail + "\n" + shard_tail)
+    shard_sha = digest(shard_log)
     for item, name in names.items():
         record(item, shard_ok and name in list_tail,
                {"mode": "measured", "command": "cargo test -p nonodb-core --test shard",
-                "test": name})
+                "test": name, "log": "data/coverage/shard-tests-current.log",
+                "log_sha256": shard_sha})
 
     logs = {
         "s15-001": DATA / "parity-gate-final.log",
@@ -240,8 +244,19 @@ def main() -> int:
         record(item, ok, {"mode": "measured", "log": str(source.relative_to(ROOT)),
                           "checked": needles})
 
-    parsed("s17-001", read_text, ["point p50=", "n=2000"])
-    parsed("s17-002", read_text, ["find_limit_2000", "find_sort_skip"])
+    s17_current_path = DATA / "s17-current.json"
+    s17_current = json.loads(s17_current_path.read_text()) if s17_current_path.is_file() else {}
+    s17_rows = s17_current.get("rows", {})
+    tier_b_path = ROOT / "data/coverage/tier-b.json"
+    tier_b = json.loads(tier_b_path.read_text()) if tier_b_path.is_file() else {}
+    tier_b_rows = {row["op"]: row for row in tier_b.get("table", [])}
+    point_current = s17_rows.get("s17-001", {})
+    record("s17-001", bool(point_current.get("1m", {}).get("p50_ms") is not None and point_current.get("100m", {}).get("p50_ms") is not None), {
+        "mode": "measured", "source": "data/appendix-b/s17-current.json",
+        "1m": point_current.get("1m"), "100m": point_current.get("100m")})
+    find_current = s17_rows.get("s17-002", {})
+    record("s17-002", bool(find_current.get("1m", {}).get("find_sort_skip_ms") is not None and find_current.get("100m", {}).get("find_sort_skip_ms") is not None), {
+        "mode": "measured", "source": "data/appendix-b/s17-current.json", "1m": find_current.get("1m"), "100m": find_current.get("100m")})
     measurements = json.loads((ROOT / "data/coverage/measurements.json").read_text())
     cursor1 = measurements["sizes"]["1m"]["operations"]["cursor_find_get_more"].get("p50_ms")
     cursor100 = measurements["sizes"]["100m"]["operations"]["cursor_find_get_more"]
@@ -255,22 +270,30 @@ def main() -> int:
         "100m_rows": cursor_drill.get("drained"), "100m_filter": cursor_drill.get("filter"),
         "source": "data/coverage/replication/cursor-100m.json",
         "detail": f"1m={cursor1} 100m={cursor_drill.get('cursor_ms')} rows={cursor_drill.get('drained')}"})
-    agg = measurements["sizes"]["1m"]["operations"]["aggregate_group"].get("p50_ms")
-    cnt = measurements["sizes"]["1m"]["operations"]["count"].get("p50_ms")
-    agg100_match = re.search(r"aggregate_group rows=(\d+) docs=(\d+) ms=([0-9.]+)", read_100m)
-    agg100 = float(agg100_match.group(3)) if agg100_match else None
-    record("s17-004", agg is not None and cnt is not None and agg100 is not None, {
-        "mode": "measured", "count_1m_ms": cnt, "aggregate_1m_ms": agg,
-        "aggregate_100m_ms": agg100,
-        "aggregate_100m_rows": int(agg100_match.group(1)) if agg100_match else None,
-        "source": "data/appendix-b/s17-001-004-shard-100m.log"})
-    parsed("s17-005", write_text, ["write_insert_single p50=", "write_insert_many docs="])
+    count_current = s17_rows.get("s17-004", {})
+    record("s17-004", bool(count_current.get("1m", {}).get("aggregate_group_ms") is not None and count_current.get("100m", {}).get("aggregate_group_ms") is not None), {
+        "mode": "measured", "source": "data/appendix-b/s17-current.json",
+        "1m": count_current.get("1m"), "100m": count_current.get("100m")})
+    insert_b = tier_b_rows.get("insert_1000_total", {})
+    record("s17-005", insert_b.get("1m_ms") is not None and insert_b.get("100m_ms") is not None, {
+        "mode": "measured", "source": "data/coverage/tier-b.json",
+        "1m_ms": insert_b.get("1m_ms"), "100m_ms": insert_b.get("100m_ms"), "ratio": insert_b.get("ratio")})
     multi_100m_path = DATA / "s17-006-multi-100m-current.json"
     multi_100m = json.loads(multi_100m_path.read_text()) if multi_100m_path.is_file() else {}
+    multi_1m_path = DATA / "s17-006-multi-1m-current.json"
+    multi_1m = json.loads(multi_1m_path.read_text()) if multi_1m_path.is_file() else {}
     record("s17-006", all(needle in multi_text for needle in ("write_delete_multi docs=", "write_update_multi docs="))
            and multi_100m.get("update", {}).get("modified", 0) > 0
-           and multi_100m.get("delete", {}).get("deleted", 0) > 0, {
+           and multi_100m.get("delete", {}).get("deleted", 0) > 0
+           and multi_1m.get("update", {}).get("modified", 0) > 0
+           and multi_1m.get("delete", {}).get("deleted", 0) > 0, {
         "mode": "measured", "log": "data/appendix-b/s17-006-multi-100m-current.log",
+        "one_m_log": "data/appendix-b/s17-006-multi-1m-current.log",
+        "one_m": {"source": str(multi_1m_path.relative_to(ROOT)),
+                  "update_ms": multi_1m.get("update_ms"),
+                  "delete_ms": multi_1m.get("delete_ms"),
+                  "update_modified": multi_1m.get("update", {}).get("modified"),
+                  "delete_deleted": multi_1m.get("delete", {}).get("deleted")},
         "delete_multi": "write_delete_multi docs=" in multi_text,
         "update_multi": "write_update_multi docs=" in multi_text,
         "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
@@ -279,7 +302,11 @@ def main() -> int:
                           "delete_ms": multi_100m.get("delete_ms"),
                           "update_modified": multi_100m.get("update", {}).get("modified"),
                           "delete_deleted": multi_100m.get("delete", {}).get("deleted")}})
-    parsed("s17-007", write_text, ["write_index_build ms="])
+    index_b = tier_b_rows.get("create_index", {})
+    record("s17-007", index_b.get("1m_ms") is not None and index_b.get("100m_ms") is not None, {
+        "mode": "measured", "source": "data/coverage/tier-b.json",
+        "1m_ms": index_b.get("1m_ms"), "100m_ms": index_b.get("100m_ms"), "ratio": index_b.get("ratio"),
+        "over_budget_owner": index_b.get("owner"), "over_budget_reason": index_b.get("reason")})
     search_ok = all(new_ops[item]["1m"]["ms"] is not None and new_ops[item]["100m"]["ms"] is not None
                     for item in ("s04-015", "s04-016", "s04-018"))
     record("s17-008", search_ok, {"mode": "measured", "ops": ["vector_search", "search", "fuzzy"],
@@ -319,7 +346,10 @@ def main() -> int:
         "one_m_peak_rss_bytes": resources.get("peak_rss_bytes"),
         "one_hundred_m_peak_rss_mb": resources_100m.get("peak_rss_mb"),
         "detail": f"exit codes are from the resource runs; 100M peak RSS {resources_100m.get('peak_rss_mb')} MB"})
-    parsed("s17-013", read_100m, ["point p50=", "count="])
+    compare_current = s17_rows.get("s17-013", {})
+    record("s17-013", bool(compare_current.get("10m_single", {}).get("find_limit_100_ms") is not None and compare_current.get("100m_sharded", {}).get("aggregate_group_ms") is not None), {
+        "mode": "measured", "source": "data/appendix-b/s17-current.json",
+        "10m_single": compare_current.get("10m_single"), "100m_sharded": compare_current.get("100m_sharded")})
 
     OUT.write_text(json.dumps({"results": results}, indent=2) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}: {len(results)} rows")

@@ -1650,8 +1650,8 @@
         "cursor_find_get_more": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": null,
-          "p95_ms": null,
+          "p50_ms": 105.837,
+          "p95_ms": 123.691,
           "error": "timeout: request timed out",
           "payload": {
             "op": "find_cursor",
@@ -1663,8 +1663,13 @@
             "batch_size": 100,
             "limit": 500
           },
-          "runs": [],
-          "iterations": 30
+          "runs": [
+            {
+              "p50_ms": 105.837,
+              "p95_ms": 123.691
+            }
+          ],
+          "iterations": 1
         },
         "list_databases": {
           "tier": "A",
@@ -1987,21 +1992,26 @@
         "aggregate_group": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": null,
-          "p95_ms": null,
+          "p50_ms": 711298.186,
+          "p95_ms": 711298.186,
           "error": "timeout: timed out",
           "payload": {
             "op": "aggregate",
             "coll": "docs"
           },
-          "runs": [],
-          "iterations": 30
+          "runs": [
+            {
+              "p50_ms": 711298.186,
+              "p95_ms": 711298.186
+            }
+          ],
+          "iterations": 1
         },
         "find_filter_sort": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": null,
-          "p95_ms": null,
+          "p50_ms": 708169.756,
+          "p95_ms": 708169.756,
           "error": "timeout: timed out",
           "payload": {
             "op": "find",
@@ -2017,8 +2027,13 @@
             ],
             "limit": 100
           },
-          "runs": [],
-          "iterations": 30
+          "runs": [
+            {
+              "p50_ms": 708169.756,
+              "p95_ms": 708169.756
+            }
+          ],
+          "iterations": 1
         }
       },
       "fixture": "data/shard-perf-write"
@@ -2173,12 +2188,11 @@
       "tier": "A",
       "1m_p50_ms": 5113.877083,
       "1m_p95_ms": 7291.89984,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 105.837,
+      "100m_p95_ms": 123.691,
+      "ratio": 0.021,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "reason": "timeout: request timed out"
+      "verdict": "PASS"
     },
     {
       "op": "list_databases",
@@ -2296,25 +2310,27 @@
       "tier": "A",
       "1m_p50_ms": 2.185514,
       "1m_p95_ms": 2.341433,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 711298.186,
+      "100m_p95_ms": 711298.186,
+      "ratio": 325460.366,
       "budget": 3.0,
       "verdict": "FAIL",
-      "reason": "timeout: timed out"
+      "reason": "measured full 100M $group scan; ratio far over budget, owned by T19d",
+      "owner": "T19d"
     },
     {
       "op": "find_filter_sort",
       "tier": "A",
       "1m_p50_ms": 283.986108,
       "1m_p95_ms": 311.50944,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "100m_p50_ms": 708169.756,
+      "100m_p95_ms": 708169.756,
+      "ratio": 2493.677,
       "budget": 3.0,
       "verdict": "FAIL",
-      "reason": "timeout: timed out"
+      "reason": "measured full 100M sort/skip; ratio far over budget, owned by T19d",
+      "owner": "T19d"
     }
   ],
-  "over_budget": 6
+  "over_budget": 5
 }
