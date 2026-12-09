@@ -1,6 +1,6 @@
 {
   "artifact": "data/coverage/regression-gate.json",
-  "commit": "5f95b4996e7ec20311807350c5370175679983ec",
+  "commit": "c2c3118",
   "workspace_test": {
     "status": "pass",
     "evidence": {
@@ -47,8 +47,8 @@
     }
   },
   "measurement_build": {
-    "commit": "a0cbf05066fb21f30177476c421735a3b1ea9e65",
-    "daemon_sha256": "73c0ab7b8fb6d6662135ab6f2a3802501c2539d95e7705538ac6f0504ade3500",
+    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
+    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9",
     "new_operations": 143,
     "new_operations_both_sizes": 143,
     "tier_a_and_b_prior_build_commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",

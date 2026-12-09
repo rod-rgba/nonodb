@@ -2,7 +2,7 @@
   "artifact": "data/coverage/tier-b.json",
   "tier": "B",
   "build": {
-    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
     "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
   },
   "named_scaling_sensitive": [
