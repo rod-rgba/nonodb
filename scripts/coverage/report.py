@@ -149,7 +149,7 @@ def main() -> None:
         "",
         "## Measurement tiers",
         "",
-        f"Pass operations: **{len(pass_rows)}** in the matrix (Tier A **{tier_counts['A']}**, Tier B **{tier_counts['B']}**), plus **{tier_counts['C']}** whole-system Tier C operations measured separately. Every newly working operation is in the 1M/100M table below; the remaining table lists pass rows outside the named 40-read/12-write timing sets, including newly working suite/threshold checks, each with an explicit reason and owner.",
+        f"Pass operations: **{len(pass_rows)}** in the matrix: the named timing sets cover Tier A **{tier_counts['A']}** and Tier B **{tier_counts['B']}**, leaving **{len(pass_rows) - tier_counts['A'] - tier_counts['B']}** matrix passes outside those sets; Tier C's **{tier_counts['C']}** whole-system operations are measured separately and are not part of the 245 matrix total. Every newly working operation is in the 1M/100M table below; the remaining table lists pass rows outside the named timing sets, including newly working suite/threshold checks, each with an explicit reason and owner.",
         "",
         "### Tier A - pure reads, both sizes",
         "",

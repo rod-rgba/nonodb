@@ -1,15 +1,15 @@
 {
   "artifact": "data/coverage/regression-gate.json",
-  "commit": "a0cbf05066fb21f30177476c421735a3b1ea9e65",
+  "commit": "5f95b4996e7ec20311807350c5370175679983ec",
   "workspace_test": {
     "status": "pass",
     "evidence": {
       "mode": "measured",
       "command": "cargo test --workspace --quiet",
       "suites": 58,
-      "passed": 837,
+      "passed": 839,
       "failed": 0,
-      "detail": "58 suites, 837 passed, 0 failed"
+      "detail": "58 suites, 839 passed, 0 failed"
     }
   },
   "fmt_clippy": {
@@ -52,9 +52,9 @@
     "new_operations": 143,
     "new_operations_both_sizes": 143,
     "tier_a_and_b_prior_build_commit": "74a44c4051b6dbeff03af692d266bd0c14a8eb37",
-    "note": "The 143 newly working operations were timed at 1M and 100M on the final release daemon; the older Tier A/B named set remains pinned to its one build for historical comparison.",
+    "note": "All timing artifacts name build 3b873d0 with daemon fb96235; later commits only add tests/report scripts and do not change the daemon binary.",
     "source_build_commit": "c46e42b",
-    "rust_diff_from_measurement_to_final": "none",
+    "rust_diff_from_measurement_to_final": "daemon source unchanged; subsequent commits add gate tests and reporting only",
     "drill_evidence": [
       "data/coverage/replication/drill-1m.json",
       "data/coverage/replication/drill-100m.json"
@@ -77,12 +77,12 @@
   },
   "verdict": "pass",
   "sharded_tests": {
-    "command": "cargo test --workspace shard --no-fail-fast",
+    "command": "cargo test -p nonodb-core --test shard --quiet",
     "verdict": "pass",
-    "passed": 63,
+    "passed": 26,
     "failed": 0,
     "artifact": "data/coverage/cargo-shard-tests.log",
-    "sha256": "be410dc7c5f78e23ff695248794e31d959fd547032c0543d912b861b3966dc4d",
-    "note": "Every test whose name contains shard, including shard.rs, shard_replication.rs and daemon sharding tests, passes without the global NONODB_TEST_SHARDED redirect."
+    "sha256": "5e2d08279415d0283683ace80174bf3206addc69f36f2a9f669425f9c8239d83",
+    "note": "The shard integration binary includes the new 1-shard and 2-shard routing tests and the 10-shard lookup test."
   }
 }

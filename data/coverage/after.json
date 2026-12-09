@@ -1,8 +1,8 @@
 {
-  "artifact": "data/coverage/after-a.json",
-  "label": "after-a",
-  "raw": "data/coverage/after-harness-a.json",
-  "raw_sha256": "5b34c3aa138541671511f00309c4330fb8b05c97e658a5a004b1e5c1178a85aa",
+  "artifact": "data/coverage/after.json",
+  "label": "after",
+  "raw": "data/coverage/after-harness.json",
+  "raw_sha256": "3327ff372e5b8aab06a8e3795775a68a8c4c9d04d067dcf5ca070fc4ee64639e",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
@@ -9669,9 +9669,9 @@
         "mode": "measured",
         "command": "cargo test --workspace --quiet",
         "suites": 58,
-        "passed": 837,
+        "passed": 839,
         "failed": 0,
-        "detail": "58 suites, 837 passed, 0 failed"
+        "detail": "58 suites, 839 passed, 0 failed"
       },
       "typed_reason": null,
       "reason": null,
@@ -9728,7 +9728,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_point_ops_and_scatter_find"
+        "test": "sharded_one_shard_matches_single_collection_path"
       },
       "typed_reason": null,
       "reason": null,
@@ -9756,7 +9756,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_point_ops_and_scatter_find"
+        "test": "sharded_two_shards_route_and_apply_multi_writes"
       },
       "typed_reason": null,
       "reason": null,
@@ -9784,7 +9784,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_skip_and_limit_are_applied_globally"
+        "test": "sharded_lookup_matches_single_on_ten_shards"
       },
       "typed_reason": null,
       "reason": null,
@@ -10167,10 +10167,11 @@
         "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": true,
         "update_multi": true,
+        "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
         "one_hundred_m": {
           "source": "data/appendix-b/s17-006-multi-100m-current.json",
-          "update_ms": 15.084,
-          "delete_ms": 14.989,
+          "update_ms": 27.951,
+          "delete_ms": 23.273,
           "update_modified": 253,
           "delete_deleted": 253
         }

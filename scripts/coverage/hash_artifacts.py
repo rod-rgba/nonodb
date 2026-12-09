@@ -34,6 +34,8 @@ FILES = [
     "data/coverage/after-harness-a.json",
     "data/coverage/after-harness-b.json",
     "data/appendix-b/s17-006-multi-100m-current.json",
+    "data/appendix-b/s17-006-multi-100m-current.log",
+    "data/appendix-b/s17-005-007-shard-write-100m.log",
     "data/coverage/row-timings.json",
     "data/coverage/cargo-sharded.log",
     "data/coverage/tier-c.json",

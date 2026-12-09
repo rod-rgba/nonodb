@@ -6,9 +6,9 @@
         "mode": "measured",
         "command": "cargo test --workspace --quiet",
         "suites": 58,
-        "passed": 837,
+        "passed": 839,
         "failed": 0,
-        "detail": "58 suites, 837 passed, 0 failed"
+        "detail": "58 suites, 839 passed, 0 failed"
       }
     },
     "s15-008": {
@@ -25,7 +25,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_point_ops_and_scatter_find"
+        "test": "sharded_one_shard_matches_single_collection_path"
       }
     },
     "s16-002": {
@@ -33,7 +33,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_point_ops_and_scatter_find"
+        "test": "sharded_two_shards_route_and_apply_multi_writes"
       }
     },
     "s16-003": {
@@ -41,7 +41,7 @@
       "evidence": {
         "mode": "measured",
         "command": "cargo test -p nonodb-core --test shard",
-        "test": "sharded_skip_and_limit_are_applied_globally"
+        "test": "sharded_lookup_matches_single_on_ten_shards"
       }
     },
     "s16-004": {
@@ -315,10 +315,11 @@
         "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": true,
         "update_multi": true,
+        "one_hundred_m_log": "data/appendix-b/s17-006-multi-100m-current.log",
         "one_hundred_m": {
           "source": "data/appendix-b/s17-006-multi-100m-current.json",
-          "update_ms": 15.084,
-          "delete_ms": 14.989,
+          "update_ms": 27.951,
+          "delete_ms": 23.273,
           "update_modified": 253,
           "delete_deleted": 253
         }

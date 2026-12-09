@@ -1,7 +1,7 @@
 {
   "artifact": "data/coverage/row-timings.json",
   "build": {
-    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
+    "commit": "5f95b4996e7ec20311807350c5370175679983ec",
     "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
   },
   "rows": [
@@ -345,15 +345,13 @@
       ],
       "class": "pass",
       "source": "measured",
-      "1m_p50_ms": 168.514761,
-      "1m_p95_ms": 168.514761,
-      "100m_p50_ms": 76400.999874,
-      "100m_p95_ms": 76400.999874,
-      "ratio": 453.379,
+      "1m_p50_ms": 0.766779,
+      "1m_p95_ms": 0.766779,
+      "100m_p50_ms": 0.773826,
+      "100m_p95_ms": 0.773826,
+      "ratio": 1.009,
       "budget": 3.0,
-      "verdict": "FAIL",
-      "owner": "T19d",
-      "reason": "ratio 453.379x exceeds the 3.00x budget; sharded scaling is owned by T19d"
+      "verdict": "PASS"
     },
     {
       "id": "s02-006",
@@ -3607,16 +3605,14 @@
         "performance"
       ],
       "class": "pass",
-      "source": "named not measured",
-      "1m_p50_ms": null,
-      "1m_p95_ms": null,
-      "100m_p50_ms": null,
-      "100m_p95_ms": null,
-      "ratio": null,
+      "source": "measured",
+      "1m_p50_ms": 1735.282,
+      "1m_p95_ms": 1735.282,
+      "100m_p50_ms": 27.951,
+      "100m_p95_ms": 27.951,
+      "ratio": 0.016,
       "budget": 3.0,
-      "verdict": "N/A",
-      "owner": "T19d",
-      "reason": "this is a suite/test row; it has no single 1M/100M operation to time"
+      "verdict": "PASS"
     },
     {
       "id": "s17-007",

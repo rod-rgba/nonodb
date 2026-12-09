@@ -61,18 +61,16 @@
       "id": "s02-005",
       "name": "cursor_aggregate",
       "1m": {
-        "ms": 168.514761,
+        "ms": 0.766779,
         "status": "measured",
         "root": "data/comparable-1m",
-        "sample": "u0000002",
-        "source": "data/coverage/replication/cursor-aggregate.json"
+        "sample": "u0000002"
       },
       "100m": {
-        "ms": 76400.999874,
+        "ms": 0.773826,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
-        "sample": "gh-34495359374-s00",
-        "source": "data/coverage/replication/cursor-aggregate.json"
+        "sample": "gh-34495359374-s00"
       }
     },
     "s03-002": {

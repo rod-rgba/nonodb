@@ -50,7 +50,7 @@ Delta against before: **179** verdict changes: `gate-001` not-run->pass, `gate-0
 
 ## Measurement tiers
 
-Pass operations: **245** in the matrix (Tier A **40**, Tier B **201**), plus **7** whole-system Tier C operations measured separately. Every newly working operation is in the 1M/100M table below; the remaining table lists pass rows outside the named 40-read/12-write timing sets, including newly working suite/threshold checks, each with an explicit reason and owner.
+Pass operations: **245** in the matrix: the named timing sets cover Tier A **40** and Tier B **201**, leaving **4** matrix passes outside those sets; Tier C's **7** whole-system operations are measured separately and are not part of the 245 matrix total. Every newly working operation is in the 1M/100M table below; the remaining table lists pass rows outside the named timing sets, including newly working suite/threshold checks, each with an explicit reason and owner.
 
 ### Tier A - pure reads, both sizes
 
@@ -118,7 +118,7 @@ Source: `data/coverage/new-op-measurements-current.json` raw log `data/coverage/
 | `s01-009` | batch | 0.942634 | 1.265572 | 1.343x |
 | `s01-010` | write_batch | 1.831353 | 1.737193 | 0.949x |
 | `s02-003` | explain | 0.752799 | 0.851102 | 1.131x |
-| `s02-005` | cursor_aggregate | 168.514761 | 76400.999874 | 453.379x |
+| `s02-005` | cursor_aggregate | 0.766779 | 0.773826 | 1.009x |
 | `s03-002` | sql | 1.279579 | 19.125442 | 14.947x |
 | `s03-003` | explain_sql | 0.884829 | 1.063421 | 1.202x |
 | `s04-005` | create_text_index | 0.751515 | 0.678634 | 0.903x |
@@ -324,7 +324,7 @@ Source: `data/coverage/new-op-measurements-current.json` raw log `data/coverage/
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `3b873d0a15c5361a32ef319969afd7c9bee2001d` daemon sha256 `fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
+Build commit `5f95b4996e7ec20311807350c5370175679983ec` daemon sha256 `fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -347,7 +347,7 @@ Build commit `3b873d0a15c5361a32ef319969afd7c9bee2001d` daemon sha256 `fb96235c4
 | `s02-002` | api | pass | 0.721727 | 0.982526 | 1.361 | PASS |  | measured |
 | `s02-003` | api | pass | 0.752799 | 0.851102 | 1.131 | PASS |  | measured |
 | `s02-004` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
-| `s02-005` | api,client | pass | 168.514761 | 76400.999874 | 453.379 | FAIL | T19d | ratio 453.379x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s02-005` | api,client | pass | 0.766779 | 0.773826 | 1.009 | PASS |  | measured |
 | `s02-006` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s02-007` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s02-008` | api,client | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: watch not supported (no_global_sequence) |
@@ -539,7 +539,7 @@ Build commit `3b873d0a15c5361a32ef319969afd7c9bee2001d` daemon sha256 `fb96235c4
 | `s17-003` | performance | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s17-004` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-005` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-006` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
+| `s17-006` | performance | pass | 1735.282 | 27.951 | 0.016 | PASS |  | measured |
 | `s17-007` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-008` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-009` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |

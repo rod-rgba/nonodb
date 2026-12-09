@@ -8,8 +8,12 @@
   "delete": {
     "deleted": 253
   },
-  "update_ms": 15.084,
-  "delete_ms": 14.989,
+  "update_ms": 27.951,
+  "delete_ms": 23.273,
   "root": "data/coverage-work/tier-a-100m",
-  "rows": 100000045
+  "documents": 100000045,
+  "command": "NonoDB.exec update/delete multi=true on coll=gap",
+  "build_commit": "a0fd8ca1349d0753b6b31b2f095ee803f56d085c",
+  "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9",
+  "timestamp_utc": "2026-12-09T00:31:09.172651+00:00"
 }
