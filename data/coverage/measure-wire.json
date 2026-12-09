@@ -2,7 +2,7 @@
   "artifact": "data/coverage/measure-wire.json",
   "tier": "A",
   "build": {
-    "commit": "8bf134c8662e9f1996861520b6be88c0124524b5",
+    "commit": "445ad1b42a23e8b01c78372f87cf1a794688299a",
     "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
   },
   "sizes": {
@@ -14,12 +14,12 @@
         "wire_hello_buildInfo_getParameter": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.135549,
-          "p95_ms": 0.853582,
+          "p50_ms": 0.138926,
+          "p95_ms": 0.999586,
           "runs": [
             {
-              "p50_ms": 0.13554866666666668,
-              "p95_ms": 0.853582,
+              "p50_ms": 0.13892633333333335,
+              "p95_ms": 0.999586,
               "samples": 20
             }
           ],
@@ -43,12 +43,12 @@
         "wire_hello_buildInfo_getParameter": {
           "tier": "A",
           "budget": 3.0,
-          "p50_ms": 0.122207,
-          "p95_ms": 0.511448,
+          "p50_ms": 0.205665,
+          "p95_ms": 0.553983,
           "runs": [
             {
-              "p50_ms": 0.122207,
-              "p95_ms": 0.5114483333333334,
+              "p50_ms": 0.205665,
+              "p95_ms": 0.553983,
               "samples": 20
             }
           ],

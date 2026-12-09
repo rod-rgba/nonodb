@@ -1,14 +1,18 @@
 {
   "artifact": "data/coverage/harness-repeat.json",
-  "runs": [
-    {
-      "pass": 183,
-      "pending": 31
-    },
-    {
-      "pass": 183,
-      "pending": 31
-    }
-  ],
-  "note": "Two consecutive harness runs on the same build produced the same 183 functional passes and 31 suite pending rows. Suite rows are merged only by merge_suites.py after run_suites.py."
+  "compared_rows": 257,
+  "run_a": "data/coverage/after-harness-a.json",
+  "run_b": "data/coverage/after-harness-b.json",
+  "class_counts_a": {
+    "pass": 245,
+    "unsupported-by-design": 12
+  },
+  "class_counts_b": {
+    "pass": 245,
+    "unsupported-by-design": 12
+  },
+  "changed_ids": [],
+  "flaky_classification": 0,
+  "generated_at": "2026-12-08T23:46:53.610305+00:00",
+  "method": "each raw harness run was merged with the same suites.json and passed through matrix.py; row class compared by id"
 }

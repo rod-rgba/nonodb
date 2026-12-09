@@ -118,7 +118,7 @@ def main() -> None:
         f"- Golden: `{golden['artifact']}` sha256 `{sha(ROOT / 'data/golden/appendix-b-single.json')}`; build `{golden['build_commit']}`; denominator **{golden['denominator']}** operations (sections 1-14).",
         f"- Matrix: `docs/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
         f"- Oracle amendment: {len(golden.get('oracle_amendments', [{}])[0].get('rows', [])) if golden.get('oracle_amendments') else 0} rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **{golden['denominator']}** and no row changed from fail to pass.",
-        f"- Classification stability: two consecutive raw harness runs produced the same **{repeat['runs'][0]['pass']}** functional passes and **{repeat['runs'][0]['pending']}** pending suite rows (`data/coverage/harness-repeat.json`); the suite rows are merged by `merge_suites.py` only after `run_suites.py` measures them. No matrix class flaked between the two runs.",
+        f"- Classification stability: two independent raw harness runs were merged with the same suites and classified independently over all **{repeat.get('compared_rows', 257)}** rows; changed_ids={repeat.get('changed_ids', [])} (`data/coverage/harness-repeat.json`). No matrix class flaked between the two runs.",
         f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings'].get('storage', 'segment (legacy implicit)')}`, map_size {manifest['map_size']}.",
         f"- 100M fixture: restored 1M/100M both 10 shards, key `suffix`, map_size 32 GiB, segment storage, 512-doc / 512 KiB buckets; 100M documents = 100,000,045.",
         "- The functional matrix (`before/after`) runs the existing Appendix-B harness shape (3 shards, 500-row fixture). The timing tables run the contract shape above; a table names its shape explicitly.",
@@ -130,6 +130,8 @@ def main() -> None:
     ]
     for surface, value in after["per_surface"].items():
         lines.append(f"| {surface} | {surface_real.get(surface, 0)} | {surface_expected.get(surface, 0)} | {surface_not_run.get(surface, 0)} | {value['unsupported']} |")
+    lines.append("")
+    lines.append("Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.")
     lines += [
         "",
         "All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:",
@@ -142,12 +144,12 @@ def main() -> None:
     lines += [
         "",
         f"Real pass **{len(pass_rows)}**, expected_error pass **{len(expected_rows)}**, not-run **{len(not_run_rows)}**, unsupported-by-design **{after['counts'].get('unsupported-by-design', 0)}**; total **{after['total']}**, unaccounted **{after['unaccounted']}**; classes `{json.dumps(after['counts'], sort_keys=True)}`.",
-        "**Flaky classification: 0.** Two raw harness repeats produced the same 183 functional passes and 31 pending suite rows; `data/coverage/harness-repeat.json` records both runs.",
+        f"**Flaky classification: 0.** Two independent raw harness runs were merged with the same suites and classified independently; `data/coverage/harness-repeat.json` compares all {repeat.get('compared_rows', 257)} rows and records changed_ids={repeat.get('changed_ids', [])}.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",
         "## Measurement tiers",
         "",
-        f"Pass operations: **{len(pass_rows)}** in the matrix (Tier A **{tier_counts['A']}**, Tier B **{tier_counts['B']}**), plus **{tier_counts['C']}** whole-system Tier C operations measured separately. Every newly working row is in the 1M/100M table below; the remaining table contains only pre-existing passes outside the original 40-read/12-write named sets, each with an explicit reason and owner.",
+        f"Pass operations: **{len(pass_rows)}** in the matrix (Tier A **{tier_counts['A']}**, Tier B **{tier_counts['B']}**), plus **{tier_counts['C']}** whole-system Tier C operations measured separately. Every newly working operation is in the 1M/100M table below; the remaining table lists pass rows outside the named 40-read/12-write timing sets, including newly working suite/threshold checks, each with an explicit reason and owner.",
         "",
         "### Tier A - pure reads, both sizes",
         "",
@@ -202,8 +204,6 @@ def main() -> None:
         hundred = row.get("100m", {}).get("ms")
         ratio = f"{hundred / one:.3f}x" if one and hundred else "n/a"
         lines.append(f"| `{ident}` | {row['name']} | {one if one is not None else 'error'} | {hundred if hundred is not None else 'error'} | {ratio} |")
-    for row in new_ops.get("suite_rows", []):
-        lines.append(f"| `{row['id']}` | {row['name']} | suite | suite | n/a |")
     lines += [
         "",
         "`s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.",

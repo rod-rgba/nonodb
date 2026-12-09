@@ -1,14 +1,18 @@
 {
+  "build": {
+    "commit": "445ad1b42a23e8b01c78372f87cf1a794688299a",
+    "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
+  },
   "1m": {
-    "ms": 171.8132,
+    "ms": 168.514761,
     "rows": 1,
     "sample": "u0000002",
     "root": "data/comparable-1m"
   },
   "100m": {
-    "ms": 76106.482018,
+    "ms": 76400.999874,
     "rows": 1,
     "sample": "gh-34495359374-s00",
-    "root": "data/coverage-work/root100"
+    "root": "data/coverage-work/tier-a-100m"
   }
 }

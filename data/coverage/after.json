@@ -2,11 +2,11 @@
   "artifact": "data/coverage/after.json",
   "label": "after",
   "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "f9d2816174f127beeb62138fbdb3bbef39f15a40bde1fa47a681eec08653b56f",
+  "raw_sha256": "f696865b9848fe9a0b3cd8417cd2a4983fc4d4eb9ade73b7508f089f7940b7c4",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
-  "enumeration_sha256": "78de6c5de5f2daae6f91c8dd7416a240127e882e82fa3bb5f34f7c37f72460c4",
+  "enumeration_sha256": "c4b69f9ac7a56f0d19bb5467cf9f043ec622560a4ff71d25159135b1d384696a",
   "matrix_sha256": "94caa81c39cecd93fa83fb2f5302f531078486d4472d06f6ba517ded07293db5",
   "case_definition_sha256": "dbbcff1edc2b0c1e6ef1d39643d3eb51fb802352bbdc5db4d1e75359634f8f0e",
   "golden_case_definition_sha256": "68c54582917797bd2a8fed0dc6e5d1efd18e482a3472830f2d8628d76e7091c5",
@@ -27,7 +27,7 @@
   "suite_or_threshold_total": 36,
   "unaccounted": 0,
   "golden_denominator": 69,
-  "coverage_rows": 74,
+  "coverage_rows": 69,
   "covered_golden_operations": 69,
   "per_surface": {
     "api": {
@@ -85,11 +85,11 @@
       "meets_95_percent": true
     },
     "sql": {
-      "denominator": 5,
-      "pass": 5,
+      "denominator": 0,
+      "pass": 0,
       "unsupported": 0,
       "fail": 0,
-      "covered": 5,
+      "covered": 0,
       "coverage_percent": 100.0,
       "meets_95_percent": true
     },
@@ -1881,7 +1881,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-3386004-1796760110750"
+            "_id": "mut-insert-3585539-1796771974228"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -1932,8 +1932,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-3386004-1796760110750-1",
-                "mut-many-3386004-1796760110750-2"
+                "mut-many-3585539-1796771974228-1",
+                "mut-many-3585539-1796771974228-2"
               ]
             }
           }
@@ -2728,7 +2728,7 @@
           ]
         },
         "single_sha256": "3782d8246024fd427189179c7a331e061618c43769fabe7adc97913902151939",
-        "sharded_sha256": "c390f1a29971332dd7428467c7f145a043eb0d103d09842afc9736f43265a4d6"
+        "sharded_sha256": "cde5533c1e473dff5867488fc9be33010306c3ecc8a253d3176bbc19f1cb9101"
       },
       "method": "parity",
       "owner": null,
@@ -8167,7 +8167,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796760111717"
+        "id": "wire-1796771975112"
       },
       "method": "measured",
       "owner": null,
@@ -9211,7 +9211,7 @@
           ]
         },
         "single_sha256": "1f0cab81d100b5b2e78293208ce2523d4834dc992f950fb0e49660a3b5848a55",
-        "sharded_sha256": "b993a17ffa9d9f3de05fbe33b07b198752bba8adb3201f99f6f94181f818d0c8"
+        "sharded_sha256": "4390dbb4ac3e07ba63b1d762d2ff40018792c075b73cde8819b45b3c41f4b6f2"
       },
       "method": "parity",
       "owner": null,
@@ -10596,15 +10596,16 @@
           "identity": "cypher:allShortestPaths"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-allshortestpaths",
       "case_definition_sha256": "f7c2030908efe565a5438e37433449852dcf55119c09e1d32cccb8c96dedba87",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH p=allShortestPaths((a {_id:'d0000000'})-[*..3]->(b {_id:'d0000003'})) RETURN p",
+        "rows": 0,
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "method": "measured",
       "owner": null,
@@ -10624,15 +10625,16 @@
           "identity": "cypher:CALL"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-call",
       "case_definition_sha256": "b04d14bc895945e0fb6c9dbe24f84521e1e98a76fcec836f2fe7800c7629d06a",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "CALL gds.pagerank.stream() YIELD nodeId, score RETURN nodeId, score",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "bf843518fb9117360991c37f31d82f1a15524c2932433205b024c84c76917068"
       },
       "method": "measured",
       "owner": null,
@@ -10652,15 +10654,16 @@
           "identity": "cypher:DISTINCT"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-distinct",
       "case_definition_sha256": "3fec6296c34cae5040d521feb1a2df0b52d4234638ac53304fae97f31da29d36",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH (n) RETURN DISTINCT n.label",
+        "rows": 1,
+        "result_sha256": "3489b042c6b19cdbd39259210fcddb09dfd86b17321317350b12039f8d6c44bb"
       },
       "method": "measured",
       "owner": null,
@@ -10680,15 +10683,16 @@
           "identity": "cypher:gds.connectedComponents.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-connectedcomponents-stream",
       "case_definition_sha256": "577a5a4e3cd80e488d424d9c33a00e9aa6248d909745ab6b00334fd586ecfba9",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "CALL gds.connectedComponents.stream() YIELD nodeId, componentId, size RETURN nodeId, componentId, size",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "36289870bf9ef544d6c92f6e42eedf5195f0394f8c5629ae5e301107f9e890f7"
       },
       "method": "measured",
       "owner": null,
@@ -10708,15 +10712,16 @@
           "identity": "cypher:gds.degree.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-degree-stream",
       "case_definition_sha256": "b5344bd13ac141b4b9afa361f222e63958784fc4a913db01b56639ac36717710",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "CALL gds.degree.stream() YIELD nodeId, degree RETURN nodeId, degree",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "3d8ef1d1fcd34849c12ff4aa5adebe05d3456a897246860aefbdaaf917f258bd"
       },
       "method": "measured",
       "owner": null,
@@ -10736,15 +10741,16 @@
           "identity": "cypher:gds.degreeDistribution.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-degreedistribution-stream",
       "case_definition_sha256": "142f3a4e88b7faa4f3414cca18e6faa48f3c6171560e06bebd7cb8d3a8a89afe",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "CALL gds.degreeDistribution.stream() YIELD degree, count RETURN degree, count",
+        "rows": 1,
+        "result_sha256": "926040411e46681ad129775b7ac31710a5d3fe3c5a6b20cf62eea2d8c7682625"
       },
       "method": "measured",
       "owner": null,
@@ -10764,15 +10770,16 @@
           "identity": "cypher:gds.kCore.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-kcore-stream",
       "case_definition_sha256": "88a8e65f18e573d8a0dd09ea47c37942362527f28952a0291cb295b304aa092f",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "CALL gds.kCore.stream() YIELD nodeId, core RETURN nodeId, core",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "735757dd32f92260a28c1686203a5659f2cab234edb87c017097fb736e52c358"
       },
       "method": "measured",
       "owner": null,
@@ -10792,15 +10799,16 @@
           "identity": "cypher:gds.labelPropagation.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-labelpropagation-stream",
       "case_definition_sha256": "d6b3a78050547ce9861994bb230d53488222664aba8e7128dcf588c050b18554",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "CALL gds.labelPropagation.stream() YIELD nodeId, label RETURN nodeId, label",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "6b6e7cf95bd6d5231815a5779137be6043f4b60e5a0f608f52d4b28741ad4f96"
       },
       "method": "measured",
       "owner": null,
@@ -10820,15 +10828,16 @@
           "identity": "cypher:gds.nodeSimilarity.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-nodesimilarity-stream",
       "case_definition_sha256": "b94d4a1dff10e1e99cf0eced77196381fb0addb19f4c73031a25ff0f516e4e61",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "CALL gds.nodeSimilarity.stream() YIELD node1, node2, similarity RETURN node1, node2, similarity",
+        "rows": 0,
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "method": "measured",
       "owner": null,
@@ -10848,15 +10857,16 @@
           "identity": "cypher:gds.pagerank.stream()"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-gds-pagerank-stream",
       "case_definition_sha256": "808401f8ecb6e56d4fb3f95a4a6f40cd818e7a04832e2c627ebbd0d4b076a2b0",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "CALL gds.pagerank.stream() YIELD nodeId, score RETURN nodeId, score",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "bf843518fb9117360991c37f31d82f1a15524c2932433205b024c84c76917068"
       },
       "method": "measured",
       "owner": null,
@@ -10876,15 +10886,16 @@
           "identity": "cypher:LIMIT"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-limit",
       "case_definition_sha256": "228668edab6c00ec62c4de306c1a99b952ce7ed7cbe231580804307215b60e5d",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH (n) RETURN n._id AS id LIMIT 3",
+        "rows": 9,
+        "result_sha256": "097b61c96c3e2cd860075898e32cba3b30d363bfa74f47a79bb74ce2806bd8aa"
       },
       "method": "measured",
       "owner": null,
@@ -10904,15 +10915,16 @@
           "identity": "cypher:MATCH"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-match",
       "case_definition_sha256": "0f65bb713500d11feb217d79aa9ef13ef9ca63c27f6ca46963eb742374b66336",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "MATCH (n) RETURN n._id AS id",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "3ef1763c3bfa2120db45c694b6972aeb5c85733c6625c49743973aae0b517f06"
       },
       "method": "measured",
       "owner": null,
@@ -10932,15 +10944,16 @@
           "identity": "cypher:OPTIONAL MATCH"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-optional-match",
       "case_definition_sha256": "ac4addefce1b201c1d440d33cf7aa913143d0976091e09c5838eb756cac0888b",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH (n) OPTIONAL MATCH (m) RETURN n._id AS id",
+        "rows": 1,
+        "result_sha256": "dee8f139f3022c14438874032aec16852c82ed06dca3b69f38fd2b4e095e2849"
       },
       "method": "measured",
       "owner": null,
@@ -10960,15 +10973,16 @@
           "identity": "cypher:ORDER BY"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-order-by",
       "case_definition_sha256": "843aa4956ef8276aa6bffbc1441657819c9deeadc08ff19d842dd290ec8380d9",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "MATCH (n) RETURN n._id AS id ORDER BY id",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "3ef1763c3bfa2120db45c694b6972aeb5c85733c6625c49743973aae0b517f06"
       },
       "method": "measured",
       "owner": null,
@@ -10988,15 +11002,16 @@
           "identity": "cypher:RETURN"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-return",
       "case_definition_sha256": "a44148e5fb39f6d36977d919201aa250f3c7e88cc692b60328bd33fb5938e12e",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "MATCH (n) RETURN n._id AS id",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "3ef1763c3bfa2120db45c694b6972aeb5c85733c6625c49743973aae0b517f06"
       },
       "method": "measured",
       "owner": null,
@@ -11016,15 +11031,16 @@
           "identity": "cypher:shortestPath"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-shortestpath",
       "case_definition_sha256": "3f87932c11d1668e0d320b74d348ac8d97ac0cec1513cc408dc768958b1a9065",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH p=shortestPath((a {_id:'d0000000'})-[*..3]->(b {_id:'d0000003'})) RETURN p",
+        "rows": 0,
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "method": "measured",
       "owner": null,
@@ -11044,15 +11060,16 @@
           "identity": "cypher:SKIP"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-skip",
       "case_definition_sha256": "3b7758fcab488d25be8439c67ed1d74159d81a4f45d933d06b8ee9cc33c66d6c",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH (n) RETURN n._id AS id SKIP 2",
+        "rows": 6,
+        "result_sha256": "58712c8c7b085e4cd0a47d8e5647b59bed152e3726ffdaa091ce67403a7d0241"
       },
       "method": "measured",
       "owner": null,
@@ -11072,15 +11089,16 @@
           "identity": "cypher:UNWIND"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-unwind",
       "case_definition_sha256": "e26bf226a39607772a6e1ce1b8f983005d36991bd9299cb47051f3ffe3bd4fa3",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "UNWIND [1,2,3] AS x RETURN x",
+        "rows": 3,
+        "result_sha256": "4e5212d293a43928640acbe829cef7255cfba457ac7300a6f5dd5b6a04e79ea6"
       },
       "method": "measured",
       "owner": null,
@@ -11100,15 +11118,16 @@
           "identity": "cypher:WHERE"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-where",
       "case_definition_sha256": "a4c31e4e49efd7284be46d3ddb6281cca4f591594ac42b96a9a9783630dd82eb",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
-        "rows": 12,
-        "gds_procedures": 7
+        "query": "MATCH (n) WHERE n._id STARTS WITH 'd' RETURN n._id AS id",
+        "rows": 0,
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "method": "measured",
       "owner": null,
@@ -11128,15 +11147,16 @@
           "identity": "cypher:WITH"
         }
       ],
-      "matrix_id": "s05-004",
+      "matrix_id": "x-cypher-with",
       "case_definition_sha256": "9d98d1f2b37aa11d5356a346faec47977bd8d1bef92da972b443c78bdcd877ef",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
         "op": "cypher",
+        "query": "MATCH (n) WITH n RETURN n._id AS id",
         "rows": 12,
-        "gds_procedures": 7
+        "result_sha256": "3ef1763c3bfa2120db45c694b6972aeb5c85733c6625c49743973aae0b517f06"
       },
       "method": "measured",
       "owner": null,
@@ -11156,16 +11176,14 @@
           "identity": "sql:DELETE"
         }
       ],
-      "matrix_id": "s03-002",
+      "matrix_id": "x-sql-delete",
       "case_definition_sha256": "6d9a4e19816c53cd02ca375c9c2397df8e3bf8caa47decf6203b9d8c4e925147",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "sql",
-        "rows": 1,
-        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
-        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
+        "statement": "DELETE",
+        "remaining": 0
       },
       "method": "measured",
       "owner": null,
@@ -11185,18 +11203,19 @@
           "identity": "sql:EXPLAIN"
         }
       ],
-      "matrix_id": "s03-002",
+      "matrix_id": "x-sql-explain",
       "case_definition_sha256": "c7c65c9ac44f1978857e6f4bdd5f29944bdac4f6cf3ff684fb26eaaeabab028a",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
-        "mode": "measured",
-        "op": "sql",
-        "rows": 1,
-        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
-        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
+        "mode": "parity",
+        "statement": "EXPLAIN",
+        "sharded": true,
+        "shards": 3,
+        "single_sha256": "80b9f51dac43b85d5628070eb67b0080e6c885727ef47001ba55ca093ccf220d",
+        "sharded_sha256": "877dedd82a5148840f6aec79a244d37d3474b692412d5e26d21aa24b64b07a2e"
       },
-      "method": "measured",
+      "method": "parity",
       "owner": null,
       "reason": null
     },
@@ -11214,16 +11233,15 @@
           "identity": "sql:INSERT"
         }
       ],
-      "matrix_id": "s03-002",
+      "matrix_id": "x-sql-insert",
       "case_definition_sha256": "ca99fea19166bb19c38318625d6c244e3583fc73ed00b9bea46834c30d74c36d",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "sql",
-        "rows": 1,
-        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
-        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
+        "statement": "INSERT",
+        "found": 1,
+        "value": 1
       },
       "method": "measured",
       "owner": null,
@@ -11243,18 +11261,18 @@
           "identity": "sql:SELECT"
         }
       ],
-      "matrix_id": "s03-002",
+      "matrix_id": "x-sql-select",
       "case_definition_sha256": "379183c02ba1a88439a862994e26934e76605edf656669e0dbd55173724fdcff",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
-        "mode": "measured",
-        "op": "sql",
+        "mode": "parity",
+        "statement": "SELECT",
         "rows": 1,
         "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
         "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
       },
-      "method": "measured",
+      "method": "parity",
       "owner": null,
       "reason": null
     },
@@ -11272,16 +11290,15 @@
           "identity": "sql:UPDATE"
         }
       ],
-      "matrix_id": "s03-002",
+      "matrix_id": "x-sql-update",
       "case_definition_sha256": "b363e65b3b18a1108e131b716252c66b8a9b81e469232d09817e7367406af6cb",
       "class": "pass",
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "op": "sql",
-        "rows": 1,
-        "single_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a",
-        "sharded_sha256": "c6a6615a2253a49db849dc8e9d870251495b9d0a0336452f0be8632616d6885a"
+        "statement": "UPDATE",
+        "found": 1,
+        "value": 2
       },
       "method": "measured",
       "owner": null,

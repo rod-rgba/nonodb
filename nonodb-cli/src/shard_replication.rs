@@ -489,40 +489,47 @@ fn drill(args: &[String]) -> Result<(), String> {
     }
     let lag_before = shard_replication::shard_lag(&source, &replica, Some(&origin))
         .map_err(|error| error.to_string())?;
-    let lagging = locations.last().ok_or("no shards discovered for drill")?;
     let drill_id = format!("drill-{}", now_ms());
-    let lag_store = Store::open(&lagging.path).map_err(|error| error.to_string())?;
-    let mut wtxn = lag_store.write_txn().map_err(|error| error.to_string())?;
-    lag_store
-        .append_replication_txn_ops_with_epoch_in(
-            &mut wtxn,
-            &origin,
-            1,
-            vec![shard_replication::document_change(
-                "docs",
-                "insert",
-                &drill_id,
-                None,
-                Some(json!({"_id": drill_id, "drill": true})),
-            )],
-            vec![nonodb_core::replication::ReplicationOp::Document { change: 0 }],
-        )
-        .map_err(|error| error.to_string())?;
-    wtxn.commit().map_err(|error| error.to_string())?;
-    close_store(lag_store);
+    // Put one real change on every shard so the failover applies data on all
+    // shards, not just the last one.
+    for (index, location) in locations.iter().enumerate() {
+        let id = format!("{drill_id}-{index:02}");
+        let store = Store::open(&location.path).map_err(|error| error.to_string())?;
+        let mut wtxn = store.write_txn().map_err(|error| error.to_string())?;
+        store
+            .append_replication_txn_ops_with_epoch_in(
+                &mut wtxn,
+                &origin,
+                1,
+                vec![shard_replication::document_change(
+                    "docs",
+                    "insert",
+                    &id,
+                    None,
+                    Some(json!({"_id": id, "drill": true, "shard": index})),
+                )],
+                vec![nonodb_core::replication::ReplicationOp::Document { change: 0 }],
+            )
+            .map_err(|error| error.to_string())?;
+        wtxn.commit().map_err(|error| error.to_string())?;
+        close_store(store);
+    }
     let lag_after_drill = shard_replication::shard_lag(&source, &replica, Some(&origin))
         .map_err(|error| error.to_string())?;
+    for root in [Path::new(&source), Path::new(&replica)] {
+        let token = root.join(nonodb_core::shard_replication::PEER_TOKEN_FILE);
+        if !token.is_file() {
+            std::fs::write(&token, b"").map_err(|error| error.to_string())?;
+        }
+    }
+    let fencing = rotate_peer_token(Path::new(&source), Path::new(&replica), None, None)?;
     let refusal = shard_replication::promote_replica(
         &source,
         &replica,
         Some(&origin),
         0,
         "drill-replica",
-        Some(FencingProof {
-            method: "drill_placeholder".into(),
-            peer_token_sha256: "drill".into(),
-            fenced_at_ms: now_ms(),
-        }),
+        Some(fencing.clone()),
     );
     let refused = match &refusal {
         Err(PromotionError::NotCaughtUp {
@@ -552,11 +559,7 @@ fn drill(args: &[String]) -> Result<(), String> {
         Some(&origin),
         0,
         "drill-replica",
-        Some(FencingProof {
-            method: "drill_placeholder".into(),
-            peer_token_sha256: "drill".into(),
-            fenced_at_ms: now_ms(),
-        }),
+        Some(fencing),
     )
     .map_err(|error| error.to_string())?;
     let promotion_ms = promote_started.elapsed().as_millis();

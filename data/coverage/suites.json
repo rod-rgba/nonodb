@@ -255,7 +255,7 @@
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-001-004-shard-1m.log",
         "checked": [
           "point p50=",
           "n=2000"
@@ -266,7 +266,7 @@
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-001-004-shard-1m.log",
         "checked": [
           "find_limit_2000",
           "find_sort_skip"
@@ -278,20 +278,20 @@
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
-        "1m_ms": 2798.415505,
+        "1m_ms": 5051.263907,
         "100m_ms": 117.764,
         "100m_rows": 500,
         "100m_filter": "_id $in 500 sampled ids",
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=2798.415505 100m=117.764 rows=500"
+        "detail": "1m=5051.263907 100m=117.764 rows=500"
       }
     },
     "s17-004": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "count_1m_ms": 0.710344,
-        "aggregate_1m_ms": 2.156453,
+        "count_1m_ms": 0.626285,
+        "aggregate_1m_ms": 2.158393,
         "aggregate_100m_ms": 325.69,
         "aggregate_100m_rows": 4,
         "source": "data/appendix-b/s17-001-004-shard-100m.log"
@@ -301,7 +301,7 @@
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-006-007-shard-write.log",
         "checked": [
           "write_insert_single p50=",
           "write_insert_many docs="
@@ -315,14 +315,20 @@
         "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": true,
         "update_multi": true,
-        "errors": []
+        "one_hundred_m": {
+          "source": "data/appendix-b/s17-006-multi-100m-current.json",
+          "update_ms": 15.084,
+          "delete_ms": 14.989,
+          "update_modified": 253,
+          "delete_deleted": 253
+        }
       }
     },
     "s17-007": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-006-007-shard-write.log",
         "checked": [
           "write_index_build ms="
         ]
@@ -386,14 +392,16 @@
         "one_hundred_m_oom": false,
         "one_m_exit": 0,
         "one_hundred_m_exit": 0,
-        "detail": "1M and 100M shard_bench both exit 0 under the memory limit"
+        "one_m_peak_rss_bytes": 351113216,
+        "one_hundred_m_peak_rss_mb": 6440.4,
+        "detail": "exit codes are from the resource runs; 100M peak RSS 6440.4 MB"
       }
     },
     "s17-013": {
       "status": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-001-004-shard-100m.log",
         "checked": [
           "point p50=",
           "count="
