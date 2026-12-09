@@ -1,8 +1,8 @@
 {
-  "artifact": "data/coverage/after.json",
-  "label": "after",
-  "raw": "data/coverage/after-harness.json",
-  "raw_sha256": "f696865b9848fe9a0b3cd8417cd2a4983fc4d4eb9ade73b7508f089f7940b7c4",
+  "artifact": "data/coverage/after-a.json",
+  "label": "after-a",
+  "raw": "data/coverage/after-harness-a.json",
+  "raw_sha256": "5b34c3aa138541671511f00309c4330fb8b05c97e658a5a004b1e5c1178a85aa",
   "golden": "data/golden/appendix-b-single.json",
   "golden_sha256": "05b4be4445a10691f0b7d3e8e742fe76b385c1aa89b68c876f32256659cbdfef",
   "enumeration": "data/coverage/enumeration.json",
@@ -1881,7 +1881,7 @@
         "payload": {
           "op": "find",
           "filter": {
-            "_id": "mut-insert-3585539-1796771974228"
+            "_id": "mut-insert-3623454-1796773603068"
           }
         },
         "single_sha256": "1c055e6b4096fc7100f75b1e0496fa3030f2fb9c5a7332795d05c7826e3b0a5d",
@@ -1932,8 +1932,8 @@
           "filter": {
             "_id": {
               "$in": [
-                "mut-many-3585539-1796771974228-1",
-                "mut-many-3585539-1796771974228-2"
+                "mut-many-3623454-1796773603068-1",
+                "mut-many-3623454-1796773603068-2"
               ]
             }
           }
@@ -8167,7 +8167,7 @@
       "evidence": {
         "mode": "measured",
         "command": "insert",
-        "id": "wire-1796771975112"
+        "id": "wire-1796773604174"
       },
       "method": "measured",
       "owner": null,
@@ -10007,7 +10007,7 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-001-004-shard-1m.log",
         "checked": [
           "point p50=",
           "n=2000"
@@ -10038,7 +10038,7 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-001-004-shard-1m.log",
         "checked": [
           "find_limit_2000",
           "find_sort_skip"
@@ -10070,12 +10070,12 @@
       "evidence": {
         "mode": "measured",
         "op": "cursor_find_get_more",
-        "1m_ms": 2798.415505,
+        "1m_ms": 5051.263907,
         "100m_ms": 117.764,
         "100m_rows": 500,
         "100m_filter": "_id $in 500 sampled ids",
         "source": "data/coverage/replication/cursor-100m.json",
-        "detail": "1m=2798.415505 100m=117.764 rows=500"
+        "detail": "1m=5051.263907 100m=117.764 rows=500"
       },
       "typed_reason": null,
       "reason": null,
@@ -10102,8 +10102,8 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "count_1m_ms": 0.710344,
-        "aggregate_1m_ms": 2.156453,
+        "count_1m_ms": 0.626285,
+        "aggregate_1m_ms": 2.158393,
         "aggregate_100m_ms": 325.69,
         "aggregate_100m_rows": 4,
         "source": "data/appendix-b/s17-001-004-shard-100m.log"
@@ -10133,7 +10133,7 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-006-007-shard-write.log",
         "checked": [
           "write_insert_single p50=",
           "write_insert_many docs="
@@ -10167,7 +10167,13 @@
         "log": "data/appendix-b/s17-006-007-shard-write.log",
         "delete_multi": true,
         "update_multi": true,
-        "errors": []
+        "one_hundred_m": {
+          "source": "data/appendix-b/s17-006-multi-100m-current.json",
+          "update_ms": 15.084,
+          "delete_ms": 14.989,
+          "update_modified": 253,
+          "delete_deleted": 253
+        }
       },
       "typed_reason": null,
       "reason": null,
@@ -10194,7 +10200,7 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-006-007-shard-write.log",
         "checked": [
           "write_index_build ms="
         ]
@@ -10358,7 +10364,9 @@
         "one_hundred_m_oom": false,
         "one_m_exit": 0,
         "one_hundred_m_exit": 0,
-        "detail": "1M and 100M shard_bench both exit 0 under the memory limit"
+        "one_m_peak_rss_bytes": 351113216,
+        "one_hundred_m_peak_rss_mb": 6440.4,
+        "detail": "exit codes are from the resource runs; 100M peak RSS 6440.4 MB"
       },
       "typed_reason": null,
       "reason": null,
@@ -10385,7 +10393,7 @@
       "sharded_verdict": "pass",
       "evidence": {
         "mode": "measured",
-        "log": "data/appendix-b/s17 logs",
+        "log": "data/appendix-b/s17-001-004-shard-100m.log",
         "checked": [
           "point p50=",
           "count="
