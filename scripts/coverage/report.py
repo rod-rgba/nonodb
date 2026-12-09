@@ -62,6 +62,7 @@ def main() -> None:
     repeat = load("harness-repeat.json")
     c = load("tier-c.json")
     pq = load("per-query.json")
+    rec = load("classification-reconciliation.json")
     a_rows = {row["op"]: row for row in a["table"]}
     b_rows = {row["op"]: row for row in b["table"]}
     c_rows = c["operations"]
@@ -116,7 +117,8 @@ def main() -> None:
         "",
         f"**One sentence:** columnar-sharded has **{len(pass_rows)}/{after['total']}** real passes (parity/measured), **{len(expected_rows)}** expected-error backlog rows and **{len(not_run_rows)}** not-run rows; the before/after verdict delta is **{after['delta_count']}**.",
         "",
-        "This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.",
+        "This report is generated from `before.json`, `after.json`, `measurements.json`, `tier-b.json`, `tier-c.json` and the frozen golden. It does not optimize the product.", "",
+        f"**Classification reconciliation:** raw headline **{rec['raw_headline']}**, honest headline **{rec['honest_headline']}**; rows moved from pass to FAIL **{rec['moved_pass_to_fail']}**; rows moved from a ratio verdict to a suite/threshold verdict **{rec['moved_ratio_to_suite']}**. No row carried class `pass` with its own verdict `FAIL`.",
         "",
         "## Frozen oracle and shape",
         "",
@@ -254,7 +256,7 @@ def main() -> None:
         reason = (
             "collection/database create or drop is outside the named scaling-sensitive write list"
             if owner == "T5"
-            else "not in the named 40-read/12-write timing sets; its matrix evidence is parity or measured, and a separate 100M run was not performed under the user's no-heavy-runs directive"
+            else "not in the named 40-read/12-write timing sets and no separate 100M timing is part of this deliverable; the matrix verdict comes from parity/measured evidence"
         )
         lines.append(f"| `{row['id']}` | {row['name']} | B | not measured | {reason} | {owner} |")
     try:
@@ -265,7 +267,7 @@ def main() -> None:
         "",
         "## All 257 rows: 1M/100M timing or an explicit named reason",
         "",
-        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent. Suite/threshold rows show their two-side values but carry `ratio: null` and derive the verdict from the suite status; they are never folded into the per-operation 3.00x gate. Rows that measure different things are named not compared in the reason column. `s17-009` now has an explicit 1M/100M backup pair from Tier C and the archived T12a3 whole-root run.",
+        f"Build commit `{rt.get('build', {}).get('commit', 'missing')}` daemon sha256 `{rt.get('build', {}).get('daemon_sha256', 'missing')}`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. Every row has either a measured pair or a named reason. Suite/threshold rows show their two-side values but carry `ratio: null` and derive the verdict from the suite status; they are never folded into the per-operation 3.00x gate. Rows that measure different things are named not compared in the reason column. `s17-009` now has an explicit 1M/100M backup pair from Tier C and the archived T12a3 whole-root run.",
         "",
         "| id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |",
         "|---|---|---|---:|---:|---:|---|---|---|",

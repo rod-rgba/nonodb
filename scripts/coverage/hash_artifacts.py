@@ -36,6 +36,7 @@ FILES = [
     "data/appendix-b/s17-006-multi-100m-current.json",
     "data/appendix-b/s17-006-multi-100m-current.log",
     "data/coverage/row-timings.json",
+    "data/coverage/classification-reconciliation.json",
     "data/coverage/per-query.json",
     "data/coverage/per-query.md",
     "data/coverage/suites-a.json",
