@@ -61,6 +61,7 @@ def main() -> None:
     new_ops = load("new-op-measurements.json")
     repeat = load("harness-repeat.json")
     c = load("tier-c.json")
+    pq = load("per-query.json")
     a_rows = {row["op"]: row for row in a["table"]}
     b_rows = {row["op"]: row for row in b["table"]}
     c_rows = c["operations"]
@@ -134,6 +135,29 @@ def main() -> None:
     lines.append("Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.")
     lines += [
         "",
+        "## Measurement lanes", "",
+        f"Lane artifacts: `{pq['artifact']}` and `{pq['artifact'].replace('.json','.md')}`; build commit `{pq['build']['commit']}` / daemon `{pq['build']['daemon_sha256']}`. Lane 1 is indexed and routed, lane 2 is scan, lane 3 is declined. A lane-1 ratio is admitted only when the stored explain proves a shard-lookup with `index_used=true` and at most one document scanned; scan numbers are never folded into lane 1. The 1M and 100M request documents and their sha256 values are printed side by side in `per-query.md`.", "",
+        "| lane | query | 1M p50 ms | 100M p50 ms | ratio | verdict | explain proof |",
+        "|---|---|---:|---:|---:|---|---|",
+    ]
+    for lane, title in (("1", "indexed/routed"), ("2", "scan")):
+        for item in pq["lanes"][lane]:
+            one = item["1m"]; hundred = item["100m"]
+            if "p50_ms" in hundred:
+                hundred_text = f"{hundred['p50_ms']:.3f}"; ratio_text = f"{item.get('ratio'):.3f}x" if item.get("ratio") is not None else "n/a"
+                verdict = "PASS" if item.get("ratio") is not None and item["ratio"] <= 3.0 else "FAIL"
+            else:
+                hundred_text = f"{hundred['extrapolated_ms']:.3f} (extrapolated)"; ratio_text = "n/a"; verdict = "EXTRAPOLATED"
+            if not item.get("query_sha_matches", True):
+                verdict = "NOT COMPARED"
+            if lane == "1" and not item.get("accepted", True):
+                verdict = "NOT ADMITTED"
+            explain = ""
+            if lane == "1":
+                ex = item.get("explain_1m") or {}
+                explain = f"plan={ex.get('plan')} shard={ex.get('shard')} key={ex.get('shard_key')} index_used={ex.get('index_used')} scanned={ex.get('documents_scanned')}"
+            lines.append(f"| {lane} ({title}) | `{item['id']}` | {one['p50_ms']:.3f} | {hundred_text} | {ratio_text} | **{verdict}** | {explain} |")
+    lines += ["", "Lane 3 declined: " + "; ".join(f"`{item['id']}` — {item['reason']}" for item in pq.get("declined", [])), "",
         "All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:",
         "",
         "| surface | operations | pass | unsupported | not-run | fail |",
@@ -144,7 +168,7 @@ def main() -> None:
     lines += [
         "",
         f"Real pass **{len(pass_rows)}**, expected_error pass **{len(expected_rows)}**, not-run **{len(not_run_rows)}**, unsupported-by-design **{after['counts'].get('unsupported-by-design', 0)}**; total **{after['total']}**, unaccounted **{after['unaccounted']}**; classes `{json.dumps(after['counts'], sort_keys=True)}`.",
-        f"**Flaky classification: 0.** Two independent raw harness runs were merged with the same suites and classified independently; `data/coverage/harness-repeat.json` compares all {repeat.get('compared_rows', 257)} rows and records changed_ids={repeat.get('changed_ids', [])}.",
+        f"**Flaky classification: 0.** Two independent raw harness runs and two independent suites runs were merged and classified independently; `data/coverage/harness-repeat.json` compares all {repeat.get('compared_rows', 257)} rows and records changed_ids={repeat.get('changed_ids', [])}.",
         f"Delta against before: **{after['delta_count']}** verdict changes" + (": " + ", ".join(f"`{item['id']}` {item['before']}->{item['after']}" for item in delta) if delta else " (none)."),
         "",
         "## Measurement tiers",

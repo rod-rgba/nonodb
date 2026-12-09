@@ -48,11 +48,21 @@ def catalogs(root: Path) -> dict[str, list[str]]:
         if data.get("name") != "docs":
             continue
         shard = path.parent.name
-        names = []
-        for entry in data.get("indexes") or []:
-            if isinstance(entry, list) and entry and isinstance(entry[0], list):
-                names.append(str(entry[0][0]))
-        found[shard] = sorted(set(names))
+        if shard.startswith("shard-"):
+            names = []
+            for entry in data.get("indexes") or []:
+                if isinstance(entry, list) and entry and isinstance(entry[0], list):
+                    names.append(str(entry[0][0]))
+            found[shard] = sorted(set(names))
+            continue
+        shards = data.get("shards") or []
+        indexes = data.get("indexes") or []
+        for position, shard_info in enumerate(shards):
+            if position >= len(indexes):
+                break
+            name = Path(str(shard_info.get("path", f"shard-{position:04d}"))).name
+            names = [str(pair[0]) for pair in indexes[position] if isinstance(pair, list) and pair]
+            found[name] = sorted(set(names))
     return found
 
 

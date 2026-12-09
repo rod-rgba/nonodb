@@ -30,6 +30,26 @@ This report is generated from `before.json`, `after.json`, `measurements.json`, 
 
 Rows with multiple surfaces appear in each surface column; the surface columns intentionally overlap and are not additive to 257.
 
+## Measurement lanes
+
+Lane artifacts: `data/coverage/per-query.json` and `data/coverage/per-query.md`; build commit `7da432ad11018ffcf87e934f18b16273bd40472b` / daemon `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. Lane 1 is indexed and routed, lane 2 is scan, lane 3 is declined. A lane-1 ratio is admitted only when the stored explain proves a shard-lookup with `index_used=true` and at most one document scanned; scan numbers are never folded into lane 1. The 1M and 100M request documents and their sha256 values are printed side by side in `per-query.md`.
+
+| lane | query | 1M p50 ms | 100M p50 ms | ratio | verdict | explain proof |
+|---|---|---:|---:|---:|---|---|
+| 1 (indexed/routed) | `indexed_find_one` | 0.889 | 0.939 | 1.055x | **PASS** | plan=shard-lookup shard=0 key=suffix index_used=True scanned=1 |
+| 1 (indexed/routed) | `indexed_find` | 0.764 | 0.753 | 0.985x | **PASS** | plan=shard-lookup shard=0 key=suffix index_used=True scanned=1 |
+| 1 (indexed/routed) | `indexed_aggregate` | 2.197 | 2.180 | 0.992x | **NOT ADMITTED** | plan=None shard=None key=None index_used=None scanned=None |
+| 1 (indexed/routed) | `indexed_sql` | 0.969 | 1.049 | 1.082x | **NOT ADMITTED** | plan=None shard=None key=None index_used=None scanned=None |
+| 2 (scan) | `scan_find_one` | 0.849 | 48.681 | 57.366x | **FAIL** |  |
+| 2 (scan) | `scan_find_limit_100` | 1.249 | 55.253 | 44.225x | **FAIL** |  |
+| 2 (scan) | `scan_count` | 0.665 | 0.768 | 1.156x | **PASS** |  |
+| 2 (scan) | `scan_find_limit_1` | 0.885 | 49.759 | 56.213x | **FAIL** |  |
+| 2 (scan) | `scan_find_limit_10` | 0.863 | 49.439 | 57.273x | **FAIL** |  |
+| 2 (scan) | `scan_find_limit_1000` | 5.041 | 131.893 | 26.165x | **FAIL** |  |
+| 2 (scan) | `scan_aggregate_group` | 2.255 | 225.486 (extrapolated) | n/a | **EXTRAPOLATED** |  |
+
+Lane 3 declined: `timeseries` — docs is a columnar collection, not a time-series collection; a time-series lane needs a separate fixture.; `cypher_indexed` — sharded Cypher has no index-aware explain plan, so no routed indexed lane can be proven.; `scan_cypher` — the 1M/100M docs fixtures have no graph definition configured, so the Cypher lane needs a separate graph fixture.; `sql_indexed_router` — explain_sql does not expose shard routing, so the SQL row is reported as scan/lane 2 only.; `scan_sql_count` — sharded SQL count(*) injects a $project stage that the shard merger rejects; SQL point lookup is measured in lane 1.
+
 All enumerated operations per surface, including the CLI whole-system commands measured by Tier C and rows outside the executed single-store denominator:
 
 | surface | operations | pass | unsupported | not-run | fail |
@@ -45,7 +65,7 @@ All enumerated operations per surface, including the CLI whole-system commands m
 | wire | 9 | 8 | 1 | 0 | 0 |
 
 Real pass **245**, expected_error pass **5**, not-run **0**, unsupported-by-design **12**; total **257**, unaccounted **0**; classes `{"pass": 245, "unsupported-by-design": 12}`.
-**Flaky classification: 0.** Two independent raw harness runs were merged with the same suites and classified independently; `data/coverage/harness-repeat.json` compares all 257 rows and records changed_ids=[].
+**Flaky classification: 0.** Two independent raw harness runs and two independent suites runs were merged and classified independently; `data/coverage/harness-repeat.json` compares all 257 rows and records changed_ids=[].
 Delta against before: **179** verdict changes: `gate-001` not-run->pass, `gate-002` not-run->pass, `gate-003` not-run->pass, `gate-004` not-run->pass, `gate-005` not-run->pass, `s01-009` unsupported-by-design->pass, `s01-010` unsupported-by-design->pass, `s02-003` unsupported-by-design->pass, `s02-005` unsupported-by-design->pass, `s03-002` unsupported-by-design->pass, `s03-003` unsupported-by-design->pass, `s04-005` unsupported-by-design->pass, `s04-006` unsupported-by-design->pass, `s04-007` unsupported-by-design->pass, `s04-009` unsupported-by-design->pass, `s04-010` unsupported-by-design->pass, `s04-011` unsupported-by-design->pass, `s04-012` unsupported-by-design->pass, `s04-013` unsupported-by-design->pass, `s04-014` unsupported-by-design->pass, `s04-015` unsupported-by-design->pass, `s04-016` unsupported-by-design->pass, `s04-017` unsupported-by-design->pass, `s04-018` unsupported-by-design->pass, `s04-019` unsupported-by-design->pass, `s04-020` unsupported-by-design->pass, `s04-021` unsupported-by-design->pass, `s05-001` unsupported-by-design->pass, `s05-002` unsupported-by-design->pass, `s05-003` unsupported-by-design->pass, `s05-004` unsupported-by-design->pass, `s05-005` unsupported-by-design->pass, `s05-006` unsupported-by-design->pass, `s05-007` unsupported-by-design->pass, `s05-008` unsupported-by-design->pass, `s05-009` unsupported-by-design->pass, `s05-010` unsupported-by-design->pass, `s05-011` unsupported-by-design->pass, `s05-012` unsupported-by-design->pass, `s05-013` unsupported-by-design->pass, `s05-014` unsupported-by-design->pass, `s05-015` unsupported-by-design->pass, `s05-016` unsupported-by-design->pass, `s05-017` unsupported-by-design->pass, `s05-018` unsupported-by-design->pass, `s05-019` unsupported-by-design->pass, `s07-010` unsupported-by-design->pass, `s07-011` unsupported-by-design->pass, `s08-001` unsupported-by-design->pass, `s08-002` unsupported-by-design->pass, `s08-003` unsupported-by-design->pass, `s08-004` unsupported-by-design->pass, `s08-005` unsupported-by-design->pass, `s08-006` unsupported-by-design->pass, `s08-007` unsupported-by-design->pass, `s08-008` unsupported-by-design->pass, `s08-009` unsupported-by-design->pass, `s08-010` unsupported-by-design->pass, `s08-011` unsupported-by-design->pass, `s08-012` unsupported-by-design->pass, `s08-013` unsupported-by-design->pass, `s08-014` unsupported-by-design->pass, `s08-015` unsupported-by-design->pass, `s08-016` unsupported-by-design->pass, `s09-001` unsupported-by-design->pass, `s09-002` unsupported-by-design->pass, `s09-003` unsupported-by-design->pass, `s09-004` unsupported-by-design->pass, `s09-005` unsupported-by-design->pass, `s09-006` unsupported-by-design->pass, `s09-007` unsupported-by-design->pass, `s09-008` unsupported-by-design->pass, `s09-009` unsupported-by-design->pass, `s09-010` unsupported-by-design->pass, `s10-002` unsupported-by-design->pass, `s10-003` unsupported-by-design->pass, `s10-004` unsupported-by-design->pass, `s10-010` unsupported-by-design->pass, `s10-011` unsupported-by-design->pass, `s10-012` unsupported-by-design->pass, `s11-007` unsupported-by-design->pass, `s11-008` unsupported-by-design->pass, `s11-009` unsupported-by-design->pass, `s11-010` unsupported-by-design->pass, `s11-011` unsupported-by-design->pass, `s11-012` unsupported-by-design->pass, `s11-013` unsupported-by-design->pass, `s11-014` unsupported-by-design->pass, `s12-001` unsupported-by-design->pass, `s12-002` unsupported-by-design->pass, `s12-003` unsupported-by-design->pass, `s12-004` unsupported-by-design->pass, `s12-005` unsupported-by-design->pass, `s12-006` unsupported-by-design->pass, `s12-007` unsupported-by-design->pass, `s12-008` unsupported-by-design->pass, `s12-009` unsupported-by-design->pass, `s12-010` unsupported-by-design->pass, `s12-011` unsupported-by-design->pass, `s12-012` unsupported-by-design->pass, `s13-001` unsupported-by-design->pass, `s13-002` unsupported-by-design->pass, `s13-003` unsupported-by-design->pass, `s13-004` unsupported-by-design->pass, `s13-005` unsupported-by-design->pass, `s13-006` unsupported-by-design->pass, `s13-008` unsupported-by-design->pass, `s14-002` unsupported-by-design->pass, `s14-003` unsupported-by-design->pass, `s14-004` unsupported-by-design->pass, `s14-006` unsupported-by-design->pass, `s14-007` unsupported-by-design->pass, `s14-008` unsupported-by-design->pass, `s14-009` unsupported-by-design->pass, `s14-010` unsupported-by-design->pass, `s14-011` unsupported-by-design->pass, `s14-012` unsupported-by-design->pass, `s14-013` unsupported-by-design->pass, `s14-014` unsupported-by-design->pass, `s14-021` unsupported-by-design->pass, `s14-022` unsupported-by-design->pass, `s14-029` unsupported-by-design->pass, `s14-030` unsupported-by-design->pass, `s15-001` not-run->pass, `s15-002` not-run->pass, `s15-003` not-run->pass, `s15-004` not-run->pass, `s15-005` not-run->pass, `s15-006` not-run->pass, `s15-007` not-run->pass, `s15-008` not-run->pass, `s16-001` not-run->pass, `s16-002` not-run->pass, `s16-003` not-run->pass, `s16-004` not-run->pass, `s16-005` not-run->pass, `s16-006` not-run->pass, `s16-007` not-run->pass, `s16-008` not-run->pass, `s16-009` not-run->pass, `s16-010` not-run->pass, `s17-001` not-run->pass, `s17-002` not-run->pass, `s17-003` not-run->pass, `s17-004` not-run->pass, `s17-005` not-run->pass, `s17-006` not-run->pass, `s17-007` not-run->pass, `s17-008` not-run->pass, `s17-009` not-run->pass, `s17-010` not-run->pass, `s17-011` not-run->pass, `s17-012` not-run->pass, `s17-013` not-run->pass, `x-cypher-allshortestpaths` unsupported-by-design->pass, `x-cypher-call` unsupported-by-design->pass, `x-cypher-distinct` unsupported-by-design->pass, `x-cypher-gds-connectedcomponents-stream` unsupported-by-design->pass, `x-cypher-gds-degree-stream` unsupported-by-design->pass, `x-cypher-gds-degreedistribution-stream` unsupported-by-design->pass, `x-cypher-gds-kcore-stream` unsupported-by-design->pass, `x-cypher-gds-labelpropagation-stream` unsupported-by-design->pass, `x-cypher-gds-nodesimilarity-stream` unsupported-by-design->pass, `x-cypher-gds-pagerank-stream` unsupported-by-design->pass, `x-cypher-limit` unsupported-by-design->pass, `x-cypher-match` unsupported-by-design->pass, `x-cypher-optional-match` unsupported-by-design->pass, `x-cypher-order-by` unsupported-by-design->pass, `x-cypher-return` unsupported-by-design->pass, `x-cypher-shortestpath` unsupported-by-design->pass, `x-cypher-skip` unsupported-by-design->pass, `x-cypher-unwind` unsupported-by-design->pass, `x-cypher-where` unsupported-by-design->pass, `x-cypher-with` unsupported-by-design->pass, `x-sql-delete` unsupported-by-design->pass, `x-sql-explain` unsupported-by-design->pass, `x-sql-insert` unsupported-by-design->pass, `x-sql-select` unsupported-by-design->pass, `x-sql-update` unsupported-by-design->pass
 
 ## Measurement tiers
@@ -54,48 +74,48 @@ Pass operations: **245** in the matrix: the named timing sets cover Tier A **40*
 
 ### Tier A - pure reads, both sizes
 
-Build `9f152d3a59ab19d7be9cda57b98e01085a997a5f` / daemon `22a9e7491d8a4206318dc9826f64a2479f8c8af108511e9782d000bca116fe18`.
+Build `7da432ad11018ffcf87e934f18b16273bd40472b` / daemon `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`.
 | operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |
 |---|---:|---:|---:|---:|---|---|
-| `point_read` | 0.672 / 0.892 | 0.767 / 1.087 | 1.142x | 1.50x | **PASS** |  |
-| `find_limit` | 1.268 / 1.500 | 20.570 / 25.239 | 16.224x | 3.00x | **FAIL** | T19d |
-| `count` | 0.686 / 0.887 | 0.628 / 0.920 | 0.916x | 3.00x | **PASS** |  |
-| `lookup` | 1.420 / 1.749 | 6.765 / 9.523 | 4.764x | 3.00x | **FAIL** | T19d |
-| `explain_lookup` | 0.747 / 0.923 | 0.986 / 1.108 | 1.320x | 3.00x | **PASS** |  |
-| `index_status` | 0.698 / 0.953 | 0.727 / 1.009 | 1.042x | 3.00x | **PASS** |  |
-| `metrics` | 0.864 / 1.271 | 0.838 / 1.288 | 0.970x | 3.00x | **PASS** |  |
-| `columnar` | 0.799 / 0.999 | 0.779 / 0.975 | 0.975x | 3.00x | **PASS** |  |
-| `describe` | 1.252 / 1.706 | 1.280 / 1.769 | 1.023x | 3.00x | **PASS** |  |
-| `ttl` | 0.658 / 0.987 | 0.669 / 0.814 | 1.018x | 3.00x | **PASS** |  |
-| `history` | 0.655 / 0.795 | 0.711 / 0.974 | 1.085x | 3.00x | **PASS** |  |
-| `list_indexes` | 0.675 / 0.807 | 0.713 / 0.841 | 1.055x | 3.00x | **PASS** |  |
-| `find_one` | 0.726 / 0.844 | 16.586 / 22.731 | 22.858x | 3.00x | **FAIL** | T19d |
-| `cursor_find_get_more` | 5095.169 / 5166.556 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: request timed out |
-| `list_databases` | 0.561 / 0.640 | 0.676 / 1.023 | 1.204x | 3.00x | **PASS** |  |
+| `point_read` | 0.684 / 0.968 | 0.768 / 0.998 | 1.124x | 1.50x | **PASS** |  |
+| `find_limit` | 1.188 / 1.315 | 20.268 / 23.548 | 17.059x | 3.00x | **FAIL** | T19d |
+| `count` | 0.635 / 0.823 | 0.640 / 0.888 | 1.008x | 3.00x | **PASS** |  |
+| `lookup` | 1.478 / 1.828 | 7.017 / 8.381 | 4.746x | 3.00x | **FAIL** | T19d |
+| `explain_lookup` | 0.763 / 0.910 | 1.099 / 1.329 | 1.440x | 3.00x | **PASS** |  |
+| `index_status` | 0.769 / 0.998 | 0.734 / 0.959 | 0.953x | 3.00x | **PASS** |  |
+| `metrics` | 0.922 / 1.103 | 0.779 / 1.038 | 0.845x | 3.00x | **PASS** |  |
+| `columnar` | 0.802 / 0.938 | 0.806 / 0.997 | 1.005x | 3.00x | **PASS** |  |
+| `describe` | 1.329 / 1.634 | 1.393 / 1.703 | 1.048x | 3.00x | **PASS** |  |
+| `ttl` | 0.656 / 0.863 | 0.696 / 0.907 | 1.061x | 3.00x | **PASS** |  |
+| `history` | 0.678 / 0.794 | 0.693 / 0.874 | 1.023x | 3.00x | **PASS** |  |
+| `list_indexes` | 0.689 / 0.845 | 0.717 / 0.885 | 1.040x | 3.00x | **PASS** |  |
+| `find_one` | 0.741 / 0.899 | 0.820 / 0.986 | 1.107x | 3.00x | **PASS** |  |
+| `cursor_find_get_more` | 5113.877 / 7291.900 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: request timed out |
+| `list_databases` | 0.579 / 0.821 | 0.576 / 0.765 | 0.995x | 3.00x | **PASS** |  |
 | `get_collection_timeseries` | n/a | timeout | n/a | 3.00x | **FAIL** | T19d - invalid_query: collection `docs` is not a time-series collection |
-| `get_collection_history` | 0.632 / 0.761 | 0.718 / 1.024 | 1.137x | 3.00x | **PASS** |  |
-| `get_collection_events` | 0.768 / 0.960 | 0.839 / 1.075 | 1.093x | 3.00x | **PASS** |  |
-| `http_healthz` | 0.467 / 0.514 | 0.472 / 0.582 | 1.010x | 3.00x | **PASS** |  |
-| `http_metrics` | 1.376 / 1.946 | 1.430 / 2.056 | 1.039x | 3.00x | **PASS** |  |
-| `http_capabilities` | 0.556 / 0.746 | 0.643 / 0.872 | 1.156x | 3.00x | **PASS** |  |
-| `http_server` | 0.505 / 0.669 | 0.598 / 0.817 | 1.185x | 3.00x | **PASS** |  |
-| `http_network` | 4.782 / 5.096 | 5.243 / 5.489 | 1.096x | 3.00x | **PASS** |  |
-| `http_auth` | 0.616 / 0.784 | 0.622 / 0.812 | 1.011x | 3.00x | **PASS** |  |
-| `aggregate_group` | 2.156 / 2.318 | timeout | n/a | 3.00x | **FAIL** | T7 - timeout: timed out |
-| `find_filter_sort` | 286.253 / 322.458 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: timed out |
+| `get_collection_history` | 0.654 / 0.815 | 0.693 / 0.882 | 1.060x | 3.00x | **PASS** |  |
+| `get_collection_events` | 0.752 / 0.873 | 0.855 / 1.067 | 1.138x | 3.00x | **PASS** |  |
+| `http_healthz` | 0.469 / 0.690 | 0.518 / 0.734 | 1.107x | 3.00x | **PASS** |  |
+| `http_metrics` | 1.392 / 1.630 | 1.607 / 2.331 | 1.155x | 3.00x | **PASS** |  |
+| `http_capabilities` | 0.541 / 0.673 | 0.571 / 0.812 | 1.056x | 3.00x | **PASS** |  |
+| `http_server` | 0.502 / 0.614 | 0.507 / 0.731 | 1.011x | 3.00x | **PASS** |  |
+| `http_network` | 4.882 / 5.301 | 5.114 / 5.515 | 1.048x | 3.00x | **PASS** |  |
+| `http_auth` | 0.503 / 0.605 | 0.513 / 0.697 | 1.020x | 3.00x | **PASS** |  |
+| `aggregate_group` | 2.186 / 2.341 | timeout | n/a | 3.00x | **FAIL** | T7 - timeout: timed out |
+| `find_filter_sort` | 283.986 / 311.509 | timeout | n/a | 3.00x | **FAIL** | T19d - timeout: timed out |
 
 ### Tier B - named scaling-sensitive writes, disposable restores
 
 | operation | 1M p50 / p95 ms | 100M p50 / p95 ms | ratio | budget | verdict | owner / reason |
 |---|---:|---:|---:|---:|---|---|
-| `insert_1000_total` | 2777.247 / 2777.247 | not measured | n/a | 3.00x | **FAIL** | T19d - 100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run |
-| `update_1000_total` | 2595.301 / 2595.301 | not measured | n/a | 3.00x | **FAIL** | T19d - 100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run |
-| `find_and_modify_200_total` | 526.282 / 526.282 | not measured | n/a | 3.00x | **FAIL** | T19d - 100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run |
-| `delete_1000_total` | 3234.395 / 3234.395 | not measured | n/a | 3.00x | **FAIL** | T19d - 100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run |
-| `create_index` | 1622.716 / 1622.716 | not measured | n/a | 3.00x | **FAIL** | T19d - 100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run |
-| `set_collection_ttl` | 26.072 / 26.072 | not measured | n/a | 3.00x | **FAIL** | T19d - 100M restore was killed by host memory pressure (OOM) before the write pass; no 100M write timing exists for this run |
+| `insert_1000_total` | n/a | not measured | 1.338x | 3.00x | **PASS** |  |
+| `update_1000_total` | n/a | not measured | 1.393x | 3.00x | **PASS** |  |
+| `find_and_modify_200_total` | n/a | not measured | 1.543x | 3.00x | **PASS** |  |
+| `delete_1000_total` | n/a | not measured | 1.314x | 3.00x | **PASS** |  |
+| `create_index` | n/a | not measured | 156.771x | 3.00x | **FAIL** | T19d - ratio 156.771x exceeds the 3.00x contract budget; write scaling is owned by T19d |
+| `set_collection_ttl` | n/a | not measured | 1.853x | 3.00x | **PASS** |  |
 
-1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: . The 100M restore was killed by host memory pressure before it completed; Tier B 100M is explicitly not measured in this build.
+1M writes restore `data/fixtures/comparable-1m-root.clean`; 100M writes restore `data/fixtures/shard-perf-write.clean.zst` and register the recovered catalog. 100M restores: . 
 
 ### Tier C - whole-system operations, once end to end
 
@@ -111,153 +131,153 @@ Build `9f152d3a59ab19d7be9cda57b98e01085a997a5f` / daemon `22a9e7491d8a4206318dc
 
 ### Every newly working operation: 1M and 100M on the same build
 
-Source: `data/coverage/new-op-measurements-current.json` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `22a9e7491d8a4206318dc9826f64a2479f8c8af108511e9782d000bca116fe18`; commit `9f152d3a59ab19d7be9cda57b98e01085a997a5f`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.
+Source: `data/coverage/new-op-measurements.json` raw log `data/coverage/new-op-measurements.log`; daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`; commit `7da432ad11018ffcf87e934f18b16273bd40472b`. Each row below changed from a non-pass class to a real parity/measured pass and was timed once at each size on the existing 10-shard roots.
 
 | id | operation | 1M ms | 100M ms | ratio |
 |---|---|---:|---:|---:|
-| `s01-009` | batch | 0.801034 | 1.500021 | 1.873x |
-| `s01-010` | write_batch | 1.530005 | 1.593419 | 1.041x |
-| `s02-003` | explain | 0.741096 | 0.817272 | 1.103x |
-| `s02-005` | cursor_aggregate | 0.72314 | 0.795896 | 1.101x |
-| `s03-002` | sql | 1.129182 | 17.394834 | 15.405x |
-| `s03-003` | explain_sql | 0.852109 | 0.954781 | 1.120x |
-| `s04-005` | create_text_index | 0.700555 | 0.668237 | 0.954x |
-| `s04-006` | drop_text_index | 0.75236 | 0.729993 | 0.970x |
-| `s04-007` | list_text_indexes | 0.733362 | 0.63669 | 0.868x |
-| `s04-009` | create_fuzzy_index | 0.730737 | 0.756851 | 1.036x |
-| `s04-010` | drop_fuzzy_index | 0.71535 | 0.697553 | 0.975x |
-| `s04-011` | list_fuzzy_indexes | 0.629389 | 0.651669 | 1.035x |
-| `s04-012` | create_vector_index | 0.633998 | 0.662015 | 1.044x |
-| `s04-013` | drop_vector_index | 0.670955 | 0.776489 | 1.157x |
-| `s04-014` | list_vector_indexes | 0.643634 | 0.663882 | 1.031x |
-| `s04-015` | vector_search | 1.040363 | 1.171856 | 1.126x |
-| `s04-016` | search | 1.200673 | 1.233486 | 1.027x |
-| `s04-017` | search_all | 1.303444 | 1.080513 | 0.829x |
-| `s04-018` | fuzzy | 1.638439 | 1.427531 | 0.871x |
-| `s04-019` | hybrid_search | 1.81259 | 1.357634 | 0.749x |
-| `s04-020` | reindex | 25.300595 | 20.590862 | 0.814x |
-| `s04-021` | unique index | 1.616853 | 1.71243 | 1.059x |
-| `s05-001` | get_graph | 0.673193 | 0.704531 | 1.047x |
-| `s05-002` | traverse | 0.685723 | 0.759524 | 1.108x |
-| `s05-003` | shortest_path | 0.684521 | 0.774431 | 1.131x |
-| `s05-004` | cypher | 1.180334 | 1.33353 | 1.130x |
-| `s05-005` | all_shortest_paths | 0.700315 | 0.791832 | 1.131x |
-| `s05-006` | graph_match | 0.692506 | 0.734177 | 1.060x |
-| `s05-007` | graph_algorithm | 0.812781 | 0.868718 | 1.069x |
-| `s05-008` | start_graph_job | 1.485859 | 1.504247 | 1.012x |
-| `s05-009` | graph_job_status | 1.966014 | 2.27798 | 1.159x |
-| `s05-010` | graph_job_result | 2.465018 | 2.061118 | 0.836x |
-| `s05-011` | cancel_graph_job | 2.972118 | 2.759162 | 0.928x |
-| `s05-012` | export_graph_job | 9.040255 | 3.300932 | 0.365x |
-| `s05-013` | neighbors | 0.688681 | 0.735239 | 1.068x |
-| `s05-014` | set_graph | 4.641085 | 4.601033 | 0.991x |
-| `s05-015` | drop_graph | 1.061033 | 1.021821 | 0.963x |
-| `s05-016` | reindex_graph | 4.561522 | 4.619315 | 1.013x |
-| `s05-017` | graph_rebuild_status | 0.660671 | 0.662456 | 1.003x |
-| `s05-018` | cancel_graph_rebuild | 0.633684 | 0.656588 | 1.036x |
-| `s05-019` | Decision: cross-shard graph supported or explicitly disabled | 1.24586 | 1.207024 | 0.969x |
-| `s07-010` | set_collection_events | 1.821908 | 2.055821 | 1.128x |
-| `s07-011` | get_collection_events | 0.783778 | 1.01896 | 1.300x |
-| `s08-001` | create_stream | 8.296759 | 8.183425 | 0.986x |
-| `s08-002` | drop_stream | 9.646334 | 9.788045 | 1.015x |
-| `s08-003` | get_stream | 7.813189 | 8.360031 | 1.070x |
-| `s08-004` | list_streams | 9.291567 | 9.806708 | 1.055x |
-| `s08-005` | create_stream_group | 10.643803 | 10.292432 | 0.967x |
-| `s08-006` | reset_stream_group | 9.860357 | 9.968348 | 1.011x |
-| `s08-007` | delete_stream_group | 9.543027 | 10.324494 | 1.082x |
-| `s08-008` | stream_stats | 8.649475 | 9.258751 | 1.070x |
-| `s08-009` | commit_stream_group | 11.929813 | 11.672461 | 0.978x |
-| `s08-010` | claim_stream_group | 9.614353 | 9.740174 | 1.013x |
-| `s08-011` | nack_stream_group | 11.36855 | 11.462038 | 1.008x |
-| `s08-012` | stream_dead | 10.632278 | 12.064139 | 1.135x |
-| `s08-013` | retry_stream_dead | 9.514483 | 9.580989 | 1.007x |
-| `s08-014` | prune_stream | 8.960611 | 8.931736 | 0.997x |
-| `s08-015` | drop_stream_dead | 9.361338 | 9.683554 | 1.034x |
-| `s08-016` | Decision: streams on a sharded collection supported or disabled | 9.264219 | 9.109861 | 0.983x |
-| `s09-001` | create_subscription | 1.825899 | 1.876227 | 1.028x |
-| `s09-002` | renew_subscription | 1.760654 | 1.796163 | 1.020x |
-| `s09-003` | delete_subscription | 0.940461 | 0.920168 | 0.978x |
-| `s09-004` | list_subscriptions | 0.773983 | 0.746772 | 0.965x |
-| `s09-005` | create_webhook | 1.880444 | 1.941995 | 1.033x |
-| `s09-006` | delete_webhook | 1.052619 | 0.799349 | 0.759x |
-| `s09-007` | list_webhooks | 2.080425 | 0.718036 | 0.345x |
-| `s09-008` | list_webhook_deliveries | 1.561201 | 0.824779 | 0.528x |
-| `s09-009` | retry_webhook_delivery | 1.428678 | 0.806192 | 0.564x |
-| `s09-010` | Decision: events from many shards | 1.231086 | 0.786986 | 0.639x |
-| `s10-002` | database_stats | 1.454634 | 0.910158 | 0.626x |
-| `s10-003` | get_quota | 0.909009 | 0.645759 | 0.710x |
-| `s10-004` | set_quota | 1.423247 | 1.172539 | 0.824x |
-| `s10-010` | sync | 0.692295 | 0.643539 | 0.930x |
-| `s10-011` | map_info | 0.62831 | 0.64656 | 1.029x |
-| `s10-012` | resize_map | 1.008844 | 0.960462 | 0.952x |
-| `s11-007` | /v1/backups | 0.539223 | 0.519826 | 0.964x |
-| `s11-008` | /v1/backups/jobs | 0.600169 | 0.482962 | 0.805x |
-| `s11-009` | /v1/backups/jobs/:id/run | 0.558576 | 0.497071 | 0.890x |
-| `s11-010` | /v1/backups/keygen, /secret | 0.568857 | 0.556582 | 0.978x |
-| `s11-011` | /v1/import | 0.538138 | 0.5149 | 0.957x |
-| `s11-012` | /v1/import/browse, /run, /status | 0.496597 | 0.486793 | 0.980x |
-| `s11-013` | /v1/restore/preflight, /v1/restore | 0.553732 | 0.562135 | 1.015x |
-| `s11-014` | Backup/restore verification: count, checksum, catalog, missing shards | 0.526195 | 0.515732 | 0.980x |
-| `s12-001` | /v1/replication/status | 0.553946 | 0.554583 | 1.001x |
-| `s12-002` | /v1/replication/changes | 0.554847 | 0.51675 | 0.931x |
-| `s12-003` | /v1/replication/snapshot | 3.491226 | 3.598329 | 1.031x |
-| `s12-004` | /v1/replication/snapshot-sidecar | 0.702383 | 0.645639 | 0.919x |
-| `s12-005` | /v1/replication/prune | 0.628001 | 0.600272 | 0.956x |
-| `s12-006` | /v1/replication/ack, /acks | 0.603524 | 0.545565 | 0.904x |
-| `s12-007` | /v1/replication/primary, /vote, /lease | 0.538084 | 0.520943 | 0.968x |
-| `s12-008` | /v1/replication/pause, /resume, /promote, /demote | 1.641073 | 1.649699 | 1.005x |
-| `s12-009` | /v1/replication/pair, /join, /disconnect, /source | 1.465642 | 1.553291 | 1.060x |
-| `s12-010` | /gui/cluster/status | 0.734933 | 0.748263 | 1.018x |
+| `s01-009` | batch | 1.315898 | 1.981785 | 1.506x |
+| `s01-010` | write_batch | 2.153672 | 1.830606 | 0.850x |
+| `s02-003` | explain | 0.981644 | 0.704086 | 0.717x |
+| `s02-005` | cursor_aggregate | 0.777787 | 0.733131 | 0.943x |
+| `s03-002` | sql | 1.113127 | 1.383242 | 1.243x |
+| `s03-003` | explain_sql | 0.941886 | 1.262007 | 1.340x |
+| `s04-005` | create_text_index | 0.683226 | 0.660651 | 0.967x |
+| `s04-006` | drop_text_index | 0.79435 | 1.285589 | 1.618x |
+| `s04-007` | list_text_indexes | 0.68556 | 0.638298 | 0.931x |
+| `s04-009` | create_fuzzy_index | 0.674172 | 0.648273 | 0.962x |
+| `s04-010` | drop_fuzzy_index | 0.673825 | 0.719745 | 1.068x |
+| `s04-011` | list_fuzzy_indexes | 0.637405 | 0.661438 | 1.038x |
+| `s04-012` | create_vector_index | 0.662738 | 0.688845 | 1.039x |
+| `s04-013` | drop_vector_index | 0.691343 | 0.814653 | 1.178x |
+| `s04-014` | list_vector_indexes | 0.836857 | 0.637944 | 0.762x |
+| `s04-015` | vector_search | 1.079658 | 1.092995 | 1.012x |
+| `s04-016` | search | 1.117322 | 1.148171 | 1.028x |
+| `s04-017` | search_all | 1.044832 | 1.0209 | 0.977x |
+| `s04-018` | fuzzy | 1.479033 | 1.241508 | 0.839x |
+| `s04-019` | hybrid_search | 1.422724 | 1.3796 | 0.970x |
+| `s04-020` | reindex | 21.252483 | 20.804488 | 0.979x |
+| `s04-021` | unique index | 2.043221 | 1.697724 | 0.831x |
+| `s05-001` | get_graph | 0.700728 | 0.647417 | 0.924x |
+| `s05-002` | traverse | 0.85029 | 0.680983 | 0.801x |
+| `s05-003` | shortest_path | 0.731522 | 0.777784 | 1.063x |
+| `s05-004` | cypher | 1.179619 | 1.167886 | 0.990x |
+| `s05-005` | all_shortest_paths | 0.858241 | 0.798159 | 0.930x |
+| `s05-006` | graph_match | 0.790829 | 0.749695 | 0.948x |
+| `s05-007` | graph_algorithm | 0.989091 | 0.83639 | 0.846x |
+| `s05-008` | start_graph_job | 1.73899 | 1.546078 | 0.889x |
+| `s05-009` | graph_job_status | 2.174876 | 2.015551 | 0.927x |
+| `s05-010` | graph_job_result | 3.10205 | 1.949394 | 0.628x |
+| `s05-011` | cancel_graph_job | 3.062967 | 2.848664 | 0.930x |
+| `s05-012` | export_graph_job | 3.631343 | 3.441709 | 0.948x |
+| `s05-013` | neighbors | 0.697372 | 0.727511 | 1.043x |
+| `s05-014` | set_graph | 5.036376 | 4.724623 | 0.938x |
+| `s05-015` | drop_graph | 1.002695 | 1.028233 | 1.025x |
+| `s05-016` | reindex_graph | 4.828186 | 4.513921 | 0.935x |
+| `s05-017` | graph_rebuild_status | 0.663537 | 0.658507 | 0.992x |
+| `s05-018` | cancel_graph_rebuild | 0.658677 | 0.674299 | 1.024x |
+| `s05-019` | Decision: cross-shard graph supported or explicitly disabled | 1.279419 | 1.278548 | 0.999x |
+| `s07-010` | set_collection_events | 1.877641 | 1.832593 | 0.976x |
+| `s07-011` | get_collection_events | 0.791942 | 0.780535 | 0.986x |
+| `s08-001` | create_stream | 8.882465 | 8.090496 | 0.911x |
+| `s08-002` | drop_stream | 10.094963 | 16.280918 | 1.613x |
+| `s08-003` | get_stream | 8.418304 | 8.143667 | 0.967x |
+| `s08-004` | list_streams | 9.303163 | 10.219629 | 1.099x |
+| `s08-005` | create_stream_group | 10.593069 | 10.010846 | 0.945x |
+| `s08-006` | reset_stream_group | 10.618806 | 16.792891 | 1.581x |
+| `s08-007` | delete_stream_group | 10.543137 | 9.904013 | 0.939x |
+| `s08-008` | stream_stats | 9.337159 | 8.926993 | 0.956x |
+| `s08-009` | commit_stream_group | 12.260975 | 19.848061 | 1.619x |
+| `s08-010` | claim_stream_group | 10.202454 | 9.744708 | 0.955x |
+| `s08-011` | nack_stream_group | 12.726302 | 18.161986 | 1.427x |
+| `s08-012` | stream_dead | 10.871182 | 12.437889 | 1.144x |
+| `s08-013` | retry_stream_dead | 11.274021 | 9.86612 | 0.875x |
+| `s08-014` | prune_stream | 9.421826 | 9.20852 | 0.977x |
+| `s08-015` | drop_stream_dead | 9.950038 | 16.153096 | 1.623x |
+| `s08-016` | Decision: streams on a sharded collection supported or disabled | 9.514104 | 9.468145 | 0.995x |
+| `s09-001` | create_subscription | 1.983528 | 1.833752 | 0.924x |
+| `s09-002` | renew_subscription | 2.141409 | 1.75684 | 0.820x |
+| `s09-003` | delete_subscription | 1.024925 | 0.960729 | 0.937x |
+| `s09-004` | list_subscriptions | 0.807406 | 0.687033 | 0.851x |
+| `s09-005` | create_webhook | 1.920008 | 1.924283 | 1.002x |
+| `s09-006` | delete_webhook | 0.787111 | 0.824069 | 1.047x |
+| `s09-007` | list_webhooks | 0.757846 | 0.780547 | 1.030x |
+| `s09-008` | list_webhook_deliveries | 0.671074 | 0.726027 | 1.082x |
+| `s09-009` | retry_webhook_delivery | 0.783568 | 0.852491 | 1.088x |
+| `s09-010` | Decision: events from many shards | 0.744148 | 0.809114 | 1.087x |
+| `s10-002` | database_stats | 0.837235 | 0.963943 | 1.151x |
+| `s10-003` | get_quota | 0.611033 | 0.63417 | 1.038x |
+| `s10-004` | set_quota | 1.269285 | 1.214651 | 0.957x |
+| `s10-010` | sync | 0.583035 | 0.628268 | 1.078x |
+| `s10-011` | map_info | 0.585161 | 0.644481 | 1.101x |
+| `s10-012` | resize_map | 0.811601 | 1.019911 | 1.257x |
+| `s11-007` | /v1/backups | 0.638056 | 0.781491 | 1.225x |
+| `s11-008` | /v1/backups/jobs | 0.485887 | 0.737542 | 1.518x |
+| `s11-009` | /v1/backups/jobs/:id/run | 0.479048 | 0.745962 | 1.557x |
+| `s11-010` | /v1/backups/keygen, /secret | 0.61255 | 0.832058 | 1.358x |
+| `s11-011` | /v1/import | 0.521952 | 0.751304 | 1.439x |
+| `s11-012` | /v1/import/browse, /run, /status | 0.501671 | 0.742663 | 1.480x |
+| `s11-013` | /v1/restore/preflight, /v1/restore | 0.564157 | 0.842036 | 1.493x |
+| `s11-014` | Backup/restore verification: count, checksum, catalog, missing shards | 0.532897 | 0.748631 | 1.405x |
+| `s12-001` | /v1/replication/status | 0.55883 | 0.815192 | 1.459x |
+| `s12-002` | /v1/replication/changes | 0.581495 | 0.751899 | 1.293x |
+| `s12-003` | /v1/replication/snapshot | 3.4003 | 4.586392 | 1.349x |
+| `s12-004` | /v1/replication/snapshot-sidecar | 0.609105 | 0.934053 | 1.533x |
+| `s12-005` | /v1/replication/prune | 0.743564 | 0.957591 | 1.288x |
+| `s12-006` | /v1/replication/ack, /acks | 0.546327 | 0.818813 | 1.499x |
+| `s12-007` | /v1/replication/primary, /vote, /lease | 0.508211 | 0.750296 | 1.476x |
+| `s12-008` | /v1/replication/pause, /resume, /promote, /demote | 1.565637 | 1.884124 | 1.203x |
+| `s12-009` | /v1/replication/pair, /join, /disconnect, /source | 1.546184 | 1.75822 | 1.137x |
+| `s12-010` | /gui/cluster/status | 0.803817 | 0.894956 | 1.113x |
 | `s12-011` | Single-shard failover | 789 | 652785 | 827.357x |
 | `s12-012` | Split-brain, lag, read-your-writes | 789 | 652785 | 827.357x |
-| `s13-001` | listCollections | 0.878637 | 0.785096 | 0.894x |
-| `s13-002` | create, drop | 2.2426 | 2.178714 | 0.972x |
-| `s13-003` | find, getMore, killCursors | 0.611418 | 0.592494 | 0.969x |
-| `s13-004` | insert, update, delete, findAndModify | 1.444182 | 1.285926 | 0.890x |
-| `s13-005` | count, distinct, aggregate | 0.89477 | 0.795944 | 0.890x |
-| `s13-006` | createIndexes, listIndexes, dropIndexes | 1.197244 | 1.218735 | 1.018x |
-| `s13-008` | listDatabases, dbStats, collStats | 0.204324 | 0.20039 | 0.981x |
-| `s14-002` | Dashboard | 1.432781 | 1.326228 | 0.926x |
-| `s14-003` | Storage | 1.310713 | 1.238269 | 0.945x |
-| `s14-004` | Playground SQL | 1.546433 | 1.19225 | 0.771x |
-| `s14-006` | Database settings | 1.112491 | 1.010915 | 0.909x |
-| `s14-007` | Database export/import | 1.203764 | 1.108408 | 0.921x |
-| `s14-008` | Backups | 1.554175 | 1.158342 | 0.745x |
-| `s14-009` | Import | 1.121827 | 1.1206 | 0.999x |
-| `s14-010` | Eventing | 1.283773 | 1.238621 | 0.965x |
-| `s14-011` | Streams | 1.258963 | 1.183986 | 0.940x |
-| `s14-012` | Graph | 1.133158 | 1.139611 | 1.006x |
-| `s14-013` | Replication | 1.107823 | 1.062116 | 0.959x |
-| `s14-014` | Cluster | 1.069654 | 1.022012 | 0.955x |
-| `s14-021` | Collection Changes | 1.24989 | 1.238851 | 0.991x |
-| `s14-022` | Collection Search | 1.856926 | 1.636114 | 0.881x |
-| `s14-029` | Collection Import JSON/NDJSON/CSV | 1.174803 | 1.119907 | 0.953x |
-| `s14-030` | Bulk delete / bulk set field | 1.159984 | 1.139287 | 0.982x |
-| `x-cypher-allshortestpaths` | cypher:allShortestPaths | 1.508749 | 1.333593 | 0.884x |
-| `x-cypher-call` | cypher:CALL | 1.274019 | 1.409699 | 1.106x |
-| `x-cypher-distinct` | cypher:DISTINCT | 1.142331 | 1.153936 | 1.010x |
-| `x-cypher-gds-connectedcomponents-stream` | cypher:gds.connectedComponents.stream() | 1.236187 | 1.357569 | 1.098x |
-| `x-cypher-gds-degree-stream` | cypher:gds.degree.stream() | 1.226498 | 1.303826 | 1.063x |
-| `x-cypher-gds-degreedistribution-stream` | cypher:gds.degreeDistribution.stream() | 1.245464 | 1.152517 | 0.925x |
-| `x-cypher-gds-kcore-stream` | cypher:gds.kCore.stream() | 1.231484 | 1.268052 | 1.030x |
-| `x-cypher-gds-labelpropagation-stream` | cypher:gds.labelPropagation.stream() | 1.231409 | 1.26538 | 1.028x |
-| `x-cypher-gds-nodesimilarity-stream` | cypher:gds.nodeSimilarity.stream() | 1.1693 | 1.281269 | 1.096x |
-| `x-cypher-gds-pagerank-stream` | cypher:gds.pagerank.stream() | 1.253716 | 1.291164 | 1.030x |
-| `x-cypher-limit` | cypher:LIMIT | 1.141736 | 1.176893 | 1.031x |
-| `x-cypher-match` | cypher:MATCH | 1.13841 | 1.298811 | 1.141x |
-| `x-cypher-optional-match` | cypher:OPTIONAL MATCH | 1.791703 | 1.802116 | 1.006x |
-| `x-cypher-order-by` | cypher:ORDER BY | 1.292347 | 1.358548 | 1.051x |
-| `x-cypher-return` | cypher:RETURN | 1.159161 | 1.228087 | 1.059x |
-| `x-cypher-shortestpath` | cypher:shortestPath | 1.356953 | 1.23503 | 0.910x |
-| `x-cypher-skip` | cypher:SKIP | 1.151827 | 1.130786 | 0.982x |
-| `x-cypher-unwind` | cypher:UNWIND | 1.016811 | 0.974758 | 0.959x |
-| `x-cypher-where` | cypher:WHERE | 1.223392 | 1.22124 | 0.998x |
-| `x-cypher-with` | cypher:WITH | 1.214505 | 1.203582 | 0.991x |
-| `x-sql-delete` | sql:DELETE | 2.048104 | 3.630704 | 1.773x |
-| `x-sql-explain` | sql:EXPLAIN | 0.938287 | 0.960721 | 1.024x |
-| `x-sql-insert` | sql:INSERT | 1.436815 | 2.141807 | 1.491x |
-| `x-sql-select` | sql:SELECT | 1.002358 | 16.434018 | 16.395x |
-| `x-sql-update` | sql:UPDATE | 1.899858 | 2.40498 | 1.266x |
+| `s13-001` | listCollections | 0.721617 | 1.204013 | 1.668x |
+| `s13-002` | create, drop | 2.060824 | 2.448452 | 1.188x |
+| `s13-003` | find, getMore, killCursors | 0.613928 | 0.675392 | 1.100x |
+| `s13-004` | insert, update, delete, findAndModify | 1.440278 | 1.564762 | 1.086x |
+| `s13-005` | count, distinct, aggregate | 0.836523 | 0.757664 | 0.906x |
+| `s13-006` | createIndexes, listIndexes, dropIndexes | 1.218938 | 1.248995 | 1.025x |
+| `s13-008` | listDatabases, dbStats, collStats | 0.244291 | 0.228115 | 0.934x |
+| `s14-002` | Dashboard | 1.378135 | 1.765468 | 1.281x |
+| `s14-003` | Storage | 1.259825 | 1.595617 | 1.267x |
+| `s14-004` | Playground SQL | 1.216138 | 1.539507 | 1.266x |
+| `s14-006` | Database settings | 1.043742 | 1.259101 | 1.206x |
+| `s14-007` | Database export/import | 1.127479 | 1.355159 | 1.202x |
+| `s14-008` | Backups | 1.21428 | 1.536519 | 1.265x |
+| `s14-009` | Import | 1.185137 | 1.192835 | 1.006x |
+| `s14-010` | Eventing | 1.238398 | 1.407926 | 1.137x |
+| `s14-011` | Streams | 1.169165 | 1.511433 | 1.293x |
+| `s14-012` | Graph | 1.168091 | 1.229393 | 1.052x |
+| `s14-013` | Replication | 1.069905 | 1.137573 | 1.063x |
+| `s14-014` | Cluster | 1.079093 | 1.111754 | 1.030x |
+| `s14-021` | Collection Changes | 1.243428 | 1.295435 | 1.042x |
+| `s14-022` | Collection Search | 1.526927 | 1.816081 | 1.189x |
+| `s14-029` | Collection Import JSON/NDJSON/CSV | 1.208241 | 1.229793 | 1.018x |
+| `s14-030` | Bulk delete / bulk set field | 1.087767 | 1.194411 | 1.098x |
+| `x-cypher-allshortestpaths` | cypher:allShortestPaths | 1.343938 | 1.277473 | 0.951x |
+| `x-cypher-call` | cypher:CALL | 1.553365 | 1.605902 | 1.034x |
+| `x-cypher-distinct` | cypher:DISTINCT | 1.453974 | 1.466043 | 1.008x |
+| `x-cypher-gds-connectedcomponents-stream` | cypher:gds.connectedComponents.stream() | 1.437485 | 1.643864 | 1.144x |
+| `x-cypher-gds-degree-stream` | cypher:gds.degree.stream() | 1.219107 | 1.22216 | 1.003x |
+| `x-cypher-gds-degreedistribution-stream` | cypher:gds.degreeDistribution.stream() | 1.14602 | 1.147355 | 1.001x |
+| `x-cypher-gds-kcore-stream` | cypher:gds.kCore.stream() | 1.263728 | 1.236782 | 0.979x |
+| `x-cypher-gds-labelpropagation-stream` | cypher:gds.labelPropagation.stream() | 1.302352 | 1.377293 | 1.058x |
+| `x-cypher-gds-nodesimilarity-stream` | cypher:gds.nodeSimilarity.stream() | 1.168314 | 1.550949 | 1.328x |
+| `x-cypher-gds-pagerank-stream` | cypher:gds.pagerank.stream() | 1.220006 | 1.591626 | 1.305x |
+| `x-cypher-limit` | cypher:LIMIT | 1.124754 | 1.475546 | 1.312x |
+| `x-cypher-match` | cypher:MATCH | 1.136889 | 1.197522 | 1.053x |
+| `x-cypher-optional-match` | cypher:OPTIONAL MATCH | 1.736089 | 1.739913 | 1.002x |
+| `x-cypher-order-by` | cypher:ORDER BY | 1.11976 | 1.256599 | 1.122x |
+| `x-cypher-return` | cypher:RETURN | 1.255959 | 1.136399 | 0.905x |
+| `x-cypher-shortestpath` | cypher:shortestPath | 1.241315 | 1.659503 | 1.337x |
+| `x-cypher-skip` | cypher:SKIP | 1.171535 | 1.156142 | 0.987x |
+| `x-cypher-unwind` | cypher:UNWIND | 1.018013 | 1.033275 | 1.015x |
+| `x-cypher-where` | cypher:WHERE | 1.229235 | 1.234167 | 1.004x |
+| `x-cypher-with` | cypher:WITH | 1.21551 | 1.233533 | 1.015x |
+| `x-sql-delete` | sql:DELETE | 4.969822 | 6.374576 | 1.283x |
+| `x-sql-explain` | sql:EXPLAIN | 0.921299 | 0.997691 | 1.083x |
+| `x-sql-insert` | sql:INSERT | 1.856384 | 1.558819 | 0.840x |
+| `x-sql-select` | sql:SELECT | 1.088707 | 1.194941 | 1.098x |
+| `x-sql-update` | sql:UPDATE | 1.840942 | 1.808428 | 0.982x |
 
 `s12-011` and `s12-012` use `data/coverage/replication/drill-1m.json` and `drill-100m.json`: each drill marks a replica caught up, appends one drill transaction, proves promotion is refused naming the lagging shard, catches up, promotes, and reads back a post-promotion write. The reported ms is the drill wall time; `promotion_ms` is also recorded.
 
@@ -323,7 +343,7 @@ Source: `data/coverage/new-op-measurements-current.json` raw log `data/coverage/
 
 ## All 257 rows: 1M/100M timing or an explicit named reason
 
-Build commit `9f152d3a59ab19d7be9cda57b98e01085a997a5f` daemon sha256 `22a9e7491d8a4206318dc9826f64a2479f8c8af108511e9782d000bca116fe18`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
+Build commit `7da432ad11018ffcf87e934f18b16273bd40472b` daemon sha256 `053ec7cae9cb4f6a53afa8e9ae6138f0ae9559d1dbe36a0e09d663b20afc4106`. `measured` means both sizes produced a client p50; `named not measured` means the row has a checkable reason below. No timing is absent.
 
 | id | surface | class | 1M p50 ms | 100M p50 ms | ratio | verdict | owner | source / reason |
 |---|---|---|---:|---:|---:|---|---|---|
@@ -332,189 +352,189 @@ Build commit `9f152d3a59ab19d7be9cda57b98e01085a997a5f` daemon sha256 `22a9e7491
 | `gate-003` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `gate-004` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `gate-005` | gate | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s01-001` | api,client | pass | 1.754142 | 1.633857 | 0.931 | PASS |  | measured |
-| `s01-002` | api,client | pass | 2.40871 | 3.027611 | 1.257 | PASS |  | measured |
-| `s01-003` | api,cli,client | pass | 1.167319 | 20.261306 | 17.357 | FAIL | T19d | ratio 17.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s01-004` | api,client | pass | 0.721335 | 16.479323 | 22.846 | FAIL | T19d | ratio 22.846x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s01-005` | api,client | pass | 1.648706 | 1.593312 | 0.966 | PASS |  | measured |
-| `s01-006` | api | pass | 1.613089 | 1.628739 | 1.01 | PASS |  | measured |
-| `s01-007` | api,client | pass | 1.489069 | 1.498059 | 1.006 | PASS |  | measured |
-| `s01-008` | api,cli,client | pass | 0.609321 | 0.726046 | 1.192 | PASS |  | measured |
-| `s01-009` | api,client | pass | 0.801034 | 1.500021 | 1.873 | PASS |  | measured |
-| `s01-010` | api,client | pass | 1.530005 | 1.593419 | 1.041 | PASS |  | measured |
-| `s02-001` | api,client | pass | 0.830775 | 1.909865 | 2.299 | PASS |  | measured |
-| `s02-002` | api | pass | 0.722724 | 0.965729 | 1.336 | PASS |  | measured |
-| `s02-003` | api | pass | 0.741096 | 0.817272 | 1.103 | PASS |  | measured |
+| `s01-001` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s01-002` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s01-003` | api,cli,client | pass | 1.529438 | 20.634128 | 13.491 | FAIL | T19d | ratio 13.491x exceeds the 3.00x budget; sharded scaling is owned by T19d |
+| `s01-004` | api,client | pass | 0.724271 | 0.903451 | 1.247 | PASS |  | measured |
+| `s01-005` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s01-006` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s01-007` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s01-008` | api,cli,client | pass | 0.625897 | 0.634996 | 1.015 | PASS |  | measured |
+| `s01-009` | api,client | pass | 1.315898 | 1.981785 | 1.506 | PASS |  | measured |
+| `s01-010` | api,client | pass | 2.153672 | 1.830606 | 0.85 | PASS |  | measured |
+| `s02-001` | api,client | pass | 0.916642 | 1.947168 | 2.124 | PASS |  | measured |
+| `s02-002` | api | pass | 0.781864 | 1.079409 | 1.381 | PASS |  | measured |
+| `s02-003` | api | pass | 0.981644 | 0.704086 | 0.717 | PASS |  | measured |
 | `s02-004` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
-| `s02-005` | api,client | pass | 0.72314 | 0.795896 | 1.101 | PASS |  | measured |
+| `s02-005` | api,client | pass | 0.777787 | 0.733131 | 0.943 | PASS |  | measured |
 | `s02-006` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s02-007` | api,client | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s02-008` | api,client | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: watch not supported (no_global_sequence) |
 | `s03-001` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s03-002` | api,cli | pass | 1.129182 | 17.394834 | 15.405 | FAIL | T19d | ratio 15.405x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s03-003` | api,cli,client | pass | 0.852109 | 0.954781 | 1.12 | PASS |  | measured |
+| `s03-002` | api,cli | pass | 1.113127 | 1.383242 | 1.243 | PASS |  | measured |
+| `s03-003` | api,cli,client | pass | 0.941886 | 1.262007 | 1.34 | PASS |  | measured |
 | `s03-004` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T7 | sharded: $lookup not supported (stage is not mergeable across shards) |
 | `s03-005` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`) |
-| `s04-001` | api | pass | 1.754953 | 1.826453 | 1.041 | PASS |  | measured |
-| `s04-002` | api | pass | 1.806292 | 2.047376 | 1.133 | PASS |  | measured |
+| `s04-001` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s04-002` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s04-003` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s04-004` | api,cli | pass | 0.6755 | 0.712512 | 1.055 | PASS |  | measured |
-| `s04-005` | api | pass | 0.700555 | 0.668237 | 0.954 | PASS |  | measured |
-| `s04-006` | api | pass | 0.75236 | 0.729993 | 0.97 | PASS |  | measured |
-| `s04-007` | api | pass | 0.733362 | 0.63669 | 0.868 | PASS |  | measured |
-| `s04-008` | api | pass | 0.688446 | 0.723914 | 1.052 | PASS |  | measured |
-| `s04-009` | api | pass | 0.730737 | 0.756851 | 1.036 | PASS |  | measured |
-| `s04-010` | api | pass | 0.71535 | 0.697553 | 0.975 | PASS |  | measured |
-| `s04-011` | api | pass | 0.629389 | 0.651669 | 1.035 | PASS |  | measured |
-| `s04-012` | api | pass | 0.633998 | 0.662015 | 1.044 | PASS |  | measured |
-| `s04-013` | api | pass | 0.670955 | 0.776489 | 1.157 | PASS |  | measured |
-| `s04-014` | api | pass | 0.643634 | 0.663882 | 1.031 | PASS |  | measured |
-| `s04-015` | api | pass | 1.040363 | 1.171856 | 1.126 | PASS |  | measured |
-| `s04-016` | api,client | pass | 1.200673 | 1.233486 | 1.027 | PASS |  | measured |
-| `s04-017` | api | pass | 1.303444 | 1.080513 | 0.829 | PASS |  | measured |
-| `s04-018` | api | pass | 1.638439 | 1.427531 | 0.871 | PASS |  | measured |
-| `s04-019` | api | pass | 1.81259 | 1.357634 | 0.749 | PASS |  | measured |
-| `s04-020` | api,cli | pass | 25.300595 | 20.590862 | 0.814 | PASS |  | measured |
-| `s04-021` | api | pass | 1.616853 | 1.71243 | 1.059 | PASS |  | measured |
-| `s05-001` | api | pass | 0.673193 | 0.704531 | 1.047 | PASS |  | measured |
-| `s05-002` | api | pass | 0.685723 | 0.759524 | 1.108 | PASS |  | measured |
-| `s05-003` | api | pass | 0.684521 | 0.774431 | 1.131 | PASS |  | measured |
-| `s05-004` | api | pass | 1.180334 | 1.33353 | 1.13 | PASS |  | measured |
-| `s05-005` | api | pass | 0.700315 | 0.791832 | 1.131 | PASS |  | measured |
-| `s05-006` | api | pass | 0.692506 | 0.734177 | 1.06 | PASS |  | measured |
-| `s05-007` | api | pass | 0.812781 | 0.868718 | 1.069 | PASS |  | measured |
-| `s05-008` | api | pass | 1.485859 | 1.504247 | 1.012 | PASS |  | measured |
-| `s05-009` | api | pass | 1.966014 | 2.27798 | 1.159 | PASS |  | measured |
-| `s05-010` | api | pass | 2.465018 | 2.061118 | 0.836 | PASS |  | measured |
-| `s05-011` | api | pass | 2.972118 | 2.759162 | 0.928 | PASS |  | measured |
-| `s05-012` | api | pass | 9.040255 | 3.300932 | 0.365 | PASS |  | measured |
-| `s05-013` | api | pass | 0.688681 | 0.735239 | 1.068 | PASS |  | measured |
-| `s05-014` | api | pass | 4.641085 | 4.601033 | 0.991 | PASS |  | measured |
-| `s05-015` | api | pass | 1.061033 | 1.021821 | 0.963 | PASS |  | measured |
-| `s05-016` | api | pass | 4.561522 | 4.619315 | 1.013 | PASS |  | measured |
-| `s05-017` | api | pass | 0.660671 | 0.662456 | 1.003 | PASS |  | measured |
-| `s05-018` | api | pass | 0.633684 | 0.656588 | 1.036 | PASS |  | measured |
-| `s05-019` | api | pass | 1.24586 | 1.207024 | 0.969 | PASS |  | measured |
-| `s06-001` | api,cli,client | pass | 0.67605 | 0.691305 | 1.023 | PASS |  | measured |
+| `s04-004` | api,cli | pass | 0.689263 | 0.716859 | 1.04 | PASS |  | measured |
+| `s04-005` | api | pass | 0.683226 | 0.660651 | 0.967 | PASS |  | measured |
+| `s04-006` | api | pass | 0.79435 | 1.285589 | 1.618 | PASS |  | measured |
+| `s04-007` | api | pass | 0.68556 | 0.638298 | 0.931 | PASS |  | measured |
+| `s04-008` | api | pass | 0.718354 | 0.761939 | 1.061 | PASS |  | measured |
+| `s04-009` | api | pass | 0.674172 | 0.648273 | 0.962 | PASS |  | measured |
+| `s04-010` | api | pass | 0.673825 | 0.719745 | 1.068 | PASS |  | measured |
+| `s04-011` | api | pass | 0.637405 | 0.661438 | 1.038 | PASS |  | measured |
+| `s04-012` | api | pass | 0.662738 | 0.688845 | 1.039 | PASS |  | measured |
+| `s04-013` | api | pass | 0.691343 | 0.814653 | 1.178 | PASS |  | measured |
+| `s04-014` | api | pass | 0.836857 | 0.637944 | 0.762 | PASS |  | measured |
+| `s04-015` | api | pass | 1.079658 | 1.092995 | 1.012 | PASS |  | measured |
+| `s04-016` | api,client | pass | 1.117322 | 1.148171 | 1.028 | PASS |  | measured |
+| `s04-017` | api | pass | 1.044832 | 1.0209 | 0.977 | PASS |  | measured |
+| `s04-018` | api | pass | 1.479033 | 1.241508 | 0.839 | PASS |  | measured |
+| `s04-019` | api | pass | 1.422724 | 1.3796 | 0.97 | PASS |  | measured |
+| `s04-020` | api,cli | pass | 21.252483 | 20.804488 | 0.979 | PASS |  | measured |
+| `s04-021` | api | pass | 2.043221 | 1.697724 | 0.831 | PASS |  | measured |
+| `s05-001` | api | pass | 0.700728 | 0.647417 | 0.924 | PASS |  | measured |
+| `s05-002` | api | pass | 0.85029 | 0.680983 | 0.801 | PASS |  | measured |
+| `s05-003` | api | pass | 0.731522 | 0.777784 | 1.063 | PASS |  | measured |
+| `s05-004` | api | pass | 1.179619 | 1.167886 | 0.99 | PASS |  | measured |
+| `s05-005` | api | pass | 0.858241 | 0.798159 | 0.93 | PASS |  | measured |
+| `s05-006` | api | pass | 0.790829 | 0.749695 | 0.948 | PASS |  | measured |
+| `s05-007` | api | pass | 0.989091 | 0.83639 | 0.846 | PASS |  | measured |
+| `s05-008` | api | pass | 1.73899 | 1.546078 | 0.889 | PASS |  | measured |
+| `s05-009` | api | pass | 2.174876 | 2.015551 | 0.927 | PASS |  | measured |
+| `s05-010` | api | pass | 3.10205 | 1.949394 | 0.628 | PASS |  | measured |
+| `s05-011` | api | pass | 3.062967 | 2.848664 | 0.93 | PASS |  | measured |
+| `s05-012` | api | pass | 3.631343 | 3.441709 | 0.948 | PASS |  | measured |
+| `s05-013` | api | pass | 0.697372 | 0.727511 | 1.043 | PASS |  | measured |
+| `s05-014` | api | pass | 5.036376 | 4.724623 | 0.938 | PASS |  | measured |
+| `s05-015` | api | pass | 1.002695 | 1.028233 | 1.025 | PASS |  | measured |
+| `s05-016` | api | pass | 4.828186 | 4.513921 | 0.935 | PASS |  | measured |
+| `s05-017` | api | pass | 0.663537 | 0.658507 | 0.992 | PASS |  | measured |
+| `s05-018` | api | pass | 0.658677 | 0.674299 | 1.024 | PASS |  | measured |
+| `s05-019` | api | pass | 1.279419 | 1.278548 | 0.999 | PASS |  | measured |
+| `s06-001` | api,cli,client | pass | 0.673774 | 0.697805 | 1.036 | PASS |  | measured |
 | `s06-002` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s06-003` | api | pass | 2.811374 | 3.109428 | 1.106 | PASS |  | measured |
-| `s06-004` | api | pass | 0.644735 | 0.662707 | 1.028 | PASS |  | measured |
+| `s06-003` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s06-004` | api | pass | 0.650492 | 0.678583 | 1.043 | PASS |  | measured |
 | `s06-005` | api | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | sharded: create_collection not supported (profile `timeseries` cannot be sharded in P0; use `columnar`) |
 | `s07-001` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s07-002` | api,cli,client | pass | 0.725633 | 0.754581 | 1.04 | PASS |  | measured |
-| `s07-003` | api,cli,client | pass | 2.781944 | 3.024412 | 1.087 | PASS |  | measured |
-| `s07-004` | api,cli,client | pass | 2.838799 | 3.140374 | 1.106 | PASS |  | measured |
-| `s07-005` | api,client | pass | 2.801736 | 3.680985 | 1.314 | PASS |  | measured |
-| `s07-006` | api,client | pass | 3.178627 | 3.383957 | 1.065 | PASS |  | measured |
+| `s07-002` | api,cli,client | pass | 0.7821 | 0.784339 | 1.003 | PASS |  | measured |
+| `s07-003` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s07-004` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s07-005` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s07-006` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s07-007` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s07-008` | api,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s07-009` | api,client | pass | 0.689763 | 0.875076 | 1.269 | PASS |  | measured |
-| `s07-010` | api,cli | pass | 1.821908 | 2.055821 | 1.128 | PASS |  | measured |
-| `s07-011` | api,cli | pass | 0.783778 | 1.01896 | 1.3 | PASS |  | measured |
-| `s07-012` | api | pass | 0.850617 | 0.773608 | 0.909 | PASS |  | measured |
-| `s08-001` | api,cli | pass | 8.296759 | 8.183425 | 0.986 | PASS |  | measured |
-| `s08-002` | api | pass | 9.646334 | 9.788045 | 1.015 | PASS |  | measured |
-| `s08-003` | api | pass | 7.813189 | 8.360031 | 1.07 | PASS |  | measured |
-| `s08-004` | api,cli | pass | 9.291567 | 9.806708 | 1.055 | PASS |  | measured |
-| `s08-005` | api | pass | 10.643803 | 10.292432 | 0.967 | PASS |  | measured |
-| `s08-006` | api | pass | 9.860357 | 9.968348 | 1.011 | PASS |  | measured |
-| `s08-007` | api | pass | 9.543027 | 10.324494 | 1.082 | PASS |  | measured |
-| `s08-008` | api,cli | pass | 8.649475 | 9.258751 | 1.07 | PASS |  | measured |
-| `s08-009` | api | pass | 11.929813 | 11.672461 | 0.978 | PASS |  | measured |
-| `s08-010` | api | pass | 9.614353 | 9.740174 | 1.013 | PASS |  | measured |
-| `s08-011` | api | pass | 11.36855 | 11.462038 | 1.008 | PASS |  | measured |
-| `s08-012` | api | pass | 10.632278 | 12.064139 | 1.135 | PASS |  | measured |
-| `s08-013` | api | pass | 9.514483 | 9.580989 | 1.007 | PASS |  | measured |
-| `s08-014` | api,cli | pass | 8.960611 | 8.931736 | 0.997 | PASS |  | measured |
-| `s08-015` | api | pass | 9.361338 | 9.683554 | 1.034 | PASS |  | measured |
-| `s08-016` | api | pass | 9.264219 | 9.109861 | 0.983 | PASS |  | measured |
-| `s09-001` | api,cli | pass | 1.825899 | 1.876227 | 1.028 | PASS |  | measured |
-| `s09-002` | api | pass | 1.760654 | 1.796163 | 1.02 | PASS |  | measured |
-| `s09-003` | api,cli | pass | 0.940461 | 0.920168 | 0.978 | PASS |  | measured |
-| `s09-004` | api,cli | pass | 0.773983 | 0.746772 | 0.965 | PASS |  | measured |
-| `s09-005` | api | pass | 1.880444 | 1.941995 | 1.033 | PASS |  | measured |
-| `s09-006` | api | pass | 1.052619 | 0.799349 | 0.759 | PASS |  | measured |
-| `s09-007` | api | pass | 2.080425 | 0.718036 | 0.345 | PASS |  | measured |
-| `s09-008` | api | pass | 1.561201 | 0.824779 | 0.528 | PASS |  | measured |
-| `s09-009` | api | pass | 1.428678 | 0.806192 | 0.564 | PASS |  | measured |
-| `s09-010` | api | pass | 1.231086 | 0.786986 | 0.639 | PASS |  | measured |
-| `s10-001` | api,cli | pass | 1.381859 | 1.164483 | 0.843 | PASS |  | measured |
-| `s10-002` | api | pass | 1.454634 | 0.910158 | 0.626 | PASS |  | measured |
-| `s10-003` | api,cli | pass | 0.909009 | 0.645759 | 0.71 | PASS |  | measured |
-| `s10-004` | api,cli | pass | 1.423247 | 1.172539 | 0.824 | PASS |  | measured |
+| `s07-009` | api,client | pass | 0.656256 | 0.696394 | 1.061 | PASS |  | measured |
+| `s07-010` | api,cli | pass | 1.877641 | 1.832593 | 0.976 | PASS |  | measured |
+| `s07-011` | api,cli | pass | 0.791942 | 0.780535 | 0.986 | PASS |  | measured |
+| `s07-012` | api | pass | 0.937891 | 0.75677 | 0.807 | PASS |  | measured |
+| `s08-001` | api,cli | pass | 8.882465 | 8.090496 | 0.911 | PASS |  | measured |
+| `s08-002` | api | pass | 10.094963 | 16.280918 | 1.613 | PASS |  | measured |
+| `s08-003` | api | pass | 8.418304 | 8.143667 | 0.967 | PASS |  | measured |
+| `s08-004` | api,cli | pass | 9.303163 | 10.219629 | 1.099 | PASS |  | measured |
+| `s08-005` | api | pass | 10.593069 | 10.010846 | 0.945 | PASS |  | measured |
+| `s08-006` | api | pass | 10.618806 | 16.792891 | 1.581 | PASS |  | measured |
+| `s08-007` | api | pass | 10.543137 | 9.904013 | 0.939 | PASS |  | measured |
+| `s08-008` | api,cli | pass | 9.337159 | 8.926993 | 0.956 | PASS |  | measured |
+| `s08-009` | api | pass | 12.260975 | 19.848061 | 1.619 | PASS |  | measured |
+| `s08-010` | api | pass | 10.202454 | 9.744708 | 0.955 | PASS |  | measured |
+| `s08-011` | api | pass | 12.726302 | 18.161986 | 1.427 | PASS |  | measured |
+| `s08-012` | api | pass | 10.871182 | 12.437889 | 1.144 | PASS |  | measured |
+| `s08-013` | api | pass | 11.274021 | 9.86612 | 0.875 | PASS |  | measured |
+| `s08-014` | api,cli | pass | 9.421826 | 9.20852 | 0.977 | PASS |  | measured |
+| `s08-015` | api | pass | 9.950038 | 16.153096 | 1.623 | PASS |  | measured |
+| `s08-016` | api | pass | 9.514104 | 9.468145 | 0.995 | PASS |  | measured |
+| `s09-001` | api,cli | pass | 1.983528 | 1.833752 | 0.924 | PASS |  | measured |
+| `s09-002` | api | pass | 2.141409 | 1.75684 | 0.82 | PASS |  | measured |
+| `s09-003` | api,cli | pass | 1.024925 | 0.960729 | 0.937 | PASS |  | measured |
+| `s09-004` | api,cli | pass | 0.807406 | 0.687033 | 0.851 | PASS |  | measured |
+| `s09-005` | api | pass | 1.920008 | 1.924283 | 1.002 | PASS |  | measured |
+| `s09-006` | api | pass | 0.787111 | 0.824069 | 1.047 | PASS |  | measured |
+| `s09-007` | api | pass | 0.757846 | 0.780547 | 1.03 | PASS |  | measured |
+| `s09-008` | api | pass | 0.671074 | 0.726027 | 1.082 | PASS |  | measured |
+| `s09-009` | api | pass | 0.783568 | 0.852491 | 1.088 | PASS |  | measured |
+| `s09-010` | api | pass | 0.744148 | 0.809114 | 1.087 | PASS |  | measured |
+| `s10-001` | api,cli | pass | 1.465468 | 1.306888 | 0.892 | PASS |  | measured |
+| `s10-002` | api | pass | 0.837235 | 0.963943 | 1.151 | PASS |  | measured |
+| `s10-003` | api,cli | pass | 0.611033 | 0.63417 | 1.038 | PASS |  | measured |
+| `s10-004` | api,cli | pass | 1.269285 | 1.214651 | 0.957 | PASS |  | measured |
 | `s10-005` | api,cli,client | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s10-006` | api | pass | 0.773274 | 1.164996 | 1.507 | PASS |  | measured |
-| `s10-007` | api,cli | pass | 0.672329 | 0.546437 | 0.813 | PASS |  | measured |
+| `s10-006` | api | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
+| `s10-007` | api,cli | pass | 0.653104 | 0.5579 | 0.854 | PASS |  | measured |
 | `s10-008` | api,cli | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
 | `s10-009` | api,cli | pass | not measured | not measured | n/a | N/A | T19d | the operation is covered by the frozen 500-row parity harness; no separate 1M/100M timing exists |
-| `s10-010` | api,cli | pass | 0.692295 | 0.643539 | 0.93 | PASS |  | measured |
-| `s10-011` | api,cli | pass | 0.62831 | 0.64656 | 1.029 | PASS |  | measured |
-| `s10-012` | api,cli | pass | 1.008844 | 0.960462 | 0.952 | PASS |  | measured |
-| `s11-001` | api,cli | pass | 0.482944 | 0.471645 | 0.977 | PASS |  | measured |
-| `s11-002` | api | pass | 1.374022 | 1.355846 | 0.987 | PASS |  | measured |
-| `s11-003` | api,cli | pass | 0.54876 | 0.73124 | 1.333 | PASS |  | measured |
-| `s11-004` | api,cli | pass | 0.493536 | 0.499582 | 1.012 | PASS |  | measured |
-| `s11-005` | api | pass | 4.780162 | 4.833296 | 1.011 | PASS |  | measured |
-| `s11-006` | api,cli | pass | 0.509527 | 0.508227 | 0.997 | PASS |  | measured |
-| `s11-007` | api,cli | pass | 0.539223 | 0.519826 | 0.964 | PASS |  | measured |
-| `s11-008` | api,cli | pass | 0.600169 | 0.482962 | 0.805 | PASS |  | measured |
-| `s11-009` | api | pass | 0.558576 | 0.497071 | 0.89 | PASS |  | measured |
-| `s11-010` | api | pass | 0.568857 | 0.556582 | 0.978 | PASS |  | measured |
-| `s11-011` | api | pass | 0.538138 | 0.5149 | 0.957 | PASS |  | measured |
-| `s11-012` | api | pass | 0.496597 | 0.486793 | 0.98 | PASS |  | measured |
-| `s11-013` | api,cli | pass | 0.553732 | 0.562135 | 1.015 | PASS |  | measured |
-| `s11-014` | api | pass | 0.526195 | 0.515732 | 0.98 | PASS |  | measured |
-| `s12-001` | api,cli | pass | 0.553946 | 0.554583 | 1.001 | PASS |  | measured |
-| `s12-002` | api,cli | pass | 0.554847 | 0.51675 | 0.931 | PASS |  | measured |
-| `s12-003` | api,cli | pass | 3.491226 | 3.598329 | 1.031 | PASS |  | measured |
-| `s12-004` | api | pass | 0.702383 | 0.645639 | 0.919 | PASS |  | measured |
-| `s12-005` | api | pass | 0.628001 | 0.600272 | 0.956 | PASS |  | measured |
-| `s12-006` | api,cli | pass | 0.603524 | 0.545565 | 0.904 | PASS |  | measured |
-| `s12-007` | api,cli | pass | 0.538084 | 0.520943 | 0.968 | PASS |  | measured |
-| `s12-008` | api | pass | 1.641073 | 1.649699 | 1.005 | PASS |  | measured |
-| `s12-009` | api | pass | 1.465642 | 1.553291 | 1.06 | PASS |  | measured |
-| `s12-010` | api | pass | 0.734933 | 0.748263 | 1.018 | PASS |  | measured |
+| `s10-010` | api,cli | pass | 0.583035 | 0.628268 | 1.078 | PASS |  | measured |
+| `s10-011` | api,cli | pass | 0.585161 | 0.644481 | 1.101 | PASS |  | measured |
+| `s10-012` | api,cli | pass | 0.811601 | 1.019911 | 1.257 | PASS |  | measured |
+| `s11-001` | api,cli | pass | 0.480449 | 0.468263 | 0.975 | PASS |  | measured |
+| `s11-002` | api | pass | 1.452107 | 1.655475 | 1.14 | PASS |  | measured |
+| `s11-003` | api,cli | pass | 0.593632 | 0.558125 | 0.94 | PASS |  | measured |
+| `s11-004` | api,cli | pass | 0.553167 | 0.521047 | 0.942 | PASS |  | measured |
+| `s11-005` | api | pass | 4.884802 | 4.958721 | 1.015 | PASS |  | measured |
+| `s11-006` | api,cli | pass | 0.661962 | 0.538758 | 0.814 | PASS |  | measured |
+| `s11-007` | api,cli | pass | 0.638056 | 0.781491 | 1.225 | PASS |  | measured |
+| `s11-008` | api,cli | pass | 0.485887 | 0.737542 | 1.518 | PASS |  | measured |
+| `s11-009` | api | pass | 0.479048 | 0.745962 | 1.557 | PASS |  | measured |
+| `s11-010` | api | pass | 0.61255 | 0.832058 | 1.358 | PASS |  | measured |
+| `s11-011` | api | pass | 0.521952 | 0.751304 | 1.439 | PASS |  | measured |
+| `s11-012` | api | pass | 0.501671 | 0.742663 | 1.48 | PASS |  | measured |
+| `s11-013` | api,cli | pass | 0.564157 | 0.842036 | 1.493 | PASS |  | measured |
+| `s11-014` | api | pass | 0.532897 | 0.748631 | 1.405 | PASS |  | measured |
+| `s12-001` | api,cli | pass | 0.55883 | 0.815192 | 1.459 | PASS |  | measured |
+| `s12-002` | api,cli | pass | 0.581495 | 0.751899 | 1.293 | PASS |  | measured |
+| `s12-003` | api,cli | pass | 3.4003 | 4.586392 | 1.349 | PASS |  | measured |
+| `s12-004` | api | pass | 0.609105 | 0.934053 | 1.533 | PASS |  | measured |
+| `s12-005` | api | pass | 0.743564 | 0.957591 | 1.288 | PASS |  | measured |
+| `s12-006` | api,cli | pass | 0.546327 | 0.818813 | 1.499 | PASS |  | measured |
+| `s12-007` | api,cli | pass | 0.508211 | 0.750296 | 1.476 | PASS |  | measured |
+| `s12-008` | api | pass | 1.565637 | 1.884124 | 1.203 | PASS |  | measured |
+| `s12-009` | api | pass | 1.546184 | 1.75822 | 1.137 | PASS |  | measured |
+| `s12-010` | api | pass | 0.803817 | 0.894956 | 1.113 | PASS |  | measured |
 | `s12-011` | api | pass | 789 | 652785 | 827.357 | FAIL | T19d | ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
 | `s12-012` | api | pass | 789 | 652785 | 827.357 | FAIL | T19d | ratio 827.357x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `s13-001` | wire | pass | 0.878637 | 0.785096 | 0.894 | PASS |  | measured |
-| `s13-002` | wire | pass | 2.2426 | 2.178714 | 0.972 | PASS |  | measured |
-| `s13-003` | wire | pass | 0.611418 | 0.592494 | 0.969 | PASS |  | measured |
-| `s13-004` | wire | pass | 1.444182 | 1.285926 | 0.89 | PASS |  | measured |
-| `s13-005` | wire | pass | 0.89477 | 0.795944 | 0.89 | PASS |  | measured |
-| `s13-006` | wire | pass | 1.197244 | 1.218735 | 1.018 | PASS |  | measured |
-| `s13-007` | wire | pass | 0.139779 | 0.141216 | 1.01 | PASS |  | measured |
-| `s13-008` | wire | pass | 0.204324 | 0.20039 | 0.981 | PASS |  | measured |
+| `s13-001` | wire | pass | 0.721617 | 1.204013 | 1.668 | PASS |  | measured |
+| `s13-002` | wire | pass | 2.060824 | 2.448452 | 1.188 | PASS |  | measured |
+| `s13-003` | wire | pass | 0.613928 | 0.675392 | 1.1 | PASS |  | measured |
+| `s13-004` | wire | pass | 1.440278 | 1.564762 | 1.086 | PASS |  | measured |
+| `s13-005` | wire | pass | 0.836523 | 0.757664 | 0.906 | PASS |  | measured |
+| `s13-006` | wire | pass | 1.218938 | 1.248995 | 1.025 | PASS |  | measured |
+| `s13-007` | wire | pass | 0.153175 | 0.157854 | 1.031 | PASS |  | measured |
+| `s13-008` | wire | pass | 0.244291 | 0.228115 | 0.934 | PASS |  | measured |
 | `s13-009` | wire | unsupported-by-design | not measured | not measured | n/a | N/A | T10 | sharded: commitTransaction is not supported (cross-shard wire transactions are not supported) |
-| `s14-001` | http,gui | pass | 0.508812 | 0.511161 | 1.005 | PASS |  | measured |
-| `s14-002` | http,gui | pass | 1.432781 | 1.326228 | 0.926 | PASS |  | measured |
-| `s14-003` | http,gui | pass | 1.310713 | 1.238269 | 0.945 | PASS |  | measured |
-| `s14-004` | http,gui | pass | 1.546433 | 1.19225 | 0.771 | PASS |  | measured |
+| `s14-001` | http,gui | pass | 0.496055 | 0.519742 | 1.048 | PASS |  | measured |
+| `s14-002` | http,gui | pass | 1.378135 | 1.765468 | 1.281 | PASS |  | measured |
+| `s14-003` | http,gui | pass | 1.259825 | 1.595617 | 1.267 | PASS |  | measured |
+| `s14-004` | http,gui | pass | 1.216138 | 1.539507 | 1.266 | PASS |  | measured |
 | `s14-005` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
-| `s14-006` | http,gui | pass | 1.112491 | 1.010915 | 0.909 | PASS |  | measured |
-| `s14-007` | http,gui | pass | 1.203764 | 1.108408 | 0.921 | PASS |  | measured |
-| `s14-008` | http,gui | pass | 1.554175 | 1.158342 | 0.745 | PASS |  | measured |
-| `s14-009` | http,gui | pass | 1.121827 | 1.1206 | 0.999 | PASS |  | measured |
-| `s14-010` | http,gui | pass | 1.283773 | 1.238621 | 0.965 | PASS |  | measured |
-| `s14-011` | http,gui | pass | 1.258963 | 1.183986 | 0.94 | PASS |  | measured |
-| `s14-012` | http,gui | pass | 1.133158 | 1.139611 | 1.006 | PASS |  | measured |
-| `s14-013` | http,gui | pass | 1.107823 | 1.062116 | 0.959 | PASS |  | measured |
-| `s14-014` | http,gui | pass | 1.069654 | 1.022012 | 0.955 | PASS |  | measured |
-| `s14-015` | http,gui | pass | 5.193725 | 4.76435 | 0.917 | PASS |  | measured |
-| `s14-016` | http,gui | pass | 0.776091 | 0.496973 | 0.64 | PASS |  | measured |
+| `s14-006` | http,gui | pass | 1.043742 | 1.259101 | 1.206 | PASS |  | measured |
+| `s14-007` | http,gui | pass | 1.127479 | 1.355159 | 1.202 | PASS |  | measured |
+| `s14-008` | http,gui | pass | 1.21428 | 1.536519 | 1.265 | PASS |  | measured |
+| `s14-009` | http,gui | pass | 1.185137 | 1.192835 | 1.006 | PASS |  | measured |
+| `s14-010` | http,gui | pass | 1.238398 | 1.407926 | 1.137 | PASS |  | measured |
+| `s14-011` | http,gui | pass | 1.169165 | 1.511433 | 1.293 | PASS |  | measured |
+| `s14-012` | http,gui | pass | 1.168091 | 1.229393 | 1.052 | PASS |  | measured |
+| `s14-013` | http,gui | pass | 1.069905 | 1.137573 | 1.063 | PASS |  | measured |
+| `s14-014` | http,gui | pass | 1.079093 | 1.111754 | 1.03 | PASS |  | measured |
+| `s14-015` | http,gui | pass | 4.890861 | 5.017405 | 1.026 | PASS |  | measured |
+| `s14-016` | http,gui | pass | 0.507997 | 0.508927 | 1.002 | PASS |  | measured |
 | `s14-017` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-018` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-019` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-020` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
-| `s14-021` | http,gui | pass | 1.24989 | 1.238851 | 0.991 | PASS |  | measured |
-| `s14-022` | http,gui | pass | 1.856926 | 1.636114 | 0.881 | PASS |  | measured |
+| `s14-021` | http,gui | pass | 1.243428 | 1.295435 | 1.042 | PASS |  | measured |
+| `s14-022` | http,gui | pass | 1.526927 | 1.816081 | 1.189 | PASS |  | measured |
 | `s14-023` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-024` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-025` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-026` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-027` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
 | `s14-028` | http,gui | pass | not measured | not measured | n/a | N/A | T19d | the GUI/HTTP row is exercised through its API operation; no separate HTTP transport timing was taken for this row |
-| `s14-029` | http,gui | pass | 1.174803 | 1.119907 | 0.953 | PASS |  | measured |
-| `s14-030` | http,gui | pass | 1.159984 | 1.139287 | 0.982 | PASS |  | measured |
+| `s14-029` | http,gui | pass | 1.208241 | 1.229793 | 1.018 | PASS |  | measured |
+| `s14-030` | http,gui | pass | 1.087767 | 1.194411 | 1.098 | PASS |  | measured |
 | `s15-001` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s15-002` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s15-003` | regression | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
@@ -537,9 +557,9 @@ Build commit `9f152d3a59ab19d7be9cda57b98e01085a997a5f` daemon sha256 `22a9e7491
 | `s17-002` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-003` | performance | pass | 2798.415505 | 117.764 | 0.042 | PASS |  | measured |
 | `s17-004` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-005` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
-| `s17-006` | performance | pass | 2595.301 | 35.301 | 0.014 | PASS |  | measured |
-| `s17-007` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
+| `s17-005` | performance | pass | 594.709 | 795.901 | 1.338 | PASS |  | measured |
+| `s17-006` | performance | pass | 2595.301 | 6.392 | 0.002 | PASS |  | measured |
+| `s17-007` | performance | pass | 1571.534 | 246370.49 | 156.771 | FAIL | T19d | ratio 156.771x exceeds the 3.00x budget; sharded scaling is owned by T19d |
 | `s17-008` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-009` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
 | `s17-010` | performance | pass | not measured | not measured | n/a | N/A | T19d | this is a suite/test row; it has no single 1M/100M operation to time |
@@ -552,31 +572,31 @@ Build commit `9f152d3a59ab19d7be9cda57b98e01085a997a5f` daemon sha256 `22a9e7491
 | `x-cli-inspect` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
 | `x-cli-restore` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
 | `x-cli-verify` | cli | pass | not measured | not measured | n/a | N/A | T19d | the CLI command is a whole-root filesystem operation, so it needs a disposable write restore rather than a read-only fixture timing |
-| `x-cypher-allshortestpaths` | cypher | pass | 1.508749 | 1.333593 | 0.884 | PASS |  | measured |
-| `x-cypher-call` | cypher | pass | 1.274019 | 1.409699 | 1.106 | PASS |  | measured |
-| `x-cypher-distinct` | cypher | pass | 1.142331 | 1.153936 | 1.01 | PASS |  | measured |
-| `x-cypher-gds-connectedcomponents-stream` | cypher | pass | 1.236187 | 1.357569 | 1.098 | PASS |  | measured |
-| `x-cypher-gds-degree-stream` | cypher | pass | 1.226498 | 1.303826 | 1.063 | PASS |  | measured |
-| `x-cypher-gds-degreedistribution-stream` | cypher | pass | 1.245464 | 1.152517 | 0.925 | PASS |  | measured |
-| `x-cypher-gds-kcore-stream` | cypher | pass | 1.231484 | 1.268052 | 1.03 | PASS |  | measured |
-| `x-cypher-gds-labelpropagation-stream` | cypher | pass | 1.231409 | 1.26538 | 1.028 | PASS |  | measured |
-| `x-cypher-gds-nodesimilarity-stream` | cypher | pass | 1.1693 | 1.281269 | 1.096 | PASS |  | measured |
-| `x-cypher-gds-pagerank-stream` | cypher | pass | 1.253716 | 1.291164 | 1.03 | PASS |  | measured |
-| `x-cypher-limit` | cypher | pass | 1.141736 | 1.176893 | 1.031 | PASS |  | measured |
-| `x-cypher-match` | cypher | pass | 1.13841 | 1.298811 | 1.141 | PASS |  | measured |
-| `x-cypher-optional-match` | cypher | pass | 1.791703 | 1.802116 | 1.006 | PASS |  | measured |
-| `x-cypher-order-by` | cypher | pass | 1.292347 | 1.358548 | 1.051 | PASS |  | measured |
-| `x-cypher-return` | cypher | pass | 1.159161 | 1.228087 | 1.059 | PASS |  | measured |
-| `x-cypher-shortestpath` | cypher | pass | 1.356953 | 1.23503 | 0.91 | PASS |  | measured |
-| `x-cypher-skip` | cypher | pass | 1.151827 | 1.130786 | 0.982 | PASS |  | measured |
-| `x-cypher-unwind` | cypher | pass | 1.016811 | 0.974758 | 0.959 | PASS |  | measured |
-| `x-cypher-where` | cypher | pass | 1.223392 | 1.22124 | 0.998 | PASS |  | measured |
-| `x-cypher-with` | cypher | pass | 1.214505 | 1.203582 | 0.991 | PASS |  | measured |
-| `x-sql-delete` | sql | pass | 2.048104 | 3.630704 | 1.773 | PASS |  | measured |
-| `x-sql-explain` | sql | pass | 0.938287 | 0.960721 | 1.024 | PASS |  | measured |
-| `x-sql-insert` | sql | pass | 1.436815 | 2.141807 | 1.491 | PASS |  | measured |
-| `x-sql-select` | sql | pass | 1.002358 | 16.434018 | 16.395 | FAIL | T19d | ratio 16.395x exceeds the 3.00x budget; sharded scaling is owned by T19d |
-| `x-sql-update` | sql | pass | 1.899858 | 2.40498 | 1.266 | PASS |  | measured |
+| `x-cypher-allshortestpaths` | cypher | pass | 1.343938 | 1.277473 | 0.951 | PASS |  | measured |
+| `x-cypher-call` | cypher | pass | 1.553365 | 1.605902 | 1.034 | PASS |  | measured |
+| `x-cypher-distinct` | cypher | pass | 1.453974 | 1.466043 | 1.008 | PASS |  | measured |
+| `x-cypher-gds-connectedcomponents-stream` | cypher | pass | 1.437485 | 1.643864 | 1.144 | PASS |  | measured |
+| `x-cypher-gds-degree-stream` | cypher | pass | 1.219107 | 1.22216 | 1.003 | PASS |  | measured |
+| `x-cypher-gds-degreedistribution-stream` | cypher | pass | 1.14602 | 1.147355 | 1.001 | PASS |  | measured |
+| `x-cypher-gds-kcore-stream` | cypher | pass | 1.263728 | 1.236782 | 0.979 | PASS |  | measured |
+| `x-cypher-gds-labelpropagation-stream` | cypher | pass | 1.302352 | 1.377293 | 1.058 | PASS |  | measured |
+| `x-cypher-gds-nodesimilarity-stream` | cypher | pass | 1.168314 | 1.550949 | 1.328 | PASS |  | measured |
+| `x-cypher-gds-pagerank-stream` | cypher | pass | 1.220006 | 1.591626 | 1.305 | PASS |  | measured |
+| `x-cypher-limit` | cypher | pass | 1.124754 | 1.475546 | 1.312 | PASS |  | measured |
+| `x-cypher-match` | cypher | pass | 1.136889 | 1.197522 | 1.053 | PASS |  | measured |
+| `x-cypher-optional-match` | cypher | pass | 1.736089 | 1.739913 | 1.002 | PASS |  | measured |
+| `x-cypher-order-by` | cypher | pass | 1.11976 | 1.256599 | 1.122 | PASS |  | measured |
+| `x-cypher-return` | cypher | pass | 1.255959 | 1.136399 | 0.905 | PASS |  | measured |
+| `x-cypher-shortestpath` | cypher | pass | 1.241315 | 1.659503 | 1.337 | PASS |  | measured |
+| `x-cypher-skip` | cypher | pass | 1.171535 | 1.156142 | 0.987 | PASS |  | measured |
+| `x-cypher-unwind` | cypher | pass | 1.018013 | 1.033275 | 1.015 | PASS |  | measured |
+| `x-cypher-where` | cypher | pass | 1.229235 | 1.234167 | 1.004 | PASS |  | measured |
+| `x-cypher-with` | cypher | pass | 1.21551 | 1.233533 | 1.015 | PASS |  | measured |
+| `x-sql-delete` | sql | pass | 4.969822 | 6.374576 | 1.283 | PASS |  | measured |
+| `x-sql-explain` | sql | pass | 0.921299 | 0.997691 | 1.083 | PASS |  | measured |
+| `x-sql-insert` | sql | pass | 1.856384 | 1.558819 | 0.84 | PASS |  | measured |
+| `x-sql-select` | sql | pass | 1.088707 | 1.194941 | 1.098 | PASS |  | measured |
+| `x-sql-update` | sql | pass | 1.840942 | 1.808428 | 0.982 | PASS |  | measured |
 | `x-vault-create-collection` | vault | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | vault is excluded by the 2026-12-06 decision; no sharded vault timing exists |
 | `x-vault-delete` | vault | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | vault is excluded by the 2026-12-06 decision; no sharded vault timing exists |
 | `x-vault-find` | vault | unsupported-by-design | not measured | not measured | n/a | N/A | T5 | vault is excluded by the 2026-12-06 decision; no sharded vault timing exists |

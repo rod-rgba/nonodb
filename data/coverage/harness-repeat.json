@@ -1,8 +1,8 @@
 {
   "artifact": "data/coverage/harness-repeat.json",
   "compared_rows": 257,
-  "run_a": "data/coverage/after-harness-a.json",
-  "run_b": "data/coverage/after-harness-b.json",
+  "run_a": "data/coverage/after-a.json",
+  "run_b": "data/coverage/after-b.json",
   "class_counts_a": {
     "pass": 245,
     "unsupported-by-design": 12
@@ -13,6 +13,6 @@
   },
   "changed_ids": [],
   "flaky_classification": 0,
-  "generated_at": "2026-12-09T01:22:16.523209+00:00",
-  "method": "each raw harness run was merged with the same suites.json and passed through matrix.py; row class compared by id"
+  "generated_at": "2026-12-09T07:25:40.004605+00:00",
+  "method": "two independent harness runs + two suites runs merged and classified by matrix.py; row class compared by id"
 }
