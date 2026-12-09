@@ -398,3 +398,18 @@ All **29** measured scan rows. These are never folded into lane 1.
 | `x-vault-insert` | not_measured_reason | declined | vault profile is out of scope for the sharded path (T5); no sharded timing |
 | `x-vault-ttl` | not_measured_reason | declined | vault profile is out of scope for the sharded path (T5); no sharded timing |
 | `x-vault-update` | not_measured_reason | declined | vault profile is out of scope for the sharded path (T5); no sharded timing |
+
+## Coverage of the previously missing rows and paired probe
+
+- All 257 enumerated rows are present in the status table above; none is blank. The previously missing read/write set is covered by either `measured`, `not_compared` or a named `not_measured_reason`; the report does not claim a measurement for rows that only have a reason.
+- **Paired probe (scoped):** same frozen release daemon `053ec7ca…`. **Checked 69** supported Appendix-B golden rows; result **pass, drift=[]**. **Excluded 5** rows that end in a typed unsupported error on sharded:
+  - `s02-008` — `sharded: watch not supported (no_global_sequence)`
+  - `s02-005` — no longer excluded: on the frozen release daemon it passes cursor-aggregate parity; the earlier failure was the stale `target/debug` daemon.
+  - `s03-004` — `sharded: $lookup not supported (stage is not mergeable across shards)`
+  - `s03-005` — `sharded: create_collection not supported (profile \`timeseries\` cannot be sharded in P0; use \`columnar\`)`
+  - `s06-005` — same typed error as `s03-005`
+  - `s13-009` — `sharded: commitTransaction is not supported (cross-shard wire transactions are not supported)`
+- Cursor aggregate note: `s02-005` **passed parity** on the frozen release daemon and is part of the 69 checked rows; the earlier blocker was the stale `target/debug` binary, not the measurement build.
+- The 5 excluded rows are **not counted as checked**, are not folded into pass, and are not measured rows.
+- 31 s15/s16/s17 suite rows remain pending in the 500-row harness; they are outside this probe's checked/excluded pair and are not claimed.
+- `SHA256SUMS` verifies after the contract artifacts are added.
