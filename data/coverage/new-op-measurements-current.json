@@ -1,7 +1,7 @@
 {
   "artifact": "data/coverage/new-op-measurements-current.json",
   "build": {
-    "commit": "445ad1b42a23e8b01c78372f87cf1a794688299a",
+    "commit": "3b873d0a15c5361a32ef319969afd7c9bee2001d",
     "daemon_sha256": "fb96235c4594b3904602ec220324620b40a21b99450ae4fc0fb76458bab6d7e9"
   },
   "shape": {
@@ -13,13 +13,13 @@
       "id": "s01-009",
       "name": "batch",
       "1m": {
-        "ms": 1.01564,
+        "ms": 0.942634,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.509875,
+        "ms": 1.265572,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -29,13 +29,13 @@
       "id": "s01-010",
       "name": "write_batch",
       "1m": {
-        "ms": 1.645399,
+        "ms": 1.831353,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.690143,
+        "ms": 1.737193,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -45,13 +45,13 @@
       "id": "s02-003",
       "name": "explain",
       "1m": {
-        "ms": 0.656025,
+        "ms": 0.752799,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.755368,
+        "ms": 0.851102,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -61,13 +61,13 @@
       "id": "s02-005",
       "name": "cursor_aggregate",
       "1m": {
-        "ms": 0.659967,
+        "ms": 0.766779,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.746783,
+        "ms": 0.773826,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -77,13 +77,13 @@
       "id": "s03-002",
       "name": "sql",
       "1m": {
-        "ms": 1.055322,
+        "ms": 1.279579,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 17.775381,
+        "ms": 19.125442,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -93,13 +93,13 @@
       "id": "s03-003",
       "name": "explain_sql",
       "1m": {
-        "ms": 0.841012,
+        "ms": 0.884829,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.950205,
+        "ms": 1.063421,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -109,13 +109,13 @@
       "id": "s04-005",
       "name": "create_text_index",
       "1m": {
-        "ms": 0.677823,
+        "ms": 0.751515,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.6703,
+        "ms": 0.678634,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -125,13 +125,13 @@
       "id": "s04-006",
       "name": "drop_text_index",
       "1m": {
-        "ms": 0.705276,
+        "ms": 0.699604,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.669958,
+        "ms": 0.831049,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -141,13 +141,13 @@
       "id": "s04-007",
       "name": "list_text_indexes",
       "1m": {
-        "ms": 0.661075,
+        "ms": 0.703642,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.645686,
+        "ms": 0.635489,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -157,13 +157,13 @@
       "id": "s04-009",
       "name": "create_fuzzy_index",
       "1m": {
-        "ms": 0.652426,
+        "ms": 0.705,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.65612,
+        "ms": 0.761774,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -173,13 +173,13 @@
       "id": "s04-010",
       "name": "drop_fuzzy_index",
       "1m": {
-        "ms": 0.690225,
+        "ms": 0.816798,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.688163,
+        "ms": 0.681216,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -189,13 +189,13 @@
       "id": "s04-011",
       "name": "list_fuzzy_indexes",
       "1m": {
-        "ms": 0.634409,
+        "ms": 0.714814,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.629968,
+        "ms": 0.729857,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -205,13 +205,13 @@
       "id": "s04-012",
       "name": "create_vector_index",
       "1m": {
-        "ms": 0.665571,
+        "ms": 0.64341,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.630206,
+        "ms": 0.774567,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -221,13 +221,13 @@
       "id": "s04-013",
       "name": "drop_vector_index",
       "1m": {
-        "ms": 0.691258,
+        "ms": 0.683914,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.67188,
+        "ms": 0.727846,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -237,13 +237,13 @@
       "id": "s04-014",
       "name": "list_vector_indexes",
       "1m": {
-        "ms": 0.66933,
+        "ms": 0.792585,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.762986,
+        "ms": 0.629203,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -253,13 +253,13 @@
       "id": "s04-015",
       "name": "vector_search",
       "1m": {
-        "ms": 1.057316,
+        "ms": 1.078441,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.051067,
+        "ms": 1.350509,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -269,13 +269,13 @@
       "id": "s04-016",
       "name": "search",
       "1m": {
-        "ms": 1.134243,
+        "ms": 1.112714,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.45876,
+        "ms": 1.160686,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -285,13 +285,13 @@
       "id": "s04-017",
       "name": "search_all",
       "1m": {
-        "ms": 1.029287,
+        "ms": 1.138881,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.057799,
+        "ms": 1.320791,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -301,13 +301,13 @@
       "id": "s04-018",
       "name": "fuzzy",
       "1m": {
-        "ms": 1.395204,
+        "ms": 1.275076,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.552786,
+        "ms": 1.634632,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -317,13 +317,13 @@
       "id": "s04-019",
       "name": "hybrid_search",
       "1m": {
-        "ms": 1.352259,
+        "ms": 1.371703,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.660383,
+        "ms": 1.65337,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -333,13 +333,13 @@
       "id": "s04-020",
       "name": "reindex",
       "1m": {
-        "ms": 22.274883,
+        "ms": 22.418649,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 21.127462,
+        "ms": 22.865047,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -349,13 +349,13 @@
       "id": "s04-021",
       "name": "unique index",
       "1m": {
-        "ms": 1.840101,
+        "ms": 2.29475,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.748823,
+        "ms": 1.782868,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -365,13 +365,13 @@
       "id": "s05-001",
       "name": "get_graph",
       "1m": {
-        "ms": 0.836304,
+        "ms": 0.689735,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.706344,
+        "ms": 0.763482,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -381,13 +381,13 @@
       "id": "s05-002",
       "name": "traverse",
       "1m": {
-        "ms": 0.877648,
+        "ms": 0.759279,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.804289,
+        "ms": 0.743664,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -397,13 +397,13 @@
       "id": "s05-003",
       "name": "shortest_path",
       "1m": {
-        "ms": 0.798828,
+        "ms": 0.82038,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.708341,
+        "ms": 0.922227,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -413,13 +413,13 @@
       "id": "s05-004",
       "name": "cypher",
       "1m": {
-        "ms": 1.647963,
+        "ms": 1.344336,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.267442,
+        "ms": 1.529335,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -429,13 +429,13 @@
       "id": "s05-005",
       "name": "all_shortest_paths",
       "1m": {
-        "ms": 0.76159,
+        "ms": 0.723172,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.744967,
+        "ms": 0.713399,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -445,13 +445,13 @@
       "id": "s05-006",
       "name": "graph_match",
       "1m": {
-        "ms": 0.744024,
+        "ms": 0.929585,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.699314,
+        "ms": 0.775311,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -461,13 +461,13 @@
       "id": "s05-007",
       "name": "graph_algorithm",
       "1m": {
-        "ms": 0.831826,
+        "ms": 0.864673,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.835365,
+        "ms": 0.905163,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -477,13 +477,13 @@
       "id": "s05-008",
       "name": "start_graph_job",
       "1m": {
-        "ms": 1.513966,
+        "ms": 1.753764,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.604289,
+        "ms": 1.603709,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -493,13 +493,13 @@
       "id": "s05-009",
       "name": "graph_job_status",
       "1m": {
-        "ms": 2.073159,
+        "ms": 2.150575,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 2.062,
+        "ms": 2.1873,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -509,13 +509,13 @@
       "id": "s05-010",
       "name": "graph_job_result",
       "1m": {
-        "ms": 2.46996,
+        "ms": 2.56566,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 2.090965,
+        "ms": 2.416897,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -525,13 +525,13 @@
       "id": "s05-011",
       "name": "cancel_graph_job",
       "1m": {
-        "ms": 2.963419,
+        "ms": 2.70842,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 2.843768,
+        "ms": 3.475994,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -541,13 +541,13 @@
       "id": "s05-012",
       "name": "export_graph_job",
       "1m": {
-        "ms": 3.403478,
+        "ms": 3.828303,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 3.572051,
+        "ms": 4.422302,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -557,13 +557,13 @@
       "id": "s05-013",
       "name": "neighbors",
       "1m": {
-        "ms": 0.690524,
+        "ms": 0.774424,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.78834,
+        "ms": 1.129924,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -573,13 +573,13 @@
       "id": "s05-014",
       "name": "set_graph",
       "1m": {
-        "ms": 4.636959,
+        "ms": 4.881717,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 4.4847,
+        "ms": 6.842505,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -589,13 +589,13 @@
       "id": "s05-015",
       "name": "drop_graph",
       "1m": {
-        "ms": 1.055932,
+        "ms": 0.999755,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.061773,
+        "ms": 2.443629,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -605,13 +605,13 @@
       "id": "s05-016",
       "name": "reindex_graph",
       "1m": {
-        "ms": 4.638957,
+        "ms": 4.6944,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 4.502942,
+        "ms": 5.654383,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -621,13 +621,13 @@
       "id": "s05-017",
       "name": "graph_rebuild_status",
       "1m": {
-        "ms": 0.669677,
+        "ms": 0.655523,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.698063,
+        "ms": 0.823061,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -637,13 +637,13 @@
       "id": "s05-018",
       "name": "cancel_graph_rebuild",
       "1m": {
-        "ms": 0.645359,
+        "ms": 0.704215,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.656959,
+        "ms": 0.715168,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -653,13 +653,13 @@
       "id": "s05-019",
       "name": "Decision: cross-shard graph supported or explicitly disabled",
       "1m": {
-        "ms": 1.170934,
+        "ms": 1.155008,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.179611,
+        "ms": 1.306747,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -669,13 +669,13 @@
       "id": "s07-010",
       "name": "set_collection_events",
       "1m": {
-        "ms": 1.871489,
+        "ms": 2.133603,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.908823,
+        "ms": 1.938238,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -685,13 +685,13 @@
       "id": "s07-011",
       "name": "get_collection_events",
       "1m": {
-        "ms": 0.753436,
+        "ms": 0.863928,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.745388,
+        "ms": 0.848108,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -701,13 +701,13 @@
       "id": "s08-001",
       "name": "create_stream",
       "1m": {
-        "ms": 8.203376,
+        "ms": 8.856259,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 8.208999,
+        "ms": 8.481231,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -717,13 +717,13 @@
       "id": "s08-002",
       "name": "drop_stream",
       "1m": {
-        "ms": 10.479227,
+        "ms": 9.97318,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.50303,
+        "ms": 17.182917,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -733,13 +733,13 @@
       "id": "s08-003",
       "name": "get_stream",
       "1m": {
-        "ms": 8.328298,
+        "ms": 14.424795,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 7.778939,
+        "ms": 8.230461,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -749,13 +749,13 @@
       "id": "s08-004",
       "name": "list_streams",
       "1m": {
-        "ms": 8.696306,
+        "ms": 9.956057,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 8.832713,
+        "ms": 8.963265,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -765,13 +765,13 @@
       "id": "s08-005",
       "name": "create_stream_group",
       "1m": {
-        "ms": 10.395601,
+        "ms": 11.136054,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.967249,
+        "ms": 9.944656,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -781,13 +781,13 @@
       "id": "s08-006",
       "name": "reset_stream_group",
       "1m": {
-        "ms": 9.60749,
+        "ms": 10.331102,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.616927,
+        "ms": 15.06267,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -797,13 +797,13 @@
       "id": "s08-007",
       "name": "delete_stream_group",
       "1m": {
-        "ms": 9.923065,
+        "ms": 17.649871,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.783514,
+        "ms": 16.463144,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -813,13 +813,13 @@
       "id": "s08-008",
       "name": "stream_stats",
       "1m": {
-        "ms": 9.176342,
+        "ms": 10.181277,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 8.813374,
+        "ms": 9.082091,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -829,13 +829,13 @@
       "id": "s08-009",
       "name": "commit_stream_group",
       "1m": {
-        "ms": 12.011957,
+        "ms": 13.069085,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 11.810088,
+        "ms": 11.77303,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -845,13 +845,13 @@
       "id": "s08-010",
       "name": "claim_stream_group",
       "1m": {
-        "ms": 9.815898,
+        "ms": 9.88938,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.889933,
+        "ms": 9.696097,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -861,13 +861,13 @@
       "id": "s08-011",
       "name": "nack_stream_group",
       "1m": {
-        "ms": 11.726506,
+        "ms": 19.309727,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 11.341178,
+        "ms": 18.16038,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -877,13 +877,13 @@
       "id": "s08-012",
       "name": "stream_dead",
       "1m": {
-        "ms": 9.842027,
+        "ms": 9.900374,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 11.88841,
+        "ms": 13.688488,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -893,13 +893,13 @@
       "id": "s08-013",
       "name": "retry_stream_dead",
       "1m": {
-        "ms": 9.592306,
+        "ms": 10.060618,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.787529,
+        "ms": 9.436896,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -909,13 +909,13 @@
       "id": "s08-014",
       "name": "prune_stream",
       "1m": {
-        "ms": 9.189227,
+        "ms": 9.29802,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.179352,
+        "ms": 8.942203,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -925,13 +925,13 @@
       "id": "s08-015",
       "name": "drop_stream_dead",
       "1m": {
-        "ms": 9.766014,
+        "ms": 16.341624,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.579987,
+        "ms": 16.116538,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -941,13 +941,13 @@
       "id": "s08-016",
       "name": "Decision: streams on a sharded collection supported or disabled",
       "1m": {
-        "ms": 9.193993,
+        "ms": 9.944783,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 9.07641,
+        "ms": 9.180006,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -957,13 +957,13 @@
       "id": "s09-001",
       "name": "create_subscription",
       "1m": {
-        "ms": 1.781024,
+        "ms": 2.214729,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.850728,
+        "ms": 1.852294,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -973,13 +973,13 @@
       "id": "s09-002",
       "name": "renew_subscription",
       "1m": {
-        "ms": 2.093023,
+        "ms": 1.99128,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.789117,
+        "ms": 1.761609,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -989,13 +989,13 @@
       "id": "s09-003",
       "name": "delete_subscription",
       "1m": {
-        "ms": 0.910604,
+        "ms": 1.150889,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.0883,
+        "ms": 0.946864,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1005,13 +1005,13 @@
       "id": "s09-004",
       "name": "list_subscriptions",
       "1m": {
-        "ms": 0.714271,
+        "ms": 0.906795,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.692859,
+        "ms": 0.692182,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1021,13 +1021,13 @@
       "id": "s09-005",
       "name": "create_webhook",
       "1m": {
-        "ms": 1.912168,
+        "ms": 2.160517,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.889297,
+        "ms": 1.881592,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1037,13 +1037,13 @@
       "id": "s09-006",
       "name": "delete_webhook",
       "1m": {
-        "ms": 0.894912,
+        "ms": 1.315678,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.860049,
+        "ms": 0.838971,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1053,13 +1053,13 @@
       "id": "s09-007",
       "name": "list_webhooks",
       "1m": {
-        "ms": 0.79116,
+        "ms": 0.752448,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.71773,
+        "ms": 0.766334,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1069,13 +1069,13 @@
       "id": "s09-008",
       "name": "list_webhook_deliveries",
       "1m": {
-        "ms": 0.84239,
+        "ms": 0.794507,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.682742,
+        "ms": 0.733088,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1085,13 +1085,13 @@
       "id": "s09-009",
       "name": "retry_webhook_delivery",
       "1m": {
-        "ms": 0.806724,
+        "ms": 0.818315,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.76272,
+        "ms": 0.786492,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1101,13 +1101,13 @@
       "id": "s09-010",
       "name": "Decision: events from many shards",
       "1m": {
-        "ms": 0.775036,
+        "ms": 0.833722,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.700167,
+        "ms": 0.786432,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1117,13 +1117,13 @@
       "id": "s10-002",
       "name": "database_stats",
       "1m": {
-        "ms": 0.819397,
+        "ms": 0.877196,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.777187,
+        "ms": 0.944923,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1133,13 +1133,13 @@
       "id": "s10-003",
       "name": "get_quota",
       "1m": {
-        "ms": 0.829825,
+        "ms": 0.710738,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.677206,
+        "ms": 0.611609,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1149,13 +1149,13 @@
       "id": "s10-004",
       "name": "set_quota",
       "1m": {
-        "ms": 1.534467,
+        "ms": 1.117334,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.216868,
+        "ms": 1.183654,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1165,13 +1165,13 @@
       "id": "s10-010",
       "name": "sync",
       "1m": {
-        "ms": 0.873918,
+        "ms": 0.911461,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.652499,
+        "ms": 1.040906,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1181,13 +1181,13 @@
       "id": "s10-011",
       "name": "map_info",
       "1m": {
-        "ms": 0.79971,
+        "ms": 0.732732,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.714516,
+        "ms": 0.613579,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1197,13 +1197,13 @@
       "id": "s10-012",
       "name": "resize_map",
       "1m": {
-        "ms": 1.172214,
+        "ms": 1.29453,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.932533,
+        "ms": 1.033647,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1213,13 +1213,13 @@
       "id": "s11-007",
       "name": "/v1/backups",
       "1m": {
-        "ms": 0.581483,
+        "ms": 0.61414,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.523357,
+        "ms": 0.522339,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1229,13 +1229,13 @@
       "id": "s11-008",
       "name": "/v1/backups/jobs",
       "1m": {
-        "ms": 0.621289,
+        "ms": 0.494374,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.501554,
+        "ms": 0.571127,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1245,13 +1245,13 @@
       "id": "s11-009",
       "name": "/v1/backups/jobs/:id/run",
       "1m": {
-        "ms": 0.554065,
+        "ms": 0.612718,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.478211,
+        "ms": 0.489557,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1261,13 +1261,13 @@
       "id": "s11-010",
       "name": "/v1/backups/keygen, /secret",
       "1m": {
-        "ms": 0.827848,
+        "ms": 0.61326,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.576213,
+        "ms": 0.558013,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1277,13 +1277,13 @@
       "id": "s11-011",
       "name": "/v1/import",
       "1m": {
-        "ms": 0.580213,
+        "ms": 0.5697,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.516961,
+        "ms": 0.556156,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1293,13 +1293,13 @@
       "id": "s11-012",
       "name": "/v1/import/browse, /run, /status",
       "1m": {
-        "ms": 0.573782,
+        "ms": 0.646737,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.493795,
+        "ms": 0.613451,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1309,13 +1309,13 @@
       "id": "s11-013",
       "name": "/v1/restore/preflight, /v1/restore",
       "1m": {
-        "ms": 0.776873,
+        "ms": 0.566358,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.573848,
+        "ms": 0.599935,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1325,13 +1325,13 @@
       "id": "s11-014",
       "name": "Backup/restore verification: count, checksum, catalog, missing shards",
       "1m": {
-        "ms": 0.654126,
+        "ms": 0.639255,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.514039,
+        "ms": 0.724168,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1341,13 +1341,13 @@
       "id": "s12-001",
       "name": "/v1/replication/status",
       "1m": {
-        "ms": 0.785284,
+        "ms": 0.578859,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.576651,
+        "ms": 0.719923,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1357,13 +1357,13 @@
       "id": "s12-002",
       "name": "/v1/replication/changes",
       "1m": {
-        "ms": 0.52433,
+        "ms": 0.598154,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.55658,
+        "ms": 0.754635,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1373,13 +1373,13 @@
       "id": "s12-003",
       "name": "/v1/replication/snapshot",
       "1m": {
-        "ms": 3.229866,
+        "ms": 3.567807,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 3.331455,
+        "ms": 4.156801,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1389,13 +1389,13 @@
       "id": "s12-004",
       "name": "/v1/replication/snapshot-sidecar",
       "1m": {
-        "ms": 0.62915,
+        "ms": 0.640441,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.611998,
+        "ms": 0.980164,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1405,13 +1405,13 @@
       "id": "s12-005",
       "name": "/v1/replication/prune",
       "1m": {
-        "ms": 0.617805,
+        "ms": 0.653382,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.608209,
+        "ms": 0.897951,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1421,13 +1421,13 @@
       "id": "s12-006",
       "name": "/v1/replication/ack, /acks",
       "1m": {
-        "ms": 0.58678,
+        "ms": 0.559034,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.534768,
+        "ms": 0.852101,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1437,13 +1437,13 @@
       "id": "s12-007",
       "name": "/v1/replication/primary, /vote, /lease",
       "1m": {
-        "ms": 0.795469,
+        "ms": 0.573573,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.544692,
+        "ms": 0.551164,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1453,13 +1453,13 @@
       "id": "s12-008",
       "name": "/v1/replication/pause, /resume, /promote, /demote",
       "1m": {
-        "ms": 1.797576,
+        "ms": 1.879769,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.552318,
+        "ms": 1.769624,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1469,13 +1469,13 @@
       "id": "s12-009",
       "name": "/v1/replication/pair, /join, /disconnect, /source",
       "1m": {
-        "ms": 1.774098,
+        "ms": 1.867368,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.47027,
+        "ms": 1.708105,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1485,13 +1485,13 @@
       "id": "s12-010",
       "name": "/gui/cluster/status",
       "1m": {
-        "ms": 0.818217,
+        "ms": 1.081455,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.725026,
+        "ms": 0.785713,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1507,7 +1507,7 @@
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 620983,
+        "ms": 652785,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1523,7 +1523,7 @@
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 620983,
+        "ms": 652785,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1533,13 +1533,13 @@
       "id": "s13-001",
       "name": "listCollections",
       "1m": {
-        "ms": 0.759167,
+        "ms": 0.771813,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.729242,
+        "ms": 0.827075,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1549,13 +1549,13 @@
       "id": "s13-002",
       "name": "create, drop",
       "1m": {
-        "ms": 2.229691,
+        "ms": 2.155608,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 2.030689,
+        "ms": 2.153936,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1565,13 +1565,13 @@
       "id": "s13-003",
       "name": "find, getMore, killCursors",
       "1m": {
-        "ms": 0.619443,
+        "ms": 0.726519,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.34496,
+        "ms": 0.747096,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1581,13 +1581,13 @@
       "id": "s13-004",
       "name": "insert, update, delete, findAndModify",
       "1m": {
-        "ms": 1.367888,
+        "ms": 1.464122,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.333219,
+        "ms": 1.408564,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1597,13 +1597,13 @@
       "id": "s13-005",
       "name": "count, distinct, aggregate",
       "1m": {
-        "ms": 0.399946,
+        "ms": 0.764868,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.417342,
+        "ms": 0.908081,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1613,13 +1613,13 @@
       "id": "s13-006",
       "name": "createIndexes, listIndexes, dropIndexes",
       "1m": {
-        "ms": 1.787543,
+        "ms": 1.312079,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.826918,
+        "ms": 1.216881,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1629,13 +1629,13 @@
       "id": "s13-008",
       "name": "listDatabases, dbStats, collStats",
       "1m": {
-        "ms": 0.204839,
+        "ms": 0.257132,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.202517,
+        "ms": 0.198892,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1645,13 +1645,13 @@
       "id": "s14-002",
       "name": "Dashboard",
       "1m": {
-        "ms": 1.31516,
+        "ms": 1.381948,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.418505,
+        "ms": 1.342169,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1661,13 +1661,13 @@
       "id": "s14-003",
       "name": "Storage",
       "1m": {
-        "ms": 1.30298,
+        "ms": 1.16399,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.278893,
+        "ms": 1.229608,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1677,13 +1677,13 @@
       "id": "s14-004",
       "name": "Playground SQL",
       "1m": {
-        "ms": 1.255406,
+        "ms": 1.289098,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.329586,
+        "ms": 1.294493,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1693,13 +1693,13 @@
       "id": "s14-006",
       "name": "Database settings",
       "1m": {
-        "ms": 1.069265,
+        "ms": 1.193943,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.080146,
+        "ms": 1.023438,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1709,13 +1709,13 @@
       "id": "s14-007",
       "name": "Database export/import",
       "1m": {
-        "ms": 1.157027,
+        "ms": 1.248738,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.114472,
+        "ms": 1.332684,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1725,13 +1725,13 @@
       "id": "s14-008",
       "name": "Backups",
       "1m": {
-        "ms": 1.179968,
+        "ms": 1.23163,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.199251,
+        "ms": 1.446009,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1741,13 +1741,13 @@
       "id": "s14-009",
       "name": "Import",
       "1m": {
-        "ms": 1.086494,
+        "ms": 1.114051,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.158084,
+        "ms": 1.202928,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1757,13 +1757,13 @@
       "id": "s14-010",
       "name": "Eventing",
       "1m": {
-        "ms": 1.247692,
+        "ms": 1.310331,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.300476,
+        "ms": 1.716096,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1773,13 +1773,13 @@
       "id": "s14-011",
       "name": "Streams",
       "1m": {
-        "ms": 1.115466,
+        "ms": 1.328527,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.24061,
+        "ms": 1.406649,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1789,13 +1789,13 @@
       "id": "s14-012",
       "name": "Graph",
       "1m": {
-        "ms": 1.13013,
+        "ms": 1.116042,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.128708,
+        "ms": 1.245978,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1805,13 +1805,13 @@
       "id": "s14-013",
       "name": "Replication",
       "1m": {
-        "ms": 1.053102,
+        "ms": 1.120952,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.346622,
+        "ms": 1.109818,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1821,13 +1821,13 @@
       "id": "s14-014",
       "name": "Cluster",
       "1m": {
-        "ms": 1.020388,
+        "ms": 1.145319,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.165733,
+        "ms": 1.094882,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1837,13 +1837,13 @@
       "id": "s14-021",
       "name": "Collection Changes",
       "1m": {
-        "ms": 1.23292,
+        "ms": 1.28897,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.285657,
+        "ms": 1.353497,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1853,13 +1853,13 @@
       "id": "s14-022",
       "name": "Collection Search",
       "1m": {
-        "ms": 1.584225,
+        "ms": 1.659472,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.678649,
+        "ms": 1.60099,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1869,13 +1869,13 @@
       "id": "s14-029",
       "name": "Collection Import JSON/NDJSON/CSV",
       "1m": {
-        "ms": 1.14474,
+        "ms": 1.209915,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.213271,
+        "ms": 1.217912,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1885,13 +1885,13 @@
       "id": "s14-030",
       "name": "Bulk delete / bulk set field",
       "1m": {
-        "ms": 1.10964,
+        "ms": 1.168262,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.134426,
+        "ms": 1.17922,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1901,13 +1901,13 @@
       "id": "x-cypher-allshortestpaths",
       "name": "cypher:allShortestPaths",
       "1m": {
-        "ms": 1.29316,
+        "ms": 1.358039,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.304836,
+        "ms": 1.361594,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1917,13 +1917,13 @@
       "id": "x-cypher-call",
       "name": "cypher:CALL",
       "1m": {
-        "ms": 1.265831,
+        "ms": 1.403399,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.247237,
+        "ms": 1.288401,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1933,13 +1933,13 @@
       "id": "x-cypher-distinct",
       "name": "cypher:DISTINCT",
       "1m": {
-        "ms": 1.185759,
+        "ms": 1.221468,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.350224,
+        "ms": 1.152768,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1949,13 +1949,13 @@
       "id": "x-cypher-gds-connectedcomponents-stream",
       "name": "cypher:gds.connectedComponents.stream()",
       "1m": {
-        "ms": 1.323424,
+        "ms": 1.302012,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.597017,
+        "ms": 1.265292,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1965,13 +1965,13 @@
       "id": "x-cypher-gds-degree-stream",
       "name": "cypher:gds.degree.stream()",
       "1m": {
-        "ms": 1.288767,
+        "ms": 1.245829,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.42779,
+        "ms": 1.513609,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1981,13 +1981,13 @@
       "id": "x-cypher-gds-degreedistribution-stream",
       "name": "cypher:gds.degreeDistribution.stream()",
       "1m": {
-        "ms": 1.170569,
+        "ms": 1.211558,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.224721,
+        "ms": 1.291691,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -1997,13 +1997,13 @@
       "id": "x-cypher-gds-kcore-stream",
       "name": "cypher:gds.kCore.stream()",
       "1m": {
-        "ms": 1.34328,
+        "ms": 1.278106,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.398644,
+        "ms": 1.376759,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2013,13 +2013,13 @@
       "id": "x-cypher-gds-labelpropagation-stream",
       "name": "cypher:gds.labelPropagation.stream()",
       "1m": {
-        "ms": 1.26808,
+        "ms": 1.223918,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.370065,
+        "ms": 1.251356,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2029,13 +2029,13 @@
       "id": "x-cypher-gds-nodesimilarity-stream",
       "name": "cypher:gds.nodeSimilarity.stream()",
       "1m": {
-        "ms": 1.173713,
+        "ms": 1.200423,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.165186,
+        "ms": 1.192534,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2045,13 +2045,13 @@
       "id": "x-cypher-gds-pagerank-stream",
       "name": "cypher:gds.pagerank.stream()",
       "1m": {
-        "ms": 1.311442,
+        "ms": 1.447566,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.23096,
+        "ms": 1.334483,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2061,13 +2061,13 @@
       "id": "x-cypher-limit",
       "name": "cypher:LIMIT",
       "1m": {
-        "ms": 1.213471,
+        "ms": 1.415799,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.171931,
+        "ms": 1.263018,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2077,13 +2077,13 @@
       "id": "x-cypher-match",
       "name": "cypher:MATCH",
       "1m": {
-        "ms": 1.171064,
+        "ms": 1.16655,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.164232,
+        "ms": 1.163561,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2093,13 +2093,13 @@
       "id": "x-cypher-optional-match",
       "name": "cypher:OPTIONAL MATCH",
       "1m": {
-        "ms": 1.765899,
+        "ms": 1.800668,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.796094,
+        "ms": 1.762602,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2109,13 +2109,13 @@
       "id": "x-cypher-order-by",
       "name": "cypher:ORDER BY",
       "1m": {
-        "ms": 1.264464,
+        "ms": 1.312735,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.381489,
+        "ms": 1.449651,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2125,13 +2125,13 @@
       "id": "x-cypher-return",
       "name": "cypher:RETURN",
       "1m": {
-        "ms": 1.136363,
+        "ms": 1.197264,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.159587,
+        "ms": 1.180688,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2141,13 +2141,13 @@
       "id": "x-cypher-shortestpath",
       "name": "cypher:shortestPath",
       "1m": {
-        "ms": 1.569718,
+        "ms": 1.236009,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.279635,
+        "ms": 1.248016,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2157,13 +2157,13 @@
       "id": "x-cypher-skip",
       "name": "cypher:SKIP",
       "1m": {
-        "ms": 1.278071,
+        "ms": 1.218572,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.179197,
+        "ms": 1.191731,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2173,13 +2173,13 @@
       "id": "x-cypher-unwind",
       "name": "cypher:UNWIND",
       "1m": {
-        "ms": 1.113832,
+        "ms": 1.095762,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.016185,
+        "ms": 1.011142,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2189,13 +2189,13 @@
       "id": "x-cypher-where",
       "name": "cypher:WHERE",
       "1m": {
-        "ms": 1.217288,
+        "ms": 1.228811,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.231357,
+        "ms": 1.203022,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2205,13 +2205,13 @@
       "id": "x-cypher-with",
       "name": "cypher:WITH",
       "1m": {
-        "ms": 1.268902,
+        "ms": 1.217784,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.233797,
+        "ms": 1.65854,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2221,13 +2221,13 @@
       "id": "x-sql-delete",
       "name": "sql:DELETE",
       "1m": {
-        "ms": 1.021937,
+        "ms": 5.441933,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 1.018254,
+        "ms": 5.755074,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2237,13 +2237,13 @@
       "id": "x-sql-explain",
       "name": "sql:EXPLAIN",
       "1m": {
-        "ms": 0.859927,
+        "ms": 1.080325,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 0.976446,
+        "ms": 1.004276,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2253,13 +2253,13 @@
       "id": "x-sql-insert",
       "name": "sql:INSERT",
       "1m": {
-        "ms": 2.33051,
+        "ms": 1.82708,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 5.870165,
+        "ms": 1.537624,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2269,13 +2269,13 @@
       "id": "x-sql-select",
       "name": "sql:SELECT",
       "1m": {
-        "ms": 1.171699,
+        "ms": 1.035163,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 25.607007,
+        "ms": 16.481587,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
@@ -2285,13 +2285,13 @@
       "id": "x-sql-update",
       "name": "sql:UPDATE",
       "1m": {
-        "ms": 2.255484,
+        "ms": 2.415377,
         "status": "measured",
         "root": "data/comparable-1m",
         "sample": "u0000002"
       },
       "100m": {
-        "ms": 2.365082,
+        "ms": 2.491302,
         "status": "measured",
         "root": "data/coverage-work/tier-a-100m",
         "sample": "gh-34495359374-s00"
