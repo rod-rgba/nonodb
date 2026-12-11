@@ -2115,11 +2115,23 @@ impl SegmentReader {
 fn push_hit(heap: &mut BinaryHeap<Reverse<ScoredDoc>>, hit: ScoredDoc, limit: usize) {
     if heap.len() < limit {
         heap.push(Reverse(hit));
-    } else if let Some(Reverse(min)) = heap.peek() {
-        if hit.score > min.score || (hit.score == min.score && hit.doc < min.doc) {
-            heap.pop();
-            heap.push(Reverse(hit));
-        }
+        return;
+    }
+    let Some(Reverse(min)) = heap.peek() else {
+        heap.push(Reverse(hit));
+        return;
+    };
+    if hit.score > min.score {
+        heap.pop();
+        heap.push(Reverse(hit));
+    } else if hit.score == min.score {
+        // Tie at the selection boundary. The heap is ordered by the internal
+        // doc number, but the public result order ties on `_id`; evicting a
+        // tied hit here would make the selected candidate set depend on
+        // `limit` and drop rows that belong earlier in `_id` order. Keeping
+        // every boundary tie lets the final `(score, id)` sort be exact, which
+        // is what makes deep pages replayable without gaps or duplicates.
+        heap.push(Reverse(hit));
     }
 }
 

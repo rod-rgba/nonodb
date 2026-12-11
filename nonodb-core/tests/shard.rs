@@ -1,6 +1,14 @@
-use nonodb_core::shard::{ShardOptions, ShardedCollection};
+use std::sync::{Mutex, MutexGuard};
+
+use nonodb_core::shard::{ShardKey, ShardOptions, ShardedCollection};
 use nonodb_core::{CollectionProfile, Error, FindQuery, IndexSpec, Store};
 use serde_json::{json, Value};
+
+static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+fn env_lock() -> MutexGuard<'static, ()> {
+    ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner())
+}
 
 fn options(shards: usize) -> ShardOptions {
     ShardOptions {
@@ -132,6 +140,7 @@ fn sharded_limited_find_stays_bounded_after_deletes() {
 
 #[test]
 fn sharded_aggregation_merges_groups_across_shards() {
+    let _env = env_lock();
     std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
     let root = tempfile::tempdir().unwrap();
     let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
@@ -165,30 +174,899 @@ fn sharded_aggregation_merges_groups_across_shards() {
     assert_eq!(paid["min"].as_f64(), Some(0.0));
     assert_eq!(paid["max"].as_f64(), Some(58.0));
     assert_eq!(paid["avg"].as_f64(), Some(29.0));
+}
 
-    for stage in ["$unwind", "$lookup", "$facet", "$bucket"] {
-        let error = docs.aggregate(&[json!({stage: {}})]).unwrap_err();
-        assert!(
-            matches!(error, Error::ShardedUnsupported { .. }),
-            "stage {stage}: {error}"
-        );
+#[test]
+fn sharded_all_group_accumulators_match_local_reference() {
+    let _env = env_lock();
+    std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
+    let root = tempfile::tempdir().unwrap();
+    let mut shard_options = options(3);
+    shard_options.key = ShardKey::Suffix;
+    let docs = ShardedCollection::create(root.path(), "docs", shard_options).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    let base = 1_700_000_000_000i64;
+    // One document per group per shard. This makes the cross-shard order of
+    // order-sensitive accumulators unambiguous without requiring a global sort
+    // before $group.
+    for group in 0..3 {
+        for shard in 0..3 {
+            let index = group * 3 + shard;
+            docs.insert_one(json!({
+                "_id": format!("acc-{group}-s{shard}"),
+                "g": format!("g{group}"),
+                "v": if index == 4 {
+                    Value::Null
+                } else if index == 7 {
+                    json!("not-a-number")
+                } else if index % 5 == 0 {
+                    json!(null)
+                } else {
+                    json!(index % 4)
+                },
+                "v2": index % 4,
+                "price": 10 + index % 6,
+                "volume": 1 + index % 3,
+                "counter": 10 + index % 5,
+                "gauge": 20 + index % 7,
+                "ts": {"$date": {"$numberLong": (base + shard as i64 * 1000 + group as i64 * 10).to_string()}},
+                "tag": format!("tag-{}", index % 3),
+            }))
+            .unwrap();
+        }
     }
+    // Build the local reference in shard order; within a shard each group has
+    // exactly one document, so the per-group sequence is identical.
+    for shard in 0..docs.shard_count() {
+        for doc in docs
+            .collection(shard)
+            .unwrap()
+            .find(&FindQuery::default())
+            .unwrap()
+        {
+            local.insert_one(doc).unwrap();
+        }
+    }
+    let pipeline = [
+        json!({"$group": {
+            "_id": "$g",
+            "sum": {"$sum": "$v"},
+            "avg": {"$avg": "$v"},
+            "min": {"$min": "$v"},
+            "max": {"$max": "$v"},
+            "first": {"$first": "$v"},
+            "last": {"$last": "$v"},
+            "count": {"$count": {}},
+            "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+            "median": {"$median": "$v"},
+            "sd_pop": {"$stdDevPop": "$v"},
+            "sd_samp": {"$stdDevSamp": "$v"},
+            "hist": {"$histogram": {"input": "$v", "boundaries": [0, 2, 4]}},
+            "counter": {"$counterAgg": {"input": "$counter", "time": "$ts"}},
+            "gauge": {"$gaugeAgg": {"input": "$gauge", "time": "$ts"}},
+            "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+            "corr": {"$corr": {"x": "$v", "y": "$v2"}},
+            "cov": {"$covariance": {"x": "$v", "y": "$v2"}},
+            "reg": {"$regression": {"x": "$v", "y": "$v2"}}
+        }}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    let sharded = docs.aggregate(&pipeline).unwrap();
+    let reference = local.aggregate(&pipeline).unwrap();
+    assert_eq!(sharded, reference);
+
+    // A filtered group takes the streaming path and must read only the fields
+    // named by the group spec while preserving exact parity.
+    let filtered = [
+        json!({"$match": {"v": {"$gte": 0}}}),
+        pipeline[0].clone(),
+        pipeline[1].clone(),
+    ];
+    assert_eq!(
+        docs.aggregate(&filtered).unwrap(),
+        local.aggregate(&filtered).unwrap()
+    );
+
+    // Empty input is an empty group result, not a fabricated zero row.
+    let empty_root = tempfile::tempdir().unwrap();
+    let empty = ShardedCollection::create(empty_root.path(), "docs", options(3)).unwrap();
+    assert!(empty
+        .aggregate(&[json!({"$group": {"_id": "$g", "n": {"$sum": 1}}})])
+        .unwrap()
+        .is_empty());
+
+    // Native partial-state accumulators must not consult the old envelope
+    // value cap. A tiny cap is enough to prove the implementation no longer
+    // materializes one envelope per document.
+    std::env::set_var("NONODB_SHARD_GROUP_MAX_VALUES", "2");
+    let native = docs
+        .aggregate(&[json!({"$group": {
+            "_id": "$g",
+            "first": {"$first": "$v"},
+            "last": {"$last": "$v"},
+            "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+            "sd": {"$stdDevPop": "$v"},
+            "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+            "corr": {"$corr": {"x": "$v", "y": "$v2"}}
+        }})])
+        .unwrap();
+    let native_reference = local
+        .aggregate(&[json!({"$group": {
+            "_id": "$g",
+            "first": {"$first": "$v"},
+            "last": {"$last": "$v"},
+            "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+            "sd": {"$stdDevPop": "$v"},
+            "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+            "corr": {"$corr": {"x": "$v", "y": "$v2"}}
+        }})])
+        .unwrap();
+    std::env::remove_var("NONODB_SHARD_GROUP_MAX_VALUES");
+    assert_eq!(native, native_reference);
+
+    // $push/$addToSet/$addToSetUnordered are lane D: an explicit multi-shard
+    // product limitation, never a bounded generic merge or a silent partial.
     for op in [
-        "$push",
-        "$first",
-        "$last",
-        "$addToSet",
-        "$percentile",
-        "$stdDevPop",
+        json!({"$push": "$v"}),
+        json!({"$addToSet": "$tag"}),
+        json!({"$addToSetUnordered": "$tag"}),
     ] {
         let error = docs
-            .aggregate(&[json!({"$group": {"_id": "$status", "x": {op: "$amount"}}})])
+            .aggregate(&[json!({"$group": {"_id": "$g", "x": op}})])
             .unwrap_err();
-        assert!(
-            matches!(error, Error::ShardedUnsupported { .. }),
-            "accumulator {op}: {error}"
-        );
+        assert!(matches!(error, Error::ShardedUnsupported { .. }), "{error}");
     }
+}
+
+#[test]
+fn sharded_group_computed_accumulator_paths_do_not_panic() {
+    let _env = env_lock();
+    std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..60 {
+        let doc = json!({
+            "_id": format!("computed-{index:03}"),
+            "g": format!("g{}", index % 3),
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        local.insert_one(doc).unwrap();
+    }
+    let pipeline = [
+        json!({"$group": {
+            "_id": "$g",
+            "sum_len": {"$sum": {"$strLenCP": "$_id"}},
+            "avg_len": {"$avg": {"$strLenCP": "$_id"}},
+            "median_len": {"$median": {"input": {"$strLenCP": "$_id"}}},
+        }}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    let result = docs.aggregate(&pipeline).unwrap();
+    std::env::remove_var("NONODB_AGGREGATE_ALLOW_SCAN");
+    assert_eq!(result, local.aggregate(&pipeline).unwrap());
+}
+
+#[test]
+fn sharded_order_sensitive_accumulators_are_repeatable_across_shard_boundaries() {
+    let _env = env_lock();
+    std::env::set_var("NONODB_AGGREGATE_ALLOW_SCAN", "1");
+    let root = tempfile::tempdir().unwrap();
+    let mut shard_options = options(3);
+    shard_options.key = ShardKey::Suffix;
+    let docs = ShardedCollection::create(root.path(), "docs", shard_options).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    for group in 0..3 {
+        for shard in 0..3 {
+            for ordinal in 0..4 {
+                docs.insert_one(json!({
+                    "_id": format!("ord-{group}-{ordinal}-s{shard}"),
+                    "g": format!("g{group}"),
+                    "v": group * 10 + shard * 4 + ordinal,
+                    "tag": format!("tag-{}", ordinal % 2),
+                }))
+                .unwrap();
+            }
+        }
+    }
+    // Documented global order: shard index ascending, then _id ascending.
+    for shard in 0..docs.shard_count() {
+        let mut rows = docs
+            .collection(shard)
+            .unwrap()
+            .find(&FindQuery::default())
+            .unwrap();
+        rows.sort_by_key(|row| row["_id"].as_str().unwrap_or("").to_string());
+        for doc in rows {
+            local.insert_one(doc).unwrap();
+        }
+    }
+    let pipeline = [
+        json!({"$group": {
+            "_id": "$g",
+            "first": {"$first": "$v"},
+            "last": {"$last": "$v"},
+            "count": {"$count": {}}
+        }}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    let first_run = docs.aggregate(&pipeline).unwrap();
+    let second_run = docs.aggregate(&pipeline).unwrap();
+    assert_eq!(
+        first_run, second_run,
+        "order-sensitive merge must be repeatable"
+    );
+    assert_eq!(first_run, local.aggregate(&pipeline).unwrap());
+    for row in &first_run {
+        assert_eq!(row["count"], json!(12));
+        assert!(row.get("first").is_some());
+        assert!(row.get("last").is_some());
+    }
+}
+
+#[test]
+fn sharded_native_group_merges_interleaved_shards_in_global_id_order() {
+    let _env = env_lock();
+    std::env::remove_var("NONODB_AGGREGATE_ALLOW_SCAN");
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    let base = 1_700_000_000_000i64;
+    let mut corpus = Vec::new();
+    for index in 0..120 {
+        let doc = json!({
+            "_id": format!("interleaved-{index:03}"),
+            "g": format!("g{}", index % 3),
+            "v": index % 11,
+            "v2": index % 7,
+            "price": 10 + index % 5,
+            "volume": 1 + index % 4,
+            "counter": 10 + index % 9,
+            "gauge": 20 + index % 13,
+            "ts": {"$date": {"$numberLong": (base + index as i64 * 1000).to_string()}},
+            "tag": format!("tag-{}", index % 4),
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        corpus.push(doc);
+    }
+    corpus.sort_by_key(|doc| doc["_id"].as_str().unwrap_or("").to_string());
+    for doc in &corpus {
+        local.insert_one(doc.clone()).unwrap();
+    }
+    let pipeline = [
+        json!({"$group": {
+            "_id": "$g",
+            "first": {"$first": "$v"},
+            "last": {"$last": "$v"},
+            "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+            "median": {"$median": "$v"},
+            "sd_pop": {"$stdDevPop": "$v"},
+            "sd_samp": {"$stdDevSamp": "$v"},
+            "hist": {"$histogram": {"input": "$v", "boundaries": [0, 4, 8, 12]}},
+            "counter": {"$counterAgg": {"input": "$counter", "time": "$ts"}},
+            "gauge": {"$gaugeAgg": {"input": "$gauge", "time": "$ts"}},
+            "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+            "corr": {"$corr": {"x": "$v", "y": "$v2"}},
+            "cov": {"$covariance": {"x": "$v", "y": "$v2"}},
+            "reg": {"$regression": {"x": "$v", "y": "$v2"}}
+        }}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    assert_eq!(
+        docs.aggregate(&pipeline).unwrap(),
+        local.aggregate(&pipeline).unwrap()
+    );
+}
+
+#[test]
+fn sharded_native_sidecar_all_thirteen_match_local_reference() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    let base = 1_700_000_000_000i64;
+    let mut all = Vec::new();
+    for group in 0..3 {
+        for shard in 0..4 {
+            for ordinal in 0..3 {
+                let index = (group * 4 + shard) * 3 + ordinal;
+                all.push(json!({
+                    "_id": format!("native-{group}-{ordinal}-s{shard}"),
+                    "g": format!("g{group}"),
+                    "v": index % 9,
+                    "v2": index % 5,
+                    "price": 10 + index % 7,
+                    "volume": 1 + index % 4,
+                    "counter": 10 + index % 6,
+                    "gauge": 20 + index % 8,
+                    "ts": Value::Null,
+                }));
+            }
+        }
+    }
+    // Keep the fixture's global `_id` order and sample-time order identical;
+    // the sidecar merges counter/gauge states by time.
+    all.sort_by_key(|row| row["_id"].as_str().unwrap_or("").to_string());
+    for (position, doc) in all.iter_mut().enumerate() {
+        doc["ts"] =
+            json!({"$date": {"$numberLong": (base + position as i64 * 60_000).to_string()}});
+        docs.insert_one(doc.clone()).unwrap();
+    }
+    docs.seal().unwrap();
+    for doc in all {
+        local.insert_one(doc).unwrap();
+    }
+    let group_spec = json!({
+        "_id": "$g",
+        "first": {"$first": "$v"},
+        "last": {"$last": "$v"},
+        "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+        "median": {"$median": "$v"},
+        "sd_pop": {"$stdDevPop": "$v"},
+        "sd_samp": {"$stdDevSamp": "$v"},
+        "hist": {"$histogram": {"input": "$v", "boundaries": [0, 2, 4, 6, 8]}},
+        "counter": {"$counterAgg": {"input": "$counter", "time": "$ts"}},
+        "gauge": {"$gaugeAgg": {"input": "$gauge", "time": "$ts"}},
+        "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+        "corr": {"$corr": {"x": "$v", "y": "$v2"}},
+        "cov": {"$covariance": {"x": "$v", "y": "$v2"}},
+        "reg": {"$regression": {"x": "$v", "y": "$v2"}}
+    });
+    let pipeline = [json!({"$group": group_spec}), json!({"$sort": {"_id": 1}})];
+    docs.start_group_sidecar(&json!({
+        "_id": "$g",
+        "first": {"$first": "$v"},
+        "last": {"$last": "$v"},
+        "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+        "median": {"$median": "$v"},
+        "sd_pop": {"$stdDevPop": "$v"},
+        "sd_samp": {"$stdDevSamp": "$v"},
+        "hist": {"$histogram": {"input": "$v", "boundaries": [0, 2, 4, 6, 8]}},
+        "counter": {"$counterAgg": {"input": "$counter", "time": "$ts"}},
+        "gauge": {"$gaugeAgg": {"input": "$gauge", "time": "$ts"}},
+        "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+        "corr": {"$corr": {"x": "$v", "y": "$v2"}},
+        "cov": {"$covariance": {"x": "$v", "y": "$v2"}},
+        "reg": {"$regression": {"x": "$v", "y": "$v2"}}
+    }))
+    .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    loop {
+        let statuses = docs.group_sidecar_status(&json!({
+            "_id": "$g",
+            "first": {"$first": "$v"},
+            "last": {"$last": "$v"},
+            "p50": {"$percentile": {"input": "$v", "p": [0.5]}},
+            "median": {"$median": "$v"},
+            "sd_pop": {"$stdDevPop": "$v"},
+            "sd_samp": {"$stdDevSamp": "$v"},
+            "hist": {"$histogram": {"input": "$v", "boundaries": [0, 2, 4, 6, 8]}},
+            "counter": {"$counterAgg": {"input": "$counter", "time": "$ts"}},
+            "gauge": {"$gaugeAgg": {"input": "$gauge", "time": "$ts"}},
+            "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+            "corr": {"$corr": {"x": "$v", "y": "$v2"}},
+            "cov": {"$covariance": {"x": "$v", "y": "$v2"}},
+            "reg": {"$regression": {"x": "$v", "y": "$v2"}}
+        }));
+        if statuses
+            .iter()
+            .all(|status| status.as_ref().is_some_and(|s| s.state == "ready"))
+        {
+            break;
+        }
+        assert!(
+            statuses
+                .iter()
+                .all(|status| status.as_ref().is_none_or(|s| s.error.is_none())),
+            "{statuses:?}"
+        );
+        assert!(std::time::Instant::now() < deadline, "{statuses:?}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(
+        docs.aggregate(&pipeline).unwrap(),
+        local.aggregate(&pipeline).unwrap()
+    );
+}
+
+#[test]
+fn sharded_native_sidecar_first_last_exact_above_one_page() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    let mut corpus = Vec::new();
+    for index in 0..70_000i64 {
+        let doc = json!({
+            "_id": format!("sidecar-{index:06}"),
+            "g": format!("g{}", index % 7),
+            "v": index % 97,
+            "ts": index,
+            "counter": index % 5,
+            "gauge": index % 11,
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        corpus.push(doc);
+    }
+    docs.seal().unwrap();
+    corpus.sort_by_key(|doc| doc["_id"].as_str().unwrap_or("").to_string());
+    for doc in &corpus {
+        local.insert_one(doc.clone()).unwrap();
+    }
+    let group_spec = json!({
+        "_id": "$g",
+        "first": {"$first": "$v"},
+        "last": {"$last": "$v"},
+        "counter": {"$counterAgg": {"input": "$counter", "time": "$ts"}},
+        "gauge": {"$gaugeAgg": {"input": "$gauge", "time": "$ts"}},
+        "median": {"$median": {"input": "$v"}},
+    });
+    let pipeline = [json!({"$group": group_spec}), json!({"$sort": {"_id": 1}})];
+    docs.start_group_sidecar(&group_spec).unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    loop {
+        let statuses = docs.group_sidecar_status(&group_spec);
+        if statuses.iter().all(|status| {
+            status
+                .as_ref()
+                .is_some_and(|status| status.state == "ready")
+        }) {
+            break;
+        }
+        assert!(
+            statuses
+                .iter()
+                .all(|status| { status.as_ref().is_none_or(|status| status.error.is_none()) }),
+            "sidecar build error: {statuses:?}"
+        );
+        assert!(
+            std::time::Instant::now() < deadline,
+            "sidecar timeout: {statuses:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(
+        docs.aggregate(&pipeline).unwrap(),
+        local.aggregate(&pipeline).unwrap()
+    );
+}
+
+#[test]
+fn sharded_global_stages_match_local_reference() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    let base = 1_700_000_000_000i64;
+    for index in 0..18 {
+        let group = ["a", "b", "c"][index % 3];
+        let doc = json!({
+            "_id": format!("stage-{index:03}"),
+            "g": group,
+            "v": index % 8,
+            "seq": index * 2,
+            "ts": {"$date": {"$numberLong": (base + (index % 6) as i64 * 60_000).to_string()}},
+            "arr": [index, index + 1],
+            "nested": {"x": index, "y": index % 4},
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        local.insert_one(doc).unwrap();
+    }
+    std::env::set_var("NONODB_SAMPLE_SEED", "42");
+    let cases = vec![
+        (
+            "facet",
+            vec![json!({"$facet": {
+                "by_g": [{"$sortByCount": "$g"}],
+                "total": [{"$count": "n"}],
+                "top": [{"$sort": {"v": -1}}, {"$limit": 3}, {"$project": {"_id": 1}}]
+            }})],
+        ),
+        (
+            "bucket",
+            vec![json!({"$bucket": {
+                "groupBy": "$v", "boundaries": [0, 3, 6, 9],
+                "default": "other", "output": {"n": {"$sum": 1}}
+            }})],
+        ),
+        (
+            "bucketAuto",
+            vec![json!({"$bucketAuto": {
+                "groupBy": "$v", "buckets": 3, "output": {"n": {"$sum": 1}}
+            }})],
+        ),
+        ("sortByCount", vec![json!({"$sortByCount": "$g"})]),
+        (
+            "window",
+            vec![json!({"$setWindowFields": {
+                "partitionBy": "$g", "sortBy": {"v": 1},
+                "output": {"run": {"$sum": "$v", "window": {"documents": ["unbounded", "current"]}}}
+            }})],
+        ),
+        (
+            "densifyFill",
+            vec![
+                json!({"$sort": {"seq": 1}}),
+                json!({"$densify": {"field": "seq", "range": {"step": 1, "bounds": [0, 34]}}}),
+                json!({"$fill": {"output": {"v": {"method": "locf"}}}}),
+            ],
+        ),
+        (
+            "timeBucketGapfill",
+            vec![json!({"$timeBucketGapfill": {
+                "field": "ts", "unit": "minute",
+                "bounds": [{"$date": {"$numberLong": base.to_string()}},
+                           {"$date": {"$numberLong": (base + 5 * 60_000).to_string()}}],
+                "output": {"v": {"method": "linear"}}
+            }})],
+        ),
+        ("sample", vec![json!({"$sample": {"size": 5}})]),
+        (
+            "unwind",
+            vec![
+                json!({"$unwind": "$arr"}),
+                json!({"$sort": {"_id": 1, "arr": 1}}),
+            ],
+        ),
+        (
+            "replaceRoot",
+            vec![json!({"$replaceRoot": {"newRoot": "$nested"}})],
+        ),
+        (
+            "replaceWith",
+            vec![json!({"$replaceWith": {"_id": "$_id", "x": "$nested.x"}})],
+        ),
+        (
+            "addFieldsUnset",
+            vec![
+                json!({"$addFields": {"double": {"$multiply": ["$v", 2]}}}),
+                json!({"$unset": ["arr", "nested"]}),
+                json!({"$sort": {"_id": 1}}),
+            ],
+        ),
+        (
+            "sortSkipLimit",
+            vec![
+                json!({"$sort": {"v": -1, "_id": 1}}),
+                json!({"$skip": 3}),
+                json!({"$limit": 4}),
+            ],
+        ),
+        ("count", vec![json!({"$count": "n"})]),
+    ];
+    for (name, pipeline) in cases {
+        let sharded = docs
+            .aggregate(&pipeline)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let reference = local
+            .aggregate(&pipeline)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(sharded, reference, "stage case {name}");
+    }
+    std::env::remove_var("NONODB_SAMPLE_SEED");
+}
+
+#[test]
+fn sharded_global_stages_stream_past_the_find_materialization_budget() {
+    let _env = env_lock();
+    std::env::set_var("NONODB_FIND_MAX_DOCS", "5");
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..40 {
+        let doc = json!({
+            "_id": format!("stream-{index:03}"),
+            "g": format!("g{}", index % 4),
+            "v": index % 5,
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        local.insert_one(doc).unwrap();
+    }
+    let pipeline = [json!({"$sortByCount": "$g"}), json!({"$sort": {"_id": 1}})];
+    let sharded = docs.aggregate(&pipeline).unwrap();
+    let reference = local.aggregate(&pipeline).unwrap();
+    std::env::remove_var("NONODB_FIND_MAX_DOCS");
+    assert_eq!(sharded, reference);
+}
+
+#[test]
+fn sharded_filtered_group_streams_past_the_find_materialization_budget() {
+    let _env = env_lock();
+    std::env::remove_var("NONODB_AGGREGATE_ALLOW_SCAN");
+    std::env::set_var("NONODB_FIND_MAX_DOCS", "5");
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    for index in 0..40 {
+        docs.insert_one(json!({
+            "_id": format!("filter-stream-{index:03}"),
+            "n": index,
+            "g": if index % 2 == 0 { "a" } else { "b" },
+        }))
+        .unwrap();
+    }
+    let pipeline = [
+        json!({"$match": {"n": {"$gte": 0}}}),
+        json!({"$group": {"_id": null, "n": {"$sum": 1}, "sum": {"$sum": "$n"}}}),
+    ];
+    let rows = docs.aggregate(&pipeline).unwrap();
+    std::env::remove_var("NONODB_FIND_MAX_DOCS");
+    assert_eq!(rows[0]["n"], 40);
+    assert_eq!(rows[0]["sum"], 780);
+}
+
+#[test]
+fn sharded_project_before_group_matches_local_without_allow_scan() {
+    let _env = env_lock();
+    std::env::remove_var("NONODB_AGGREGATE_ALLOW_SCAN");
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..12 {
+        let doc = json!({
+            "_id": format!("projection-{index:03}"),
+            "g": if index % 2 == 0 { "a" } else { "b" },
+            "n": index,
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        local.insert_one(doc).unwrap();
+    }
+    let pipeline = [
+        json!({"$project": {"_id": 1, "g2": "$g"}}),
+        json!({"$group": {"_id": "$g2", "n": {"$sum": 1}}}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    assert_eq!(
+        docs.aggregate(&pipeline).unwrap(),
+        local.aggregate(&pipeline).unwrap()
+    );
+}
+
+#[test]
+fn sharded_filtered_group_matches_local_without_allow_scan() {
+    let _env = env_lock();
+    std::env::remove_var("NONODB_AGGREGATE_ALLOW_SCAN");
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local = local_store
+        .create_collection("ref", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..30 {
+        let doc = json!({
+            "_id": format!("filtered-{index:03}"),
+            "g": if index % 2 == 0 { "keep" } else { "drop" },
+            "v": index % 7,
+            "v2": index % 3,
+            "price": 10 + index % 5,
+            "volume": 1 + index % 4,
+        });
+        docs.insert_one(doc.clone()).unwrap();
+        local.insert_one(doc).unwrap();
+    }
+    let pipeline = [
+        json!({"$match": {"g": "keep"}}),
+        json!({"$group": {
+            "_id": "$g",
+            "n": {"$sum": 1},
+            "sum": {"$sum": "$v"},
+            "avg": {"$avg": "$v"},
+            "min": {"$min": "$v"},
+            "max": {"$max": "$v"},
+            "sd": {"$stdDevPop": "$v"},
+            "vwap": {"$vwap": {"price": "$price", "volume": "$volume"}},
+            "corr": {"$corr": {"x": "$v", "y": "$v2"}},
+        }}),
+    ];
+    let sharded = docs.aggregate(&pipeline).unwrap();
+    let reference = local.aggregate(&pipeline).unwrap();
+    assert_eq!(sharded, reference);
+}
+
+#[test]
+fn sharded_out_and_merge_are_idempotent_and_roll_back_on_failure() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let gap = ShardedCollection::create(root.path(), "contract-gap", options(3)).unwrap();
+    let target = ShardedCollection::create(root.path(), "contract-target", options(3)).unwrap();
+    target
+        .insert_one(json!({"_id": "stale-a", "v": 100}))
+        .unwrap();
+    target
+        .insert_one(json!({"_id": "stale-b", "v": 101}))
+        .unwrap();
+    drop(target);
+    for index in 0..6 {
+        gap.insert_one(json!({
+            "_id": format!("gap-{index}"),
+            "v": index,
+            "kind": "seed",
+        }))
+        .unwrap();
+    }
+    // $out replaces the target from a different sharded collection.
+    let out = gap
+        .aggregate(&[
+            json!({"$match": {"v": {"$gte": 4}}}),
+            json!({"$out": "contract-target"}),
+        ])
+        .unwrap();
+    assert_eq!(out[0]["inserted"], 2);
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    assert_eq!(target.count(&json!({})).unwrap(), 2);
+    assert!(target.find_by_key("stale-a").unwrap().is_none());
+    assert!(target.find_by_key("stale-b").unwrap().is_none());
+    drop(target);
+    assert_eq!(
+        gap.aggregate(&[
+            json!({"$match": {"v": {"$gte": 4}}}),
+            json!({"$out": "contract-target"}),
+        ])
+        .unwrap()[0]["inserted"],
+        2
+    );
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    assert_eq!(target.count(&json!({})).unwrap(), 2);
+    target.insert_one(json!({"_id": "gap-a", "v": 10})).unwrap();
+    target.insert_one(json!({"_id": "gap-b", "v": 11})).unwrap();
+    gap.insert_one(json!({"_id": "gap-a", "v": 10})).unwrap();
+    gap.insert_one(json!({"_id": "gap-b", "v": 11})).unwrap();
+    drop(target);
+
+    // $merge is idempotent for the same source rows.
+    let merge = [
+        json!({"$match": {"v": {"$gte": 10}}}),
+        json!({"$merge": {"into": "contract-target", "on": "_id"}}),
+    ];
+    let first = gap.aggregate(&merge).unwrap();
+    let second = gap.aggregate(&merge).unwrap();
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    assert_eq!(target.count(&json!({})).unwrap(), 4);
+    assert_eq!(first[0]["inserted"], 0);
+    assert_eq!(second[0]["inserted"], 0);
+    drop(target);
+
+    // whenMatched pipeline uses the existing doc as root and $$new as input.
+    let pipeline_merge = [
+        json!({"$match": {"v": {"$gte": 10}}}),
+        json!({"$merge": {
+            "into": "contract-target", "on": "_id",
+            "whenMatched": [{"$set": {"tag": "merged", "incoming_v": "$$new.v"}}]
+        }}),
+    ];
+    gap.aggregate(&pipeline_merge).unwrap();
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    let merged = target.find_by_key("gap-a").unwrap().unwrap();
+    assert_eq!(merged["tag"], "merged");
+    assert_eq!(merged["incoming_v"], 10);
+
+    // Force one insert followed by a matched failure. The snapshot must be
+    // restored, so the temporary new row does not survive.
+    let before = target.find(&FindQuery::default()).unwrap();
+    drop(target);
+    let error = gap
+        .aggregate(&[
+            json!({"$match": {"_id": {"$in": ["gap-4", "gap-5"]}}}),
+            json!({"$project": {
+                "_id": {"$cond": [{"$eq": ["$_id", "gap-4"]}, "gap-new", "$_id"]},
+                "v": "$v"
+            }}),
+            json!({"$merge": {
+                "into": "contract-target", "on": "_id", "whenMatched": "fail"
+            }}),
+        ])
+        .unwrap_err();
+    assert!(matches!(error, Error::Query(_)), "{error}");
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    let after = target.find(&FindQuery::default()).unwrap();
+    assert_eq!(before, after);
+    assert!(target.find_by_key("gap-new").unwrap().is_none());
+}
+
+#[test]
+fn sharded_out_restores_stale_rows_when_deletion_phase_fails() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let source = ShardedCollection::create(root.path(), "contract-gap", options(3)).unwrap();
+    let target = ShardedCollection::create(root.path(), "contract-target", options(3)).unwrap();
+    source.insert_one(json!({"_id": "new-1", "v": 1})).unwrap();
+    source.insert_one(json!({"_id": "new-2", "v": 2})).unwrap();
+    source
+        .insert_one(json!({"_id": "modified-1", "v": 2, "extra": true}))
+        .unwrap();
+    target
+        .insert_one(json!({"_id": "stale-1", "v": 10}))
+        .unwrap();
+    target
+        .insert_one(json!({"_id": "stale-2", "v": 11}))
+        .unwrap();
+    target
+        .insert_one(json!({"_id": "modified-1", "v": 1}))
+        .unwrap();
+    drop(target);
+    std::env::set_var("NONODB_SHARD_OUT_FAIL_AFTER_DELETES", "1");
+    let error = source
+        .aggregate(&[json!({"$out": "contract-target"})])
+        .unwrap_err();
+    std::env::remove_var("NONODB_SHARD_OUT_FAIL_AFTER_DELETES");
+    assert!(matches!(error, Error::Query(_)), "{error}");
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    eprintln!(
+        "after-rollback {:?}",
+        target.find(&FindQuery::default()).unwrap()
+    );
+    assert_eq!(target.count(&json!({})).unwrap(), 3);
+    assert!(target.find_by_key("stale-1").unwrap().is_some());
+    assert!(target.find_by_key("stale-2").unwrap().is_some());
+    assert_eq!(
+        target.find_by_key("modified-1").unwrap(),
+        Some(json!({"_id": "modified-1", "v": 1}))
+    );
+    assert!(target.find_by_key("new-1").unwrap().is_none());
+    assert!(target.find_by_key("new-2").unwrap().is_none());
+}
+
+#[test]
+fn sharded_merge_restores_modified_rows_when_later_row_fails() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let source = ShardedCollection::create(root.path(), "contract-gap", options(3)).unwrap();
+    let target = ShardedCollection::create(root.path(), "contract-target", options(3)).unwrap();
+    source
+        .insert_one(json!({"_id": "mod-1", "v": 2, "extra": true}))
+        .unwrap();
+    source.insert_one(json!({"_id": "new-x", "v": 3})).unwrap();
+    target.insert_one(json!({"_id": "mod-1", "v": 1})).unwrap();
+    drop(target);
+    let error = source
+        .aggregate(&[json!({"$merge": {
+            "into": "contract-target", "on": "_id",
+            "whenMatched": "replace", "whenNotMatched": "fail"
+        }})])
+        .unwrap_err();
+    assert!(matches!(error, Error::Query(_)), "{error}");
+    let target = ShardedCollection::open(root.path(), "contract-target").unwrap();
+    assert_eq!(target.count(&json!({})).unwrap(), 1);
+    assert_eq!(
+        target.find_by_key("mod-1").unwrap(),
+        Some(json!({"_id": "mod-1", "v": 1}))
+    );
 }
 
 #[test]
@@ -994,6 +1872,7 @@ fn sharded_history_and_get_version_merge_one_timeline() {
 
 #[test]
 fn sharded_one_shard_matches_single_collection_path() {
+    let _env = env_lock();
     let root = tempfile::tempdir().unwrap();
     let docs = ShardedCollection::create(root.path(), "docs", options(1)).unwrap();
     assert_eq!(docs.shard_count(), 1);
@@ -1035,4 +1914,343 @@ fn sharded_two_shards_route_and_apply_multi_writes() {
     assert_eq!(docs.count(&json!({"twos": true})).unwrap(), 20);
     assert_eq!(docs.delete(&json!({"twos": true}), true).unwrap(), 20);
     assert_eq!(docs.count(&json!({})).unwrap(), 0);
+}
+
+#[test]
+fn sharded_routed_aggregate_and_count_are_mergeable() {
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    for index in 0..30 {
+        docs.insert_one(json!({
+            "_id": format!("routed-{index:03}"),
+            "status": if index % 2 == 0 { "paid" } else { "other" },
+            "amount": index,
+        }))
+        .unwrap();
+    }
+    let rows = docs
+        .aggregate(&[
+            json!({"$match": {"_id": {"$in": ["routed-004", "missing-999"]}}}),
+            json!({"$group": {"_id": "$status", "n": {"$sum": 1}}}),
+        ])
+        .unwrap();
+    assert_eq!(rows, vec![json!({"_id": "paid", "n": 1})]);
+
+    let counted = docs.aggregate(&[json!({"$count": "n"})]).unwrap();
+    assert_eq!(counted, vec![json!({"n": 30})]);
+}
+
+#[test]
+fn sharded_aggregate_explain_is_targeted_or_scatter() {
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    for index in 0..30 {
+        docs.insert_one(json!({"_id": format!("plan-{index:03}"), "g": index % 3, "v": index}))
+            .unwrap();
+    }
+    let targeted = docs
+        .explain_aggregate(&[
+            json!({"$match": {"_id": {"$in": ["plan-000", "plan-001"]}}}),
+            json!({"$group": {"_id": "$g", "n": {"$sum": 1}}}),
+        ])
+        .unwrap();
+    assert_eq!(targeted["plan"], "targeted");
+    assert_eq!(targeted["sharded"], true);
+    assert!(targeted["targeted_shards"].as_array().unwrap().len() <= 2);
+    assert_eq!(targeted["pushdown"].as_array().unwrap().len(), 1);
+    assert_eq!(targeted["merge"], "shard-partial-merge");
+    assert_eq!(targeted["estimates"]["documents"], 2);
+    assert_eq!(targeted["estimates"]["basis"], "requested_ids");
+
+    let scatter = docs
+        .explain_aggregate(&[json!({"$match": {"g": 1}}), json!({"$sort": {"v": 1}})])
+        .unwrap();
+    assert_eq!(scatter["plan"], "scatter");
+    assert_eq!(scatter["shards"], 3);
+    assert_eq!(scatter["merge"], "global-sort-merge");
+    assert_eq!(scatter["estimates"]["basis"], "collection_rows_upper_bound");
+    assert!(scatter["limits"]["max_docs"].as_u64().unwrap() > 0);
+}
+
+#[test]
+fn sharded_lookup_equality_matches_local_across_shards() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let foreign = ShardedCollection::create(root.path(), "foreign", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let local_store = Store::open(local_root.path()).unwrap();
+    let local_docs = local_store
+        .create_collection("docs", CollectionProfile::Standard)
+        .unwrap();
+    let local_foreign = local_store
+        .create_collection("foreign", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..30 {
+        let host = json!({
+            "_id": format!("host-{index:03}"),
+            "fk": index % 7,
+            "arr": [index % 3, index % 5],
+        });
+        docs.insert_one(host.clone()).unwrap();
+        local_docs.insert_one(host).unwrap();
+        let row = json!({
+            "_id": format!("foreign-{index:03}"),
+            "fk": index % 7,
+            "v": index,
+        });
+        foreign.insert_one(row.clone()).unwrap();
+        local_foreign.insert_one(row).unwrap();
+    }
+    let pipeline = [
+        json!({"$lookup": {"from": "foreign", "localField": "fk", "foreignField": "fk", "as": "joined"}}),
+        json!({"$sort": {"_id": 1}}),
+    ];
+    let direct = foreign
+        .find(&nonodb_core::FindQuery {
+            filter: json!({"fk": 0}),
+            limit: Some(10),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(!direct.is_empty(), "direct foreign find returned empty");
+    foreign.close();
+    let rows = docs.aggregate(&pipeline).unwrap();
+    assert_eq!(rows, local_docs.aggregate(&pipeline).unwrap());
+    assert_eq!(rows.len(), 30);
+    for row in &rows {
+        let joined = row["joined"].as_array().unwrap();
+        assert!(!joined.is_empty());
+        let mut ids: Vec<_> = joined
+            .iter()
+            .map(|doc| doc["_id"].as_str().unwrap())
+            .collect();
+        let sorted = ids.clone();
+        ids.sort();
+        assert_eq!(ids, sorted);
+    }
+    let missing = docs
+        .aggregate(&[json!({"$lookup": {"from": "missing", "localField": "fk", "foreignField": "fk", "as": "joined"}})])
+        .unwrap();
+    assert!(missing
+        .iter()
+        .all(|row| row["joined"].as_array().unwrap().is_empty()));
+}
+
+#[test]
+fn sharded_unionwith_appends_without_dedup() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let archive = ShardedCollection::create(root.path(), "archive", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let store = Store::open(local_root.path()).unwrap();
+    let local_docs = store
+        .create_collection("docs", CollectionProfile::Standard)
+        .unwrap();
+    let local_archive = store
+        .create_collection("archive", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..9 {
+        let row = json!({"_id": format!("doc-{index:03}"), "v": index});
+        docs.insert_one(row.clone()).unwrap();
+        local_docs.insert_one(row).unwrap();
+    }
+    for index in 0..5 {
+        let row = json!({"_id": format!("doc-{index:03}"), "v": 100 + index});
+        archive.insert_one(row.clone()).unwrap();
+        local_archive.insert_one(row).unwrap();
+    }
+    archive.close();
+    let pipeline = [json!({"$unionWith": {"coll": "archive"}})];
+    let rows = docs.aggregate(&pipeline).unwrap();
+    assert_eq!(rows, local_docs.aggregate(&pipeline).unwrap());
+    assert_eq!(rows.len(), 14);
+    assert_eq!(rows[0]["_id"], "doc-000");
+    assert_eq!(rows[8]["_id"], "doc-008");
+    assert!(rows.iter().filter(|row| row["_id"] == "doc-000").count() >= 2);
+
+    let missing = docs
+        .aggregate(&[json!({"$unionWith": "does-not-exist"})])
+        .unwrap();
+    assert_eq!(missing.len(), 9);
+}
+
+#[test]
+fn sharded_graphlookup_bfs_cycle_depth_and_limit() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let edges = ShardedCollection::create(root.path(), "edges", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let store = Store::open(local_root.path()).unwrap();
+    let local_docs = store
+        .create_collection("docs", CollectionProfile::Standard)
+        .unwrap();
+    let local_edges = store
+        .create_collection("edges", CollectionProfile::Standard)
+        .unwrap();
+    let start_row = json!({"_id": "start", "node": "a"});
+    docs.insert_one(start_row.clone()).unwrap();
+    local_docs.insert_one(start_row).unwrap();
+    for (id, from, to) in [
+        ("e1", "a", "b"),
+        ("e2", "b", "c"),
+        ("e3", "c", "d"),
+        ("e4", "d", "a"),
+    ] {
+        let row = json!({"_id": id, "from": from, "to": to});
+        edges.insert_one(row.clone()).unwrap();
+        local_edges.insert_one(row).unwrap();
+    }
+    edges.close();
+    let pipeline = [json!({"$graphLookup": {
+        "from": "edges",
+        "startWith": "$node",
+        "connectFromField": "to",
+        "connectToField": "from",
+        "as": "path",
+        "maxDepth": 2,
+        "depthField": "depth"
+    }})];
+    let rows = docs.aggregate(&pipeline).unwrap();
+    assert_eq!(rows, local_docs.aggregate(&pipeline).unwrap());
+    let path = rows[0]["path"].as_array().unwrap();
+    assert_eq!(path.len(), 3);
+    assert_eq!(path[0]["_id"], "e1");
+    assert_eq!(path[0]["depth"], 0);
+    assert_eq!(path[1]["_id"], "e2");
+    assert_eq!(path[1]["depth"], 1);
+    assert_eq!(path[2]["_id"], "e3");
+    assert_eq!(path[2]["depth"], 2);
+}
+
+#[test]
+fn sharded_sql_select_order_limit_offset_matches_local() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let store = Store::open(local_root.path()).unwrap();
+    let local = store
+        .create_collection("docs", CollectionProfile::Standard)
+        .unwrap();
+    for index in 0..40 {
+        let row = json!({
+            "_id": format!("s{index:03}"),
+            "team": if index % 2 == 0 { "a" } else { "b" },
+            "score": index % 9,
+            "name": format!("n{}", index % 5),
+        });
+        docs.insert_one(row.clone()).unwrap();
+        local.insert_one(row).unwrap();
+    }
+    let sql = "SELECT _id, score, name FROM docs WHERE score >= 3 ORDER BY score DESC, _id ASC LIMIT 7 OFFSET 2";
+    let prepared = nonodb_core::sql::PreparedSql::parse(sql).unwrap();
+    let sharded_rows = prepared.execute_sharded(&docs, &[]).unwrap();
+    let local_rows = prepared.execute(&local, &[]).unwrap();
+    assert_eq!(sharded_rows, local_rows);
+    assert_eq!(sharded_rows.len(), 7);
+    let plan = prepared.explain_sharded(&docs, &[]).unwrap();
+    assert_eq!(plan["sharded"], true);
+    assert_eq!(plan["shards"], 3);
+    assert_eq!(plan["merge"], "global-sort-merge");
+    assert_eq!(plan["plan"], "scatter");
+}
+
+#[test]
+fn sharded_lookup_null_missing_duplicates_and_arrays_match_local() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(4)).unwrap();
+    let foreign = ShardedCollection::create(root.path(), "foreign", options(4)).unwrap();
+    let local_root = tempfile::tempdir().unwrap();
+    let store = Store::open(local_root.path()).unwrap();
+    let local_docs = store
+        .create_collection("docs", CollectionProfile::Standard)
+        .unwrap();
+    let local_foreign = store
+        .create_collection("foreign", CollectionProfile::Standard)
+        .unwrap();
+    let hosts = vec![
+        json!({"_id": "h1", "fk": 1}),
+        json!({"_id": "h2", "fk": null}),
+        json!({"_id": "h3"}),
+        json!({"_id": "h4", "fk": [1, 2]}),
+        json!({"_id": "h5", "fk": 1}),
+    ];
+    let rows = vec![
+        json!({"_id": "f1", "fk": 1, "v": "a"}),
+        json!({"_id": "f2", "fk": 1, "v": "b"}),
+        json!({"_id": "f3", "fk": null, "v": "n"}),
+        json!({"_id": "f4", "v": "missing"}),
+        json!({"_id": "f5", "fk": 2, "v": "c"}),
+        json!({"_id": "f6", "fk": [1, 2], "v": "multi"}),
+    ];
+    for host in hosts {
+        docs.insert_one(host.clone()).unwrap();
+        local_docs.insert_one(host).unwrap();
+    }
+    for row in rows {
+        foreign.insert_one(row.clone()).unwrap();
+        local_foreign.insert_one(row).unwrap();
+    }
+    foreign.close();
+    let pipeline = [json!({"$lookup": {
+        "from": "foreign",
+        "localField": "fk",
+        "foreignField": "fk",
+        "as": "joined"
+    }})];
+    let sharded = docs.aggregate(&pipeline).unwrap();
+    let local = local_docs.aggregate(&pipeline).unwrap();
+    assert_eq!(sharded, local);
+    for row in &sharded {
+        assert!(row["joined"].as_array().unwrap().len() <= 4);
+    }
+}
+
+#[test]
+fn sharded_explain_reports_join_side_pushdown_and_limits() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    docs.insert_one(json!({"_id": "a", "fk": 1})).unwrap();
+    let plan = docs
+        .explain_aggregate(&[
+            json!({"$match": {"_id": "a"}}),
+            json!({"$lookup": {
+                "from": "foreign",
+                "localField": "fk",
+                "foreignField": "fk",
+                "as": "joined"
+            }}),
+            json!({"$sort": {"_id": 1}}),
+        ])
+        .unwrap();
+    assert_eq!(plan["plan"], "targeted");
+    assert_eq!(plan["join"]["type"], "lookup");
+    assert_eq!(plan["join"]["mode"], "equality");
+    assert_eq!(plan["join"]["build_side"], "foreign");
+    assert_eq!(plan["pushdown"].as_array().unwrap().len(), 1);
+    assert!(plan["limits"]["max_docs"].as_u64().unwrap() > 0);
+}
+
+#[test]
+fn sharded_sql_explain_uses_the_execution_planner_for_targeted_ids() {
+    let _env = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+    docs.insert_one(json!({"_id": "sql-target", "v": 1}))
+        .unwrap();
+    let prepared =
+        nonodb_core::sql::PreparedSql::parse("SELECT _id FROM docs WHERE _id = 'sql-target'")
+            .unwrap();
+    let plan = prepared.explain_sharded(&docs, &[]).unwrap();
+    assert_eq!(plan["plan"], "targeted");
+    assert_eq!(plan["shards"], 3);
+    assert_eq!(plan["targeted_shards"].as_array().unwrap().len(), 1);
+    assert_eq!(plan["estimates"]["documents"], 1);
+    assert_eq!(plan["estimates"]["basis"], "requested_ids");
+    assert_eq!(prepared.execute_sharded(&docs, &[]).unwrap().len(), 1);
 }

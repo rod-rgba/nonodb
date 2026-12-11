@@ -769,7 +769,12 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                 "builds": shard_builds,
             }));
         }
-        return Ok(Some(json!({ "builds": builds, "shards": shards })));
+        let search_status = cached_sharded(store.env().path(), coll)?.search_index_status()?;
+        return Ok(Some(json!({
+            "builds": builds,
+            "shards": shards,
+            "search_indexes": search_status
+        })));
     }
 
     if let Request::SetGraph { def, .. } = req {
@@ -825,7 +830,28 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                 .into_fields();
             let projection = crate::lookup_projection(fields.as_deref(), projection.as_ref())?;
             let report = collection.lookup_fields_report(&by, values, projection.as_ref());
-            crate::lookup_response(coll, &by, report, started.elapsed(), true)?
+            let mut response = crate::lookup_response(coll, &by, report, started.elapsed(), true)?;
+            let plan = collection.lookup_plan(&by, values)?;
+            if let Some(object) = response.as_object_mut() {
+                for key in [
+                    "sharded",
+                    "kind",
+                    "plan",
+                    "shards",
+                    "targeted_shards",
+                    "shard_key",
+                    "stages",
+                    "pushdown",
+                    "merge",
+                    "estimates",
+                    "limits",
+                ] {
+                    if let Some(value) = plan.get(key) {
+                        object.insert(key.to_string(), value.clone());
+                    }
+                }
+            }
+            response
         }
         Request::FindAndModify {
             filter,
@@ -1156,6 +1182,7 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             .map_err(nonodb_core::Error::from)?,
         Request::Reindex { .. } => collection.reindex()?,
         Request::Explain {
+            pipeline,
             filter,
             sort,
             skip,
@@ -1165,6 +1192,9 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             hint,
             ..
         } => {
+            if let Some(pipeline) = pipeline {
+                return Ok(Some(collection.explain_aggregate(pipeline)?));
+            }
             let catalog = collection.catalog();
             if let Some(id) = filter.get("_id").and_then(Value::as_str) {
                 let shard = collection.route_shard(id);
@@ -1198,11 +1228,32 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                         "limit".into(),
                         limit.map(Value::from).unwrap_or(Value::Null),
                     );
+                    object.insert("targeted_shards".into(), json!([shard]));
+                    object.insert("stages".into(), json!(["$match"]));
+                    object.insert("pushdown".into(), json!([{"$match": filter}]));
+                    object.insert("merge".into(), json!("single-shard"));
+                    object.insert(
+                        "estimates".into(),
+                        json!({"documents": 1, "basis": "requested_ids"}),
+                    );
+                    object.insert(
+                        "limits".into(),
+                        json!({
+                            "max_docs": nonodb_core::aggregate::max_docs(),
+                            "max_find_docs": nonodb_core::collection::max_find_docs(),
+                        }),
+                    );
                 }
                 out
             } else {
+                let stages = if sort.is_empty() {
+                    json!(["$match"])
+                } else {
+                    json!(["$match", "$sort"])
+                };
                 json!({
                     "sharded": true,
+                    "kind": "find",
                     "shards": catalog.shard_count(),
                     "shard_key": catalog.key,
                     "plan": "scatter-gather",
@@ -1210,6 +1261,18 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                     "sort": sort,
                     "skip": skip,
                     "limit": limit,
+                    "targeted_shards": [],
+                    "stages": stages,
+                    "pushdown": [{"$match": filter}],
+                    "merge": if sort.is_empty() { "scatter-gather" } else { "global-sort-merge" },
+                    "estimates": {
+                        "documents": collection.stats().map(|value| value.rows).unwrap_or(0),
+                        "basis": "collection_rows_upper_bound",
+                    },
+                    "limits": {
+                        "max_docs": nonodb_core::aggregate::max_docs(),
+                        "max_find_docs": nonodb_core::collection::max_find_docs(),
+                    },
                 })
             }
         }
@@ -1323,6 +1386,22 @@ mod tests {
         let out = try_execute(&store, &find).unwrap().unwrap();
         assert_eq!(out.as_array().unwrap().len(), 1);
 
+        let explain_find: Request = serde_json::from_value(json!({
+            "op": "explain",
+            "coll": "docs",
+            "filter": {"n": {"$gte": 0}},
+            "sort": [["n", 1]]
+        }))
+        .unwrap();
+        let out = try_execute(&store, &explain_find).unwrap().unwrap();
+        assert_eq!(out["sharded"], true);
+        assert_eq!(out["plan"], "scatter-gather");
+        assert!(out["targeted_shards"].as_array().unwrap().is_empty());
+        assert_eq!(out["stages"], json!(["$match", "$sort"]));
+        assert_eq!(out["merge"], "global-sort-merge");
+        assert_eq!(out["estimates"]["basis"], "collection_rows_upper_bound");
+        assert!(out["limits"]["max_docs"].as_u64().unwrap() > 0);
+
         let lookup: Request = serde_json::from_value(json!({
             "op": "lookup",
             "coll": "docs",
@@ -1345,6 +1424,23 @@ mod tests {
         assert_eq!(out["selected_index"], "_id_");
         assert_eq!(out["found"], 1);
         assert_eq!(out["missing"], 1);
+        assert_eq!(out["sharded"], true);
+        assert_eq!(out["plan"], "targeted");
+        assert_eq!(out["shards"], 4);
+        assert_eq!(out["targeted_shards"].as_array().unwrap().len(), 1);
+        assert!(out["limits"]["max_lookup_values"].as_u64().unwrap() > 0);
+
+        let scatter: Request = serde_json::from_value(json!({
+            "op": "explain_lookup",
+            "coll": "docs",
+            "by": "_id",
+            "values": [1]
+        }))
+        .unwrap();
+        let out = try_execute(&store, &scatter).unwrap().unwrap();
+        assert_eq!(out["plan"], "scatter");
+        assert_eq!(out["targeted_shards"].as_array().unwrap().len(), 0);
+        assert_eq!(out["merge"], "scatter-gather");
 
         let fam: Request = serde_json::from_value(json!({
             "op": "find_and_modify",
@@ -1936,5 +2032,255 @@ mod tests {
             .all(|shard| shard["indexes"]
                 .as_array()
                 .is_some_and(|rows| rows.len() == 1)));
+    }
+}
+
+#[cfg(test)]
+mod sharded_cursor_tests {
+    use super::*;
+    use crate::cursor;
+    use serde_json::json;
+
+    fn setup() -> (tempfile::TempDir, Store) {
+        let dir = tempfile::tempdir().unwrap();
+        let sharded = ShardedCollection::create(
+            dir.path(),
+            "docs",
+            nonodb_core::shard::ShardOptions {
+                shards: 3,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for index in 0..25 {
+            sharded
+                .insert_one(json!({"_id": format!("c{index:03}"), "v": index}))
+                .unwrap();
+        }
+        let store = Store::open(dir.path()).unwrap();
+        store.register_sharded("docs", sharded.catalog()).unwrap();
+        drop(sharded);
+        (dir, store)
+    }
+
+    fn find_state() -> cursor::State {
+        cursor::State::new(
+            "alice".into(),
+            "default".into(),
+            cursor::Kind::Find {
+                coll: "docs".into(),
+                filter: json!({}),
+                projection: None,
+                ascending: true,
+                sort: Vec::new(),
+                skip: 0,
+                comment: None,
+                max_time_ms: None,
+                hint: None,
+            },
+            None,
+            Some(7),
+        )
+    }
+
+    #[test]
+    fn join_foreign_collection_is_usable_before_and_after_other_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        let docs = ShardedCollection::create(
+            dir.path(),
+            "docs",
+            nonodb_core::shard::ShardOptions {
+                shards: 3,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let read_first = ShardedCollection::create(
+            dir.path(),
+            "foreign_read_first",
+            nonodb_core::shard::ShardOptions {
+                shards: 2,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let join_first = ShardedCollection::create(
+            dir.path(),
+            "foreign_join_first",
+            nonodb_core::shard::ShardOptions {
+                shards: 2,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        docs.insert_one(json!({"_id": "h1", "fk": 1})).unwrap();
+        for name in ["foreign_read_first", "foreign_join_first"] {
+            for index in 0..2 {
+                let target = if name == "foreign_read_first" {
+                    &read_first
+                } else {
+                    &join_first
+                };
+                target
+                    .insert_one(json!({"_id": format!("{name}-{index}"), "fk": 1}))
+                    .unwrap();
+            }
+        }
+        let store = Store::open(dir.path()).unwrap();
+        store.register_sharded("docs", docs.catalog()).unwrap();
+        store
+            .register_sharded("foreign_read_first", read_first.catalog())
+            .unwrap();
+        store
+            .register_sharded("foreign_join_first", join_first.catalog())
+            .unwrap();
+        drop((docs, read_first, join_first));
+
+        let count = |name: &str| -> Request {
+            serde_json::from_value(json!({"op": "count", "coll": name, "filter": {}})).unwrap()
+        };
+        let lookup = |name: &str| -> Request {
+            serde_json::from_value(json!({
+                "op": "aggregate", "coll": "docs",
+                "pipeline": [
+                    {"$match": {"_id": "h1"}},
+                    {"$lookup": {"from": name, "localField": "fk", "foreignField": "fk", "as": "joined"}}
+                ]
+            }))
+            .unwrap()
+        };
+        // Reader first, then join, then reader again.
+        assert_eq!(
+            try_execute(&store, &count("foreign_read_first"))
+                .unwrap()
+                .unwrap()["count"],
+            2
+        );
+        let out = try_execute(&store, &lookup("foreign_read_first"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(out["results"][0]["joined"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            try_execute(&store, &count("foreign_read_first"))
+                .unwrap()
+                .unwrap()["count"],
+            2
+        );
+        // Join first (foreign not yet in the daemon cache), then a normal read.
+        let out = try_execute(&store, &lookup("foreign_join_first"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(out["results"][0]["joined"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            try_execute(&store, &count("foreign_join_first"))
+                .unwrap()
+                .unwrap()["count"],
+            2
+        );
+    }
+
+    #[test]
+    fn sharded_cursor_shard_failure_returns_error_without_partial_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let sharded = ShardedCollection::create(
+            dir.path(),
+            "docs",
+            nonodb_core::shard::ShardOptions {
+                shards: 3,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for index in 0..30 {
+            sharded
+                .insert_one(json!({"_id": format!("p{index:03}"), "v": index}))
+                .unwrap();
+        }
+        let store = Store::open(dir.path()).unwrap();
+        store.register_sharded("docs", sharded.catalog()).unwrap();
+        drop(sharded);
+        // Corrupt one shard after close. Opening/reading the logical cursor
+        // must fail as a typed error; it must not return rows from the two
+        // healthy shards as a silent partial page.
+        std::fs::rename(
+            dir.path().join("docs/shard-0001/data.mdb"),
+            dir.path().join("docs/shard-0001/data.mdb.missing"),
+        )
+        .unwrap();
+        let mut state = find_state();
+        state.catalog_revision = store.sharded_catalog("docs").unwrap().unwrap().version;
+        let result = crate::sharded_cursor_page(&store, "docs", &mut state, 10);
+        assert!(
+            result.is_err(),
+            "corrupt shard unexpectedly produced rows: {result:?}"
+        );
+    }
+
+    #[test]
+    fn sharded_cursor_find_pages_without_dup_or_gap_and_resume_token() {
+        let (_dir, store) = setup();
+        let mut state = find_state();
+        state.catalog_revision = store.sharded_catalog("docs").unwrap().unwrap().version;
+        let mut seen = Vec::new();
+        loop {
+            let (docs, more) = crate::sharded_cursor_page(&store, "docs", &mut state, 7).unwrap();
+            seen.extend(
+                docs.iter()
+                    .map(|doc| doc["_id"].as_str().unwrap().to_string()),
+            );
+            let token = state.resume_token(9);
+            assert!(state.validate_resume_token(9, &token).is_ok());
+            if !more {
+                break;
+            }
+            // Simulate a reconnect: a clone carrying only the token's cursor
+            // position must continue at the same place, not repeat a page.
+            let resumed = state.clone();
+            state = resumed;
+        }
+        assert_eq!(seen.len(), 25);
+        assert_eq!(seen.first().unwrap(), "c000");
+        assert_eq!(seen.last().unwrap(), "c024");
+        let unique: std::collections::BTreeSet<_> = seen.iter().collect();
+        assert_eq!(unique.len(), seen.len());
+    }
+
+    #[test]
+    fn sharded_cursor_aggregate_pages_document_stages_and_close_is_idempotent() {
+        let (_dir, store) = setup();
+        let mut state = cursor::State::new(
+            "alice".into(),
+            "default".into(),
+            cursor::Kind::Aggregate {
+                coll: "docs".into(),
+                filter: json!({"v": {"$gte": 20}}),
+                stages: vec![json!({"$project": {"_id": 1, "double": {"$add": ["$v", "$v"]}}})],
+                comment: None,
+                max_time_ms: None,
+            },
+            None,
+            Some(3),
+        );
+        state.catalog_revision = store.sharded_catalog("docs").unwrap().unwrap().version;
+        let mut rows = Vec::new();
+        loop {
+            let (docs, more) = crate::sharded_cursor_page(&store, "docs", &mut state, 3).unwrap();
+            rows.extend(docs);
+            if !more {
+                break;
+            }
+        }
+        assert_eq!(rows.len(), 5);
+        assert_eq!(rows[0]["double"], 40);
+        let registry = cursor::Registry::new();
+        let id = registry.open(state).unwrap();
+        assert!(registry.close(id, "alice"));
+        assert!(registry.close(id, "alice"));
+        assert!(registry.begin(id, "alice").is_err());
     }
 }

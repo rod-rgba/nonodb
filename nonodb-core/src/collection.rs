@@ -34,7 +34,8 @@ use crate::query::{
 };
 use crate::search::{self, SearchIndexDef, SearchKind, TextQueryMode};
 use crate::search_segment::{
-    DocVerifier, FuzzySegmentBuilder, FuzzySegmentReader, SegmentBuilder, SegmentReader, SegmentSet,
+    DocVerifier, FuzzySegmentBuilder, FuzzySegmentReader, SearchHit, SegmentBuilder, SegmentReader,
+    SegmentSet,
 };
 use crate::store::MAX_DOCUMENT_BYTES;
 use crate::subscriptions::{self, Subscription};
@@ -610,6 +611,42 @@ fn posting_ids(
 /// need more results must set an explicit `limit`, use [`Collection::find_stream`],
 /// or use the existing `for_each_find_in` / `scan_count_in` streaming helpers.
 pub const MAX_FIND_DOCS: usize = 100_000;
+
+/// Maximum number of rows a single search page may materialize.
+///
+/// Search pages are exact up to this budget: `skip + limit` is resolved
+/// against the real (sorted) match list instead of the historical hard
+/// `limit(1000)` truncation that silently shortened deep pages. Requests above
+/// the budget fail with a typed error so a short page is never mistaken for a
+/// complete one. Override with `NONODB_SEARCH_MAX_PAGE`.
+pub const MAX_SEARCH_PAGE: usize = 100_000;
+
+/// Maximum number of ranked hits an exact count/facet scan may walk on one
+/// collection. Above this the scan fails with a typed error instead of
+/// reporting an approximate count.
+pub const MAX_SEARCH_MATCH_SCAN: usize = 5_000_000;
+
+/// Effective search page budget.
+pub fn max_search_page() -> usize {
+    std::env::var("NONODB_SEARCH_MAX_PAGE")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(MAX_SEARCH_PAGE)
+}
+
+/// Validates a `skip + limit` search page and returns the effective limit.
+fn search_page_limit(skip: usize, limit: Option<usize>, what: &str) -> Result<usize> {
+    let limit = limit.unwrap_or(10);
+    let end = skip.saturating_add(limit);
+    if end > max_search_page() {
+        return Err(Error::Query(format!(
+            "{what} page skip {skip} + limit {limit} exceeds the {} row search page budget; narrow the page",
+            max_search_page()
+        )));
+    }
+    Ok(limit)
+}
 
 /// Effective budget for an unbounded `find`.
 pub fn max_find_docs() -> usize {
@@ -1824,7 +1861,7 @@ impl<'e> Collection<'e> {
 
     /// Fetches a document by `_id`, branching to the bucket store for
     /// time-series collections.
-    fn document_in(&self, txn: &RoTxn<'_>, id: &str) -> Result<Option<Value>> {
+    pub(crate) fn document_in(&self, txn: &RoTxn<'_>, id: &str) -> Result<Option<Value>> {
         if self.profile.is_timeseries() {
             let settings = self.timeseries_settings_in(txn)?.unwrap_or_default();
             return crate::timeseries::find_by_id(txn, self.env, &self.name, &settings, id);
@@ -4486,25 +4523,23 @@ impl<'e> Collection<'e> {
         limit: Option<usize>,
     ) -> Result<Vec<Value>> {
         if !self.ttl_filter_active(rtxn)? {
-            return self.vector_search_in_unfiltered(rtxn, field, query, filter, skip, limit);
+            let limit = search_page_limit(skip, limit, "vector_search")?;
+            return self.vector_search_in_unfiltered(rtxn, field, query, filter, skip, Some(limit));
         }
-        let target = skip.saturating_add(limit.unwrap_or(10).min(1000));
+        let take = search_page_limit(skip, limit, "vector_search")?;
+        let target = skip.saturating_add(take);
         if target == 0 {
             return Ok(Vec::new());
         }
-        let mut fetch = target.saturating_mul(2).clamp(target, 1000);
+        let mut fetch = target.saturating_mul(2).clamp(target, max_search_page());
         loop {
             let docs =
                 self.vector_search_in_unfiltered(rtxn, field, query, filter, 0, Some(fetch))?;
             let filtered = self.retain_visible_docs(rtxn, docs)?;
-            if filtered.len() >= target || fetch >= 1000 {
-                return Ok(filtered
-                    .into_iter()
-                    .skip(skip)
-                    .take(limit.unwrap_or(10))
-                    .collect());
+            if filtered.len() >= target || fetch >= max_search_page() {
+                return Ok(filtered.into_iter().skip(skip).take(take).collect());
             }
-            fetch = (fetch * 2).min(1000);
+            fetch = (fetch * 2).min(max_search_page());
         }
     }
 
@@ -4539,7 +4574,7 @@ impl<'e> Collection<'e> {
             return Err(Error::Query(format!("no vector index on field `{field}`")));
         };
 
-        let limit = limit.unwrap_or(10).min(1000);
+        let limit = limit.unwrap_or(10).min(max_search_page());
         let want = limit.saturating_add(skip);
         if want == 0 {
             return Ok(Vec::new());
@@ -6431,22 +6466,21 @@ impl<'e> Collection<'e> {
         Ok(out)
     }
 
+    /// Ranks hits for one segment-backed text index without resolving
+    /// documents. Counting and id-only scans use this so they never
+    /// materialize every matching document.
     #[allow(clippy::too_many_arguments)]
-    fn search_segment_text_index_in(
+    fn segment_text_hits_in(
         &self,
         rtxn: &RoTxn<'_>,
         def: &SearchIndexDef,
         query: &str,
         skip: usize,
-        limit: Option<usize>,
+        max: usize,
         allowed: Option<&HashSet<String>>,
         verify: Option<&DocVerifier<'_>>,
         phrases: &[Vec<String>],
-    ) -> Result<Vec<Value>> {
-        let max = limit.unwrap_or(10).min(1000);
-        if max == 0 {
-            return Ok(Vec::new());
-        }
+    ) -> Result<Vec<SearchHit>> {
         let Some(manifest) = self.segment_manifest_in(rtxn, &def.name)? else {
             return Ok(Vec::new());
         };
@@ -6476,11 +6510,134 @@ impl<'e> Collection<'e> {
             }
             set.set_exact_stats(documents, total_doc_len, df);
         }
-        let hits = if phrases.is_empty() {
+        Ok(if phrases.is_empty() {
             set.search_verified(query, skip, max, allowed, verify)?
         } else {
             set.search_verified_phrases(query, skip, max, allowed, verify, phrases)?
-        };
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_text_index_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        name: &str,
+        query: &str,
+        filter: &Value,
+        skip: usize,
+        limit: Option<usize>,
+        mode: TextQueryMode,
+    ) -> Result<Vec<Value>> {
+        if !self.ttl_filter_active(rtxn)? {
+            let take = search_page_limit(skip, limit, "search")?;
+            return self.search_text_index_in_unfiltered(
+                rtxn,
+                name,
+                query,
+                filter,
+                skip,
+                Some(take),
+                mode,
+            );
+        }
+        let take = search_page_limit(skip, limit, "search")?;
+        let target = skip.saturating_add(take);
+        if target == 0 {
+            return Ok(Vec::new());
+        }
+        let mut fetch = target.saturating_mul(2).clamp(target, max_search_page());
+        loop {
+            let docs = self.search_text_index_in_unfiltered(
+                rtxn,
+                name,
+                query,
+                filter,
+                0,
+                Some(fetch),
+                mode,
+            )?;
+            let filtered = self.retain_visible_docs(rtxn, docs)?;
+            if filtered.len() >= target || fetch >= max_search_page() {
+                return Ok(filtered.into_iter().skip(skip).take(take).collect());
+            }
+            fetch = (fetch * 2).min(max_search_page());
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn search_text_index_in_unfiltered(
+        &self,
+        rtxn: &RoTxn<'_>,
+        name: &str,
+        query: &str,
+        filter: &Value,
+        skip: usize,
+        limit: Option<usize>,
+        mode: TextQueryMode,
+    ) -> Result<Vec<Value>> {
+        let hits = self.text_query_hits_in(rtxn, name, query, filter, skip, limit, mode)?;
+        self.search_hits_to_docs_in(rtxn, hits)
+    }
+
+    /// Exact number of documents matching one text index query, without
+    /// materializing the documents.
+    ///
+    /// The count comes from the full ranked hit list, so it is exact and not a
+    /// `limit(1000)` lower bound. A scan that would exceed
+    /// [`MAX_SEARCH_MATCH_SCAN`] fails loudly instead of reporting a cap.
+    pub fn search_match_count_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        name: &str,
+        query: &str,
+        filter: &Value,
+    ) -> Result<usize> {
+        let hits = self.text_query_hits_in(
+            rtxn,
+            name,
+            query,
+            filter,
+            0,
+            Some(MAX_SEARCH_MATCH_SCAN),
+            TextQueryMode::Native,
+        )?;
+        if hits.len() >= MAX_SEARCH_MATCH_SCAN {
+            return Err(Error::Query(format!(
+                "search count scan exceeded {MAX_SEARCH_MATCH_SCAN} matches on text index `{name}`; use an aggregated count"
+            )));
+        }
+        Ok(hits.len())
+    }
+
+    /// Every matching document id for one text index query, in ranked order.
+    ///
+    /// Used by `$searchMeta` facets, which need one pass over the match set
+    /// that is independent of the caller's page size.
+    pub fn search_match_ids_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        name: &str,
+        query: &str,
+        filter: &Value,
+    ) -> Result<Vec<String>> {
+        let hits = self.text_query_hits_in(
+            rtxn,
+            name,
+            query,
+            filter,
+            0,
+            Some(MAX_SEARCH_MATCH_SCAN),
+            TextQueryMode::Native,
+        )?;
+        if hits.len() >= MAX_SEARCH_MATCH_SCAN {
+            return Err(Error::Query(format!(
+                "search id scan exceeded {MAX_SEARCH_MATCH_SCAN} matches on text index `{name}`; narrow the filter"
+            )));
+        }
+        Ok(hits.into_iter().map(|hit| hit.id).collect())
+    }
+
+    fn search_hits_to_docs_in(&self, rtxn: &RoTxn<'_>, hits: Vec<SearchHit>) -> Result<Vec<Value>> {
         let mut out = Vec::with_capacity(hits.len());
         let mut batched = if self.profile.is_columnar() {
             let ids: Vec<String> = hits.iter().map(|hit| hit.id.clone()).collect();
@@ -6505,58 +6662,7 @@ impl<'e> Collection<'e> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn search_text_index_in(
-        &self,
-        rtxn: &RoTxn<'_>,
-        name: &str,
-        query: &str,
-        filter: &Value,
-        skip: usize,
-        limit: Option<usize>,
-        mode: TextQueryMode,
-    ) -> Result<Vec<Value>> {
-        if !self.ttl_filter_active(rtxn)? {
-            return self
-                .search_text_index_in_unfiltered(rtxn, name, query, filter, skip, limit, mode);
-        }
-        let target = skip.saturating_add(limit.unwrap_or(10).min(1000));
-        if target == 0 {
-            return Ok(Vec::new());
-        }
-        let mut fetch = target.saturating_mul(2).clamp(target, 1000);
-        loop {
-            let docs = self.search_text_index_in_unfiltered(
-                rtxn,
-                name,
-                query,
-                filter,
-                0,
-                Some(fetch),
-                mode,
-            )?;
-            let filtered = self.retain_visible_docs(rtxn, docs)?;
-            let exhausted =
-                fetch >= 1000 || (fetch > target && filtered.len() < target && fetch == 1000);
-            if filtered.len() >= target || fetch >= 1000 {
-                return Ok(filtered
-                    .into_iter()
-                    .skip(skip)
-                    .take(limit.unwrap_or(10))
-                    .collect());
-            }
-            if exhausted {
-                return Ok(filtered
-                    .into_iter()
-                    .skip(skip)
-                    .take(limit.unwrap_or(10))
-                    .collect());
-            }
-            fetch = (fetch * 2).min(1000);
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn search_text_index_in_unfiltered(
+    fn text_query_hits_in(
         &self,
         rtxn: &RoTxn<'_>,
         name: &str,
@@ -6565,7 +6671,7 @@ impl<'e> Collection<'e> {
         skip: usize,
         limit: Option<usize>,
         _mode: TextQueryMode,
-    ) -> Result<Vec<Value>> {
+    ) -> Result<Vec<SearchHit>> {
         crate::query::validate::validate_filter(filter)?;
         let Some(def) = self.search_index_def(rtxn, SearchKind::Text, name)? else {
             return Err(Error::Query(format!("no text index `{name}`")));
@@ -6637,12 +6743,16 @@ impl<'e> Collection<'e> {
             Ok(Some(0.0))
         };
         let verify: Option<&DocVerifier<'_>> = (needs_filter || needs_negative).then_some(&verify);
-        self.search_segment_text_index_in(
+        let max = limit.unwrap_or(10).min(max_search_page());
+        if max == 0 {
+            return Ok(Vec::new());
+        }
+        self.segment_text_hits_in(
             rtxn,
             &def,
             &candidate_query,
             skip,
-            limit,
+            max,
             allowed.as_ref(),
             verify,
             &parsed.phrases,
@@ -6660,7 +6770,23 @@ impl<'e> Collection<'e> {
         allowed: Option<&HashSet<String>>,
         verify: Option<&DocVerifier<'_>>,
     ) -> Result<Vec<Value>> {
-        let limit = limit.unwrap_or(10).min(1000);
+        let limit = limit.unwrap_or(10).min(max_search_page());
+        let hits =
+            self.fuzzy_segment_hits_in(rtxn, def, query, max_distance, limit, allowed, verify)?;
+        self.fuzzy_hits_to_docs_in(rtxn, hits)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn fuzzy_segment_hits_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        def: &SearchIndexDef,
+        query: &str,
+        max_distance: usize,
+        limit: usize,
+        allowed: Option<&HashSet<String>>,
+        verify: Option<&DocVerifier<'_>>,
+    ) -> Result<Vec<(usize, String)>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
@@ -6718,6 +6844,14 @@ impl<'e> Collection<'e> {
             .collect();
         hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         hits.truncate(limit);
+        Ok(hits)
+    }
+
+    fn fuzzy_hits_to_docs_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        hits: Vec<(usize, String)>,
+    ) -> Result<Vec<Value>> {
         let mut batched = if self.profile.is_columnar() {
             let ids: Vec<String> = hits.iter().map(|(_, id)| id.clone()).collect();
             crate::columnar::find_many_by_ids(rtxn, self.env, &self.name, &ids)?
@@ -6739,6 +6873,75 @@ impl<'e> Collection<'e> {
             out.push(doc);
         }
         Ok(out)
+    }
+
+    /// Every matching document id for one fuzzy index query, ranked by
+    /// ascending edit distance then `_id`.
+    pub fn fuzzy_query_ids_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        field: &str,
+        query: &str,
+        max_distance: usize,
+        filter: &Value,
+    ) -> Result<Vec<String>> {
+        let hits = self.fuzzy_query_hits_in(
+            rtxn,
+            field,
+            query,
+            max_distance,
+            filter,
+            Some(MAX_SEARCH_MATCH_SCAN),
+        )?;
+        if hits.len() >= MAX_SEARCH_MATCH_SCAN {
+            return Err(Error::Query(format!(
+                "fuzzy id scan exceeded {MAX_SEARCH_MATCH_SCAN} matches on `{field}`; narrow the filter"
+            )));
+        }
+        Ok(hits.into_iter().map(|(_, id)| id).collect())
+    }
+
+    /// Exact number of documents matching one fuzzy index query.
+    pub fn fuzzy_match_count_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        field: &str,
+        query: &str,
+        max_distance: usize,
+        filter: &Value,
+    ) -> Result<usize> {
+        let hits = self.fuzzy_query_hits_in(
+            rtxn,
+            field,
+            query,
+            max_distance,
+            filter,
+            Some(MAX_SEARCH_MATCH_SCAN),
+        )?;
+        if hits.len() >= MAX_SEARCH_MATCH_SCAN {
+            return Err(Error::Query(format!(
+                "fuzzy count scan exceeded {MAX_SEARCH_MATCH_SCAN} matches on `{field}`"
+            )));
+        }
+        Ok(hits.len())
+    }
+
+    /// Exact number of documents matching a plain filter (no search index).
+    pub fn filter_match_ids_in(&self, rtxn: &RoTxn<'_>, filter: &Value) -> Result<Vec<String>> {
+        crate::query::validate::validate_filter(filter)?;
+        let mut ids = Vec::new();
+        self.for_each_find_in(rtxn, filter, |doc| {
+            if ids.len() >= MAX_SEARCH_MATCH_SCAN {
+                return Err(Error::Query(format!(
+                    "filter id scan exceeded {MAX_SEARCH_MATCH_SCAN} matches"
+                )));
+            }
+            if let Some(id) = doc.get("_id").and_then(crate::id::key_from_value) {
+                ids.push(id);
+            }
+            Ok(())
+        })?;
+        Ok(ids)
     }
 
     /// Approximate search (trigrams + Levenshtein). Results include `_distance`.
@@ -6775,11 +6978,11 @@ impl<'e> Collection<'e> {
                 limit,
             );
         }
-        let max = limit.unwrap_or(10).min(1000);
+        let max = limit.unwrap_or(10).min(max_search_page());
         if max == 0 {
             return Ok(Vec::new());
         }
-        let mut fetch = max.saturating_mul(2).clamp(max, 1000);
+        let mut fetch = max.saturating_mul(2).clamp(max, max_search_page());
         loop {
             let docs = self.fuzzy_search_in_unfiltered(
                 rtxn,
@@ -6790,10 +6993,10 @@ impl<'e> Collection<'e> {
                 Some(fetch),
             )?;
             let filtered = self.retain_visible_docs(rtxn, docs)?;
-            if filtered.len() >= max || fetch >= 1000 {
+            if filtered.len() >= max || fetch >= max_search_page() {
                 return Ok(filtered.into_iter().take(max).collect());
             }
-            fetch = (fetch * 2).min(1000);
+            fetch = (fetch * 2).min(max_search_page());
         }
     }
 
@@ -6831,6 +7034,49 @@ impl<'e> Collection<'e> {
             query,
             max_distance,
             limit,
+            allowed.as_ref(),
+            verify,
+        )
+    }
+
+    fn fuzzy_query_hits_in(
+        &self,
+        rtxn: &RoTxn<'_>,
+        field: &str,
+        query: &str,
+        max_distance: usize,
+        filter: &Value,
+        limit: Option<usize>,
+    ) -> Result<Vec<(usize, String)>> {
+        crate::query::validate::validate_filter(filter)?;
+        let Some(def) = self.search_index_def(rtxn, SearchKind::Fuzzy, field)? else {
+            return Err(Error::Query(format!("no fuzzy index on field `{field}`")));
+        };
+        let empty_filter = filter.as_object().is_none_or(|object| object.is_empty());
+        let allowed = if empty_filter {
+            None
+        } else {
+            self.segment_filter_candidates(rtxn, filter)?
+        };
+        let needs_filter = !empty_filter && allowed.is_none();
+        let verify = |id: &str| -> std::io::Result<Option<f64>> {
+            let doc = self.document_in(rtxn, id).map_err(std::io::Error::other)?;
+            let Some(doc) = doc else {
+                return Ok(None);
+            };
+            Ok(matches(&doc, filter).then_some(0.0))
+        };
+        let verify: Option<&DocVerifier<'_>> = needs_filter.then_some(&verify);
+        let max = limit.unwrap_or(10).min(MAX_SEARCH_MATCH_SCAN);
+        if max == 0 {
+            return Ok(Vec::new());
+        }
+        self.fuzzy_segment_hits_in(
+            rtxn,
+            &def,
+            query,
+            max_distance,
+            max,
             allowed.as_ref(),
             verify,
         )
@@ -10758,8 +11004,13 @@ impl<'e> Collection<'e> {
             return Ok(());
         }
         if !crate::columnar::filter_is_empty(filter) {
+            if crate::columnar::filtered_group_sidecar_ready(
+                self.env, &self.name, group_spec, filter,
+            ) {
+                return Ok(());
+            }
             return Err(Error::GroupSidecarNotMaterialized(
-                "filtered `$match` + `$group` cannot use the unfiltered materialized sidecar; remove the filter, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
+                "filtered `$match` + `$group` has no filtered sidecar; build it first or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
             ));
         }
         if crate::columnar::collection_has_open_rows(rtxn, self.env, &self.name)? {
@@ -12231,6 +12482,19 @@ impl<'e> Collection<'e> {
             .saturating_add(64 * 1024);
         crate::memory::check_estimate("find", estimated)?;
         Ok(Some(crate::memory::global().reserve("find", estimated)?))
+    }
+
+    /// Finds a bounded page for the sharded group reader. Columnar collections
+    /// use the projected top-k path so a group projection decodes only the
+    /// requested fields instead of materializing whole documents.
+    pub(crate) fn find_projected_page(&self, query: &FindQuery) -> Result<Vec<Value>> {
+        if self.profile.is_columnar() && query.projection.is_some() {
+            let rtxn = self.read_txn()?;
+            let out = crate::columnar::find(&rtxn, self.env, &self.name, query);
+            rtxn.commit()?;
+            return out;
+        }
+        self.find(query)
     }
 
     pub fn find(&self, query: &FindQuery) -> Result<Vec<Value>> {
@@ -16896,7 +17160,7 @@ fn project(doc: &Value, projection: &Value, filter: Option<&Value>) -> Value {
     }
 }
 
-fn graph_push_value(value: &Value, out: &mut Vec<Value>, seen: &mut HashSet<String>) {
+pub(crate) fn graph_push_value(value: &Value, out: &mut Vec<Value>, seen: &mut HashSet<String>) {
     if let Value::Array(items) = value {
         for item in items {
             graph_push_value(item, out, seen);
@@ -16909,7 +17173,7 @@ fn graph_push_value(value: &Value, out: &mut Vec<Value>, seen: &mut HashSet<Stri
     }
 }
 
-fn graph_collect_field(doc: &Value, field: &str) -> Vec<Value> {
+pub(crate) fn graph_collect_field(doc: &Value, field: &str) -> Vec<Value> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for value in path::get_values(doc, field) {
@@ -16918,7 +17182,7 @@ fn graph_collect_field(doc: &Value, field: &str) -> Vec<Value> {
     out
 }
 
-fn graph_identity(doc: &Value) -> String {
+pub(crate) fn graph_identity(doc: &Value) -> String {
     match doc.get("_id") {
         Some(id) => format!("id:{}", serde_json::to_string(id).unwrap_or_default()),
         None => format!("doc:{}", serde_json::to_string(doc).unwrap_or_default()),

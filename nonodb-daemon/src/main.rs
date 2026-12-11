@@ -2030,7 +2030,7 @@ fn cursor_pipeline(pipeline: &[Value]) -> Result<(Value, Vec<Value>), ApiError> 
         let name = obj.keys().next().expect("one entry");
         if !matches!(name.as_str(), "$project" | "$addFields" | "$set" | "$unset") {
             return Err(ApiError {
-                code: "invalid_query".to_string(),
+                code: "cursor_not_resumable".to_string(),
                 message: format!(
                     "cursor aggregation does not support stage `{name}`; use cursor_find or a regular aggregate"
                 ),
@@ -2042,8 +2042,10 @@ fn cursor_pipeline(pipeline: &[Value]) -> Result<(Value, Vec<Value>), ApiError> 
 }
 
 fn cursor_api_error(message: String) -> ApiError {
-    let code = if message.contains("not found") || message.contains("expired") {
+    let code = if message.contains("not found") {
         "cursor_not_found"
+    } else if message.contains("expired") {
+        "cursor_expired"
     } else if message.contains("already") {
         "cursor_busy"
     } else {
@@ -2076,29 +2078,44 @@ fn sharded_cursor_page(
     fetch: usize,
 ) -> Result<(Vec<Value>, bool), ApiError> {
     let kind = state.kind.clone();
-    if let cursor::Kind::Aggregate { filter, stages, .. } = &kind {
+    if let cursor::Kind::Aggregate {
+        filter,
+        stages,
+        comment,
+        max_time_ms,
+        ..
+    } = &kind
+    {
         let collection = crate::sharding::cached_sharded(store.env().path(), coll)?;
-        let mut pipeline = vec![json!({"$match": filter})];
-        pipeline.extend(stages.iter().cloned());
-        let mut docs = collection.aggregate(&pipeline).map_err(ApiError::from)?;
-        docs.sort_by(|left, right| {
-            let left = left.get("_id").map(Value::to_string).unwrap_or_default();
-            let right = right.get("_id").map(Value::to_string).unwrap_or_default();
-            left.cmp(&right)
-        });
-        let start = state.skip;
-        let end = start.saturating_add(fetch).min(docs.len());
-        let page = if start < end {
-            docs[start..end].to_vec()
-        } else {
-            Vec::new()
-        };
-        state.skip = end;
-        if let Some(remaining) = &mut state.remaining {
-            *remaining = remaining.saturating_sub(page.len());
+        let effective_filter = cursor_filter(filter, state.last_id.as_ref(), true);
+        let deadline = max_time_ms
+            .filter(|ms| *ms > 0)
+            .and_then(|ms| Instant::now().checked_add(Duration::from_millis(ms)));
+        check_cursor_deadline(deadline)?;
+        let docs = collection
+            .find(&FindQuery {
+                filter: effective_filter,
+                projection: None,
+                sort: vec![("_id".to_string(), 1)],
+                skip: 0,
+                limit: Some(fetch),
+                comment: comment.clone(),
+                max_time_ms: *max_time_ms,
+                hint: None,
+            })
+            .map_err(ApiError::from)?;
+        if docs.is_empty() {
+            return Ok((Vec::new(), false));
         }
-        let has_more = page.len() == fetch && state.remaining.is_none_or(|remaining| remaining > 0);
-        return Ok((page, has_more));
+        state.last_id = docs.last().and_then(|doc| doc.get("_id").cloned());
+        if let Some(remaining) = &mut state.remaining {
+            *remaining = remaining.saturating_sub(docs.len());
+        }
+        let has_more = docs.len() == fetch && state.remaining.is_none_or(|remaining| remaining > 0);
+        record_shard_positions(state, collection.as_ref(), &docs);
+        let out = aggregate::run(docs, stages, aggregate::max_docs())?;
+        check_cursor_deadline(deadline)?;
+        return Ok((out, has_more));
     }
     let (filter, projection, ascending, sort, _skip, comment, max_time_ms, hint) = match kind {
         cursor::Kind::Find {
@@ -2175,6 +2192,7 @@ fn sharded_cursor_page(
                 if let Some(remaining) = &mut state.remaining {
                     *remaining = remaining.saturating_sub(docs.len());
                 }
+                record_shard_positions(state, collection.as_ref(), &docs);
                 return Ok((docs, false));
             }
         }
@@ -2209,7 +2227,26 @@ fn sharded_cursor_page(
         *remaining = remaining.saturating_sub(docs.len());
     }
     let has_more = docs.len() == fetch && state.remaining.is_none_or(|remaining| remaining > 0);
+    record_shard_positions(state, collection.as_ref(), &docs);
     Ok((docs, has_more))
+}
+
+fn record_shard_positions(
+    state: &mut cursor::State,
+    collection: &nonodb_core::shard::ShardedCollection,
+    docs: &[Value],
+) {
+    for doc in docs {
+        if let Some(id) = doc.get("_id") {
+            let key = id
+                .as_str()
+                .map(str::to_string)
+                .unwrap_or_else(|| id.to_string());
+            state
+                .shard_positions
+                .insert(collection.shard_for(&key).to_string(), id.clone());
+        }
+    }
 }
 
 fn cursor_page(
@@ -2367,6 +2404,35 @@ fn check_cursor_deadline(deadline: Option<Instant>) -> Result<(), ApiError> {
     }
 }
 
+fn cursor_token_from(
+    token: &Option<String>,
+    cursor_id: u64,
+) -> Result<(u64, Option<cursor::ResumeToken>), ApiError> {
+    if cursor_id != 0 {
+        if let Some(raw) = token {
+            let parsed: cursor::ResumeToken = serde_json::from_str(raw)
+                .map_err(|_| ApiError::new("invalid_cursor", "invalid resume_token"))?;
+            if parsed.cursor_id != cursor_id {
+                return Err(ApiError::new(
+                    "invalid_cursor",
+                    "resume_token does not match cursor_id",
+                ));
+            }
+            return Ok((cursor_id, Some(parsed)));
+        }
+        return Ok((cursor_id, None));
+    }
+    let raw = token
+        .as_deref()
+        .ok_or_else(|| ApiError::new("invalid_cursor", "cursor_id or resume_token is required"))?;
+    let parsed: cursor::ResumeToken = serde_json::from_str(raw)
+        .map_err(|_| ApiError::new("invalid_cursor", "invalid resume_token"))?;
+    if parsed.cursor_id == 0 {
+        return Err(ApiError::new("invalid_cursor", "invalid resume_token"));
+    }
+    Ok((parsed.cursor_id, Some(parsed)))
+}
+
 async fn open_cursor(
     state: &AppState,
     auth: Option<VaultAuth>,
@@ -2374,6 +2440,9 @@ async fn open_cursor(
     batch_override: Option<usize>,
 ) -> (StatusCode, Json<ApiResponse>) {
     let registry = state.cursors.clone();
+    if let Ok(Some(catalog)) = state.store.sharded_catalog(cursor_state.kind.coll()) {
+        cursor_state.catalog_revision = catalog.version;
+    }
     let cursor_id = match registry.open(cursor_state.clone()) {
         Ok(cursor_id) => cursor_id,
         Err(message) => return respond(Err(cursor_api_error(message))),
@@ -2382,10 +2451,12 @@ async fn open_cursor(
     let joined = tokio::task::spawn_blocking(move || {
         let result = cursor_page(&store, auth.as_ref(), &mut cursor_state, batch_override);
         let has_more = result.as_ref().map(|(_, more)| *more).unwrap_or(false);
+        let token = cursor_state.resume_token(cursor_id);
         registry.finish(cursor_id, cursor_state, has_more);
         result.map(|(docs, has_more)| {
             json!({
                 "cursor_id": cursor_id,
+                "resume_token": token,
                 "docs": docs,
                 "has_more": has_more,
             })
@@ -3859,14 +3930,41 @@ async fn exec_inner(
 
         Request::GetMore {
             cursor_id,
+            resume_token,
             batch_size,
         } => {
+            let (cursor_id, token) = match cursor_token_from(&resume_token, cursor_id) {
+                Ok(value) => value,
+                Err(err) => return respond(Err(err)),
+            };
             let owner = principal.name().to_string();
             let cursors = state.cursors.clone();
             let mut cursor_state = match cursors.begin(cursor_id, &owner) {
                 Ok(state) => state,
                 Err(err) => return respond(Err(cursor_api_error(err))),
             };
+            if let Some(raw) = resume_token.as_deref() {
+                if cursor_state.last_request_token.as_deref() == Some(raw) {
+                    if let Some((docs, has_more, token)) = cursor_state.last_request_page.clone() {
+                        cursors.finish(cursor_id, cursor_state, has_more);
+                        return respond(Ok(json!({
+                            "cursor_id": cursor_id,
+                            "resume_token": token,
+                            "docs": docs,
+                            "has_more": has_more,
+                        })));
+                    }
+                }
+            }
+            if let Some(token) = &token {
+                if let Err(message) = cursor_state.validate_resume_token(
+                    cursor_id,
+                    &serde_json::to_string(token).unwrap_or_default(),
+                ) {
+                    cursors.finish(cursor_id, cursor_state, true);
+                    return respond(Err(ApiError::new("invalid_cursor", message)));
+                }
+            }
             let runtime = match state.databases.get(&cursor_state.database).await {
                 Ok(runtime) => runtime,
                 Err(err) => {
@@ -3876,13 +3974,22 @@ async fn exec_inner(
             };
             let store = runtime.store.clone();
             let auth = vault_auth.clone();
+            let request_token = resume_token.clone();
             let joined = tokio::task::spawn_blocking(move || {
                 let result = cursor_page(&store, auth.as_ref(), &mut cursor_state, batch_size);
                 let has_more = result.as_ref().map(|(_, more)| *more).unwrap_or(false);
+                let token = cursor_state.resume_token(cursor_id);
+                if let Some(raw) = request_token {
+                    if let Ok((ref docs, more)) = result {
+                        cursor_state.last_request_token = Some(raw);
+                        cursor_state.last_request_page = Some((docs.clone(), more, token.clone()));
+                    }
+                }
                 cursors.finish(cursor_id, cursor_state, has_more);
                 result.map(|(docs, has_more)| {
                     json!({
                         "cursor_id": cursor_id,
+                        "resume_token": token,
                         "docs": docs,
                         "has_more": has_more,
                     })
@@ -3891,13 +3998,21 @@ async fn exec_inner(
             read_result(joined).await
         }
 
-        Request::CloseCursor { cursor_id } => {
+        Request::CloseCursor {
+            cursor_id,
+            resume_token,
+        } => {
+            let (cursor_id, _) = match cursor_token_from(&resume_token, cursor_id) {
+                Ok(value) => value,
+                Err(err) => return respond(Err(err)),
+            };
             let closed = state.cursors.close(cursor_id, principal.name());
             return respond(Ok(json!({"cursor_id": cursor_id, "closed": closed})));
         }
 
         Request::Explain {
             coll,
+            pipeline,
             filter,
             sort,
             skip,
@@ -3906,24 +4021,28 @@ async fn exec_inner(
             max_time_ms,
             hint,
         } => {
-            let store = state.store.clone();
-            let auth = vault_auth.clone();
-            let joined = tokio::task::spawn_blocking(move || {
-                let c = read_collection(&store, &coll, auth.as_ref())?;
-                reject_vault_read(&c, auth.as_ref(), "explain")?;
-                let query = FindQuery {
-                    filter,
-                    sort,
-                    skip,
-                    limit,
-                    projection: None,
-                    comment,
-                    max_time_ms,
-                    hint,
-                };
-                Ok::<Value, ApiError>(c.explain(&query)?)
-            });
-            read_result(joined).await
+            if let Some(pipeline) = pipeline {
+                return respond(Ok(nonodb_core::aggregate::explain_plan(&pipeline)));
+            } else {
+                let store = state.store.clone();
+                let auth = vault_auth.clone();
+                let joined = tokio::task::spawn_blocking(move || {
+                    let c = read_collection(&store, &coll, auth.as_ref())?;
+                    reject_vault_read(&c, auth.as_ref(), "explain")?;
+                    let query = FindQuery {
+                        filter,
+                        sort,
+                        skip,
+                        limit,
+                        projection: None,
+                        comment,
+                        max_time_ms,
+                        hint,
+                    };
+                    Ok::<Value, ApiError>(c.explain(&query)?)
+                });
+                read_result(joined).await
+            }
         }
 
         Request::Count {
@@ -6525,6 +6644,7 @@ fn execute_read(
         }
         Request::Explain {
             coll,
+            pipeline: _,
             filter,
             sort,
             skip,
@@ -6947,6 +7067,22 @@ mod stream_error_status_tests {
     }
 
     #[test]
+    fn cursor_errors_are_typed() {
+        assert_eq!(
+            cursor_api_error("cursor expired".into()).code,
+            "cursor_expired"
+        );
+        assert_eq!(
+            cursor_api_error("cursor not found".into()).code,
+            "cursor_not_found"
+        );
+        assert_eq!(
+            cursor_api_error("cursor is already being read".into()).code,
+            "cursor_busy"
+        );
+    }
+
+    #[test]
     fn consumer_protocol_errors_are_not_server_faults() {
         assert_eq!(status("stale_lease"), StatusCode::CONFLICT);
         assert_eq!(status("commit_out_of_order"), StatusCode::CONFLICT);
@@ -6977,6 +7113,8 @@ pub(crate) fn error_status(err: &ApiError) -> StatusCode {
         | "invalid_sql"
         | "invalid_json"
         | "invalid_collection"
+        | "cursor_not_resumable"
+        | "cursor_expired"
         | "vault_key_required"
         | "vault_key_unexpected"
         | "invalid_vault_key"

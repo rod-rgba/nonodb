@@ -161,20 +161,32 @@ impl PreparedSql {
             return Err(Error::Sql("only SELECT statements can be explained".into()));
         };
         let mut plan = if let Some(query) = parsed.fast_find(params)? {
-            json!({
-                "kind": "find",
-                "filter": query.filter,
-                "sort": query.sort,
-                "skip": query.skip,
-                "limit": query.limit,
-            })
+            let mut pipeline = vec![json!({"$match": query.filter})];
+            if !query.sort.is_empty() {
+                pipeline.push(json!({
+                    "$sort": query.sort.iter().map(|(field, direction)| (field.clone(), json!(direction))).collect::<serde_json::Map<String, Value>>()
+                }));
+            }
+            let mut plan = c.explain_aggregate(&pipeline)?;
+            if let Some(object) = plan.as_object_mut() {
+                object.insert("kind".into(), Value::String("find".into()));
+                object.insert("filter".into(), query.filter);
+                object.insert("sort".into(), json!(query.sort));
+                object.insert("skip".into(), json!(query.skip));
+                object.insert("limit".into(), json!(query.limit));
+            }
+            plan
         } else {
-            parsed.explain_pipeline(params)?
+            let pipeline = parsed.pipeline(params)?;
+            let mut plan = c.explain_aggregate(&pipeline)?;
+            if let Some(object) = plan.as_object_mut() {
+                object.insert("kind".into(), Value::String("aggregate".into()));
+            }
+            plan
         };
         if let Some(object) = plan.as_object_mut() {
             object.insert("sharded".into(), Value::Bool(true));
             object.insert("shards".into(), json!(c.shard_count()));
-            object.insert("merge".into(), Value::String("scatter-gather".into()));
         }
         Ok(plan)
     }

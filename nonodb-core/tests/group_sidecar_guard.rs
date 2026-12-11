@@ -57,17 +57,20 @@ fn sharded_group_without_sidecar_is_explicit_and_then_materializes() {
         json!({"$match": {"amount": {"$gt": 0}}}),
         json!({"$group": partial.clone()}),
     ];
-    let error = docs.aggregate(&filtered).unwrap_err();
-    assert!(matches!(error, Error::GroupSidecarNotMaterialized(_)));
-    assert!(error.to_string().contains("filtered"), "{error}");
+    // Filtered `$match` + `$group` has an explicit scan path; it must not
+    // silently use the unfiltered sidecar, but it is supported without
+    // `NONODB_AGGREGATE_ALLOW_SCAN`.
+    let filtered_rows = docs.aggregate(&filtered).unwrap();
+    assert_eq!(filtered_rows.len(), 2);
 
     let sorted = [
         json!({"$sort": {"amount": 1}}),
         json!({"$group": partial.clone()}),
     ];
-    let error = docs.aggregate(&sorted).unwrap_err();
-    assert!(matches!(error, Error::GroupSidecarNotMaterialized(_)));
-    assert!(error.to_string().contains("prefix stage"), "{error}");
+    // A prefix stage that is not a routed `_id` match is handled by the
+    // explicit global plan; it must not pretend to use the sidecar.
+    let sorted_rows = docs.aggregate(&sorted).unwrap();
+    assert_eq!(sorted_rows.len(), 2);
 
     docs.insert_one(json!({"_id": "new", "status": "paid", "amount": 1000}))
         .unwrap();

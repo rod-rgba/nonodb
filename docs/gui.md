@@ -772,10 +772,9 @@ When enabled:
   exposes cursor pagination; the GUI does not change the single-collection
   path.
 
-`list_collections` metadata is accepted in both documented shapes: the nested
-`sharded` object from `docs/sharding-gui-plan.md` and the flat
-`sharded: true` + `shard_count`/`shard_key`/`catalog_version`/`health` shape
-from `docs/sharding-backend-contract.md`.
+`list_collections` metadata uses the flat `sharded: true` +
+`shard_count`/`shard_key`/`catalog_version`/`health` shape defined in the
+[sharding design contract](sharding-backend-contract.md).
 
 ## Multiple databases
 

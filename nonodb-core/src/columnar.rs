@@ -6328,6 +6328,13 @@ fn predicate_matches(op: SimplePredOp, value: Option<&Value>, expected: &Value) 
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TypedPairMode {
+    Correlation,
+    Covariance,
+    Regression,
+}
+
 #[derive(Clone)]
 enum TypedAcc {
     Count(u64),
@@ -6338,12 +6345,41 @@ enum TypedAcc {
     },
     Min(Option<Value>),
     Max(Option<Value>),
+    First {
+        seen: bool,
+        id: Option<Value>,
+        value: Value,
+    },
+    Last {
+        id: Option<Value>,
+        value: Value,
+    },
+    StdDev {
+        count: u64,
+        mean: f64,
+        m2: f64,
+        sample: bool,
+    },
+    Vwap {
+        weighted: f64,
+        volume: f64,
+    },
+    PairStats {
+        mode: TypedPairMode,
+        count: u64,
+        sum_x: f64,
+        sum_y: f64,
+        sum_xx: f64,
+        sum_yy: f64,
+        sum_xy: f64,
+    },
 }
 
 #[derive(Clone)]
 struct TypedField {
     name: String,
     path: Option<Vec<String>>,
+    second_path: Option<Vec<String>>,
     acc: TypedAcc,
 }
 
@@ -6376,10 +6412,32 @@ fn typed_group_plan(spec: &Value) -> Option<TypedPlan> {
             return None;
         }
         let (op, arg) = accumulator.iter().next()?;
-        let path = field_path(arg);
-        if path.as_ref().is_some_and(|path| path.len() != 1) {
-            return None;
-        }
+        let mut second_path = None;
+        let path = match op.as_str() {
+            "$vwap" => {
+                let price = field_path(arg.get("price")?)?;
+                second_path = field_path(arg.get("volume")?);
+                if price.len() != 1 || second_path.as_ref().is_none_or(|path| path.len() != 1) {
+                    return None;
+                }
+                Some(price)
+            }
+            "$corr" | "$covariance" | "$regression" => {
+                let x = field_path(arg.get("x")?)?;
+                second_path = field_path(arg.get("y")?);
+                if x.len() != 1 || second_path.as_ref().is_none_or(|path| path.len() != 1) {
+                    return None;
+                }
+                Some(x)
+            }
+            _ => {
+                let path = field_path(arg);
+                if path.as_ref().is_some_and(|path| path.len() != 1) {
+                    return None;
+                }
+                path
+            }
+        };
         let acc = match op.as_str() {
             "$sum" if arg.as_u64() == Some(1) || arg.as_i64() == Some(1) => TypedAcc::Count(0),
             "$sum" => TypedAcc::Sum(crate::aggregate::NumericSum::zero()),
@@ -6390,11 +6448,50 @@ fn typed_group_plan(spec: &Value) -> Option<TypedPlan> {
             },
             "$min" => TypedAcc::Min(None),
             "$max" => TypedAcc::Max(None),
+            "$first" => TypedAcc::First {
+                seen: false,
+                id: None,
+                value: Value::Null,
+            },
+            "$last" => TypedAcc::Last {
+                id: None,
+                value: Value::Null,
+            },
+            "$stdDevPop" => TypedAcc::StdDev {
+                count: 0,
+                mean: 0.0,
+                m2: 0.0,
+                sample: false,
+            },
+            "$stdDevSamp" => TypedAcc::StdDev {
+                count: 0,
+                mean: 0.0,
+                m2: 0.0,
+                sample: true,
+            },
+            "$vwap" => TypedAcc::Vwap {
+                weighted: 0.0,
+                volume: 0.0,
+            },
+            "$corr" | "$covariance" | "$regression" => TypedAcc::PairStats {
+                mode: match op.as_str() {
+                    "$corr" => TypedPairMode::Correlation,
+                    "$covariance" => TypedPairMode::Covariance,
+                    _ => TypedPairMode::Regression,
+                },
+                count: 0,
+                sum_x: 0.0,
+                sum_y: 0.0,
+                sum_xx: 0.0,
+                sum_yy: 0.0,
+                sum_xy: 0.0,
+            },
             _ => return None,
         };
         fields.push(TypedField {
             name: name.clone(),
             path: path.clone(),
+            second_path,
             acc,
         });
     }
@@ -6429,13 +6526,24 @@ fn typed_update(
     group: &mut TypedGroup,
     columns: &[Vec<Option<Value>>],
     indices: &[usize],
+    second_indices: &[usize],
     row: usize,
 ) {
-    for (field, index) in group.fields.iter_mut().zip(indices) {
+    let id = columns
+        .first()
+        .and_then(|column| column.get(row))
+        .and_then(|value| value.clone())
+        .unwrap_or(Value::Null);
+    for ((field, index), second_index) in group.fields.iter_mut().zip(indices).zip(second_indices) {
         let value = if *index == usize::MAX {
             None
         } else {
             columns[*index][row].as_ref()
+        };
+        let second = if *second_index == usize::MAX {
+            None
+        } else {
+            columns[*second_index][row].as_ref()
         };
         match &mut field.acc {
             TypedAcc::Count(count) => *count = count.saturating_add(1),
@@ -6467,6 +6575,90 @@ fn typed_update(
                             == Ordering::Greater
                     }) {
                         *current = Some(value.clone());
+                    }
+                }
+            }
+            TypedAcc::First {
+                seen,
+                id: current_id,
+                value: current,
+            } => {
+                let take = if !*seen {
+                    true
+                } else {
+                    match (current_id.as_ref(), Some(&id)) {
+                        (Some(left), Some(right)) => {
+                            crate::collection::compare_values(Some(right), Some(left), false)
+                                == Ordering::Less
+                        }
+                        (None, _) => true,
+                        _ => false,
+                    }
+                };
+                if take {
+                    *seen = true;
+                    *current_id = Some(id.clone());
+                    *current = value.cloned().unwrap_or(Value::Null);
+                }
+            }
+            TypedAcc::Last {
+                id: current_id,
+                value: current,
+            } => {
+                let take = match (current_id.as_ref(), Some(&id)) {
+                    (Some(left), Some(right)) => {
+                        crate::collection::compare_values(Some(right), Some(left), false)
+                            == Ordering::Greater
+                    }
+                    (None, _) => true,
+                    _ => false,
+                };
+                if take {
+                    *current_id = Some(id.clone());
+                    *current = value.cloned().unwrap_or(Value::Null);
+                }
+            }
+            TypedAcc::StdDev {
+                count, mean, m2, ..
+            } => {
+                if let Some(value) = value.and_then(crate::numeric::as_f64) {
+                    if value.is_finite() {
+                        *count += 1;
+                        let delta = value - *mean;
+                        *mean += delta / *count as f64;
+                        *m2 += delta * (value - *mean);
+                    }
+                }
+            }
+            TypedAcc::Vwap { weighted, volume } => {
+                let price = value.and_then(crate::numeric::as_f64);
+                let quantity = second.and_then(crate::numeric::as_f64);
+                if let (Some(price), Some(quantity)) = (price, quantity) {
+                    if price.is_finite() && quantity.is_finite() {
+                        *weighted += price * quantity;
+                        *volume += quantity;
+                    }
+                }
+            }
+            TypedAcc::PairStats {
+                count,
+                sum_x,
+                sum_y,
+                sum_xx,
+                sum_yy,
+                sum_xy,
+                ..
+            } => {
+                let x = value.and_then(crate::numeric::as_f64);
+                let y = second.and_then(crate::numeric::as_f64);
+                if let (Some(x), Some(y)) = (x, y) {
+                    if x.is_finite() && y.is_finite() {
+                        *count += 1;
+                        *sum_x += x;
+                        *sum_y += y;
+                        *sum_xx += x * x;
+                        *sum_yy += y * y;
+                        *sum_xy += x * y;
                     }
                 }
             }
@@ -6503,6 +6695,112 @@ fn merge_typed_group(target: &mut TypedGroup, incoming: TypedGroup) -> Result<()
                     }
                 }
             }
+            (
+                TypedAcc::First { seen, id, value },
+                TypedAcc::First {
+                    seen: right_seen,
+                    id: right_id,
+                    value: right_value,
+                },
+            ) => {
+                if !*seen {
+                    *seen = right_seen;
+                    *id = right_id;
+                    *value = right_value;
+                } else if right_seen {
+                    let take = match (id.as_ref(), right_id.as_ref()) {
+                        (Some(left), Some(right)) => {
+                            crate::collection::compare_values(Some(right), Some(left), false)
+                                == Ordering::Less
+                        }
+                        (None, Some(_)) => true,
+                        _ => false,
+                    };
+                    if take {
+                        *id = right_id;
+                        *value = right_value;
+                    }
+                }
+            }
+            (
+                TypedAcc::Last { id, value },
+                TypedAcc::Last {
+                    id: right_id,
+                    value: right_value,
+                },
+            ) => {
+                let take = match (id.as_ref(), right_id.as_ref()) {
+                    (Some(left), Some(right)) => {
+                        crate::collection::compare_values(Some(right), Some(left), false)
+                            == Ordering::Greater
+                    }
+                    (None, Some(_)) => true,
+                    _ => false,
+                };
+                if take {
+                    *id = right_id;
+                    *value = right_value;
+                }
+            }
+            (
+                TypedAcc::StdDev {
+                    count,
+                    mean,
+                    m2,
+                    sample,
+                },
+                TypedAcc::StdDev {
+                    count: rc,
+                    mean: rm,
+                    m2: rm2,
+                    sample: rs,
+                },
+            ) if *sample == rs => {
+                if rc > 0 {
+                    let total = *count + rc;
+                    let delta = rm - *mean;
+                    *mean += delta * rc as f64 / total as f64;
+                    *m2 += rm2 + delta * delta * (*count as f64) * rc as f64 / total as f64;
+                    *count = total;
+                }
+            }
+            (
+                TypedAcc::Vwap { weighted, volume },
+                TypedAcc::Vwap {
+                    weighted: rw,
+                    volume: rv,
+                },
+            ) => {
+                *weighted += rw;
+                *volume += rv;
+            }
+            (
+                TypedAcc::PairStats {
+                    mode,
+                    count,
+                    sum_x,
+                    sum_y,
+                    sum_xx,
+                    sum_yy,
+                    sum_xy,
+                },
+                TypedAcc::PairStats {
+                    mode: rmode,
+                    count: rc,
+                    sum_x: rx,
+                    sum_y: ry,
+                    sum_xx: rxx,
+                    sum_yy: ryy,
+                    sum_xy: rxy,
+                },
+            ) if *mode == rmode => {
+                *count += rc;
+                *sum_x += rx;
+                *sum_y += ry;
+                *sum_xx += rxx;
+                *sum_yy += ryy;
+                *sum_xy += rxy;
+            }
             _ => return Err(Error::Query("incompatible typed group state".into())),
         }
     }
@@ -6532,6 +6830,75 @@ fn typed_group_finish(plan: &TypedPlan, map: HashMap<String, TypedGroup>) -> Res
                     }
                 }
                 TypedAcc::Min(value) | TypedAcc::Max(value) => value.unwrap_or(Value::Null),
+                TypedAcc::First { value, .. } | TypedAcc::Last { value, .. } => value,
+                TypedAcc::StdDev {
+                    count, m2, sample, ..
+                } => {
+                    let denominator = if sample {
+                        count.saturating_sub(1)
+                    } else {
+                        count
+                    };
+                    if count == 0 || denominator == 0 {
+                        Value::Null
+                    } else {
+                        crate::aggregate::number_value((m2 / denominator as f64).sqrt())
+                    }
+                }
+                TypedAcc::Vwap { weighted, volume } => {
+                    if volume == 0.0 {
+                        Value::Null
+                    } else {
+                        crate::aggregate::number_value(weighted / volume)
+                    }
+                }
+                TypedAcc::PairStats {
+                    mode,
+                    count,
+                    sum_x,
+                    sum_y,
+                    sum_xx,
+                    sum_yy,
+                    sum_xy,
+                } => {
+                    if count < 2 {
+                        Value::Null
+                    } else {
+                        let n = count as f64;
+                        let covariance = (sum_xy - sum_x * sum_y / n) / (n - 1.0);
+                        let variance_x = sum_xx - sum_x * sum_x / n;
+                        let variance_y = sum_yy - sum_y * sum_y / n;
+                        match mode {
+                            TypedPairMode::Covariance => crate::aggregate::number_value(covariance),
+                            TypedPairMode::Correlation => {
+                                let denominator = (variance_x * variance_y).sqrt();
+                                if denominator == 0.0 {
+                                    Value::Null
+                                } else {
+                                    crate::aggregate::number_value(
+                                        (sum_xy - sum_x * sum_y / n) / denominator,
+                                    )
+                                }
+                            }
+                            TypedPairMode::Regression => {
+                                let slope = if variance_x == 0.0 {
+                                    Value::Null
+                                } else {
+                                    crate::aggregate::number_value(
+                                        (sum_xy - sum_x * sum_y / n) / variance_x,
+                                    )
+                                };
+                                let intercept = match slope.as_f64() {
+                                    Some(slope) => {
+                                        crate::aggregate::number_value((sum_y - slope * sum_x) / n)
+                                    }
+                                    None => Value::Null,
+                                };
+                                serde_json::json!({"slope": slope, "intercept": intercept})
+                            }
+                        }
+                    }
+                }
             };
             row.insert(field.name, value);
         }
@@ -6552,6 +6919,11 @@ fn fast_group_wanted(group_spec: &Value) -> Result<Vec<Vec<String>>> {
         let Some(path) = field.path else { continue };
         if !wanted.contains(&path) {
             wanted.push(path);
+        }
+        if let Some(path) = field.second_path {
+            if !wanted.contains(&path) {
+                wanted.push(path);
+            }
         }
     }
     Ok(wanted)
@@ -6589,21 +6961,40 @@ fn fast_group_typed(
         if !wanted.contains(&path) {
             wanted.push(path);
         }
-    }
-    let indices: Vec<usize> = plan
-        .fields
-        .iter()
-        .map(|field| {
-            if matches!(field.acc, TypedAcc::Count(_)) {
-                usize::MAX
-            } else {
-                wanted
-                    .iter()
-                    .position(|path| Some(path) == field.path.as_ref())
-                    .unwrap()
+        if let Some(path) = field.second_path.clone() {
+            if !wanted.contains(&path) {
+                wanted.push(path);
             }
-        })
-        .collect();
+        }
+    }
+    let mut indices = Vec::with_capacity(plan.fields.len());
+    let mut second_indices = Vec::with_capacity(plan.fields.len());
+    for field in &plan.fields {
+        if matches!(field.acc, TypedAcc::Count(_)) {
+            indices.push(usize::MAX);
+            second_indices.push(usize::MAX);
+            continue;
+        }
+        let Some(path) = field.path.as_ref() else {
+            // A computed expression without a materialized source path cannot
+            // use the raw block fast path; fall back to the full group engine.
+            return Ok(None);
+        };
+        let Some(index) = wanted.iter().position(|candidate| candidate == path) else {
+            return Ok(None);
+        };
+        indices.push(index);
+        let second = match field.second_path.as_ref() {
+            Some(path) => {
+                let Some(index) = wanted.iter().position(|candidate| candidate == path) else {
+                    return Ok(None);
+                };
+                index
+            }
+            None => usize::MAX,
+        };
+        second_indices.push(second);
+    }
     let cache_key = format!(
         "{}:{}:{}:{}",
         env.path().display(),
@@ -6649,28 +7040,28 @@ fn fast_group_typed(
             let (rows, columns) = decoded.as_ref();
             let mut scratch = String::new();
             for row in 0..*rows {
-                let Some(key_text) = columns[0][row]
+                let key_text = columns[0][row]
                     .as_ref()
                     .and_then(|value| typed_key(value, &mut scratch))
-                else {
-                    continue;
-                };
-                if let Some(group) = out.get_mut(key_text) {
-                    typed_update(group, columns, &indices, row);
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| "#null".into());
+                if let Some(group) = out.get_mut(&key_text) {
+                    typed_update(group, columns, &indices, &second_indices, row);
                     continue;
                 }
-                let key = columns[0][row].clone().expect("key present");
+                let key = columns[0][row].clone().unwrap_or(Value::Null);
                 let fields = plan
                     .fields
                     .iter()
                     .map(|field| TypedField {
                         name: field.name.clone(),
                         path: field.path.clone(),
+                        second_path: field.second_path.clone(),
                         acc: field.acc.clone(),
                     })
                     .collect();
                 let mut group = TypedGroup { key, fields };
-                typed_update(&mut group, columns, &indices, row);
+                typed_update(&mut group, columns, &indices, &second_indices, row);
                 out.insert(key_text.to_string(), group);
             }
         }
@@ -6914,13 +7305,25 @@ fn typed_update_side(
     group: &mut TypedGroup,
     columns: &[Vec<Option<SideValue>>],
     indices: &[usize],
+    second_indices: &[usize],
     row: usize,
 ) {
-    for (field, index) in group.fields.iter_mut().zip(indices) {
+    let id = columns
+        .first()
+        .and_then(|column| column.get(row))
+        .and_then(|value| value.as_ref())
+        .map(side_to_value_ref)
+        .unwrap_or(Value::Null);
+    for ((field, index), second_index) in group.fields.iter_mut().zip(indices).zip(second_indices) {
         let value = if *index == usize::MAX {
             None
         } else {
             columns[*index][row].as_ref()
+        };
+        let second = if *second_index == usize::MAX {
+            None
+        } else {
+            columns[*second_index][row].as_ref()
         };
         match &mut field.acc {
             TypedAcc::Count(count) => *count = count.saturating_add(1),
@@ -6958,6 +7361,101 @@ fn typed_update_side(
                             == Ordering::Greater
                     }) {
                         *current = Some(value);
+                    }
+                }
+            }
+            TypedAcc::First {
+                seen,
+                id: current_id,
+                value: current,
+            } => {
+                let take = if !*seen {
+                    true
+                } else {
+                    match (current_id.as_ref(), Some(&id)) {
+                        (Some(left), Some(right)) => {
+                            crate::collection::compare_values(Some(right), Some(left), false)
+                                == Ordering::Less
+                        }
+                        (None, _) => true,
+                        _ => false,
+                    }
+                };
+                if take {
+                    *seen = true;
+                    *current_id = Some(id.clone());
+                    *current = value.map(side_to_value_ref).unwrap_or(Value::Null);
+                }
+            }
+            TypedAcc::Last {
+                id: current_id,
+                value: current,
+            } => {
+                let take = match (current_id.as_ref(), Some(&id)) {
+                    (Some(left), Some(right)) => {
+                        crate::collection::compare_values(Some(right), Some(left), false)
+                            == Ordering::Greater
+                    }
+                    (None, _) => true,
+                    _ => false,
+                };
+                if take {
+                    *current_id = Some(id.clone());
+                    *current = value.map(side_to_value_ref).unwrap_or(Value::Null);
+                }
+            }
+            TypedAcc::StdDev {
+                count, mean, m2, ..
+            } => {
+                if let Some(value) = value
+                    .and_then(side_numeric)
+                    .and_then(|value| value.as_f64())
+                {
+                    if value.is_finite() {
+                        *count += 1;
+                        let delta = value - *mean;
+                        *mean += delta / *count as f64;
+                        *m2 += delta * (value - *mean);
+                    }
+                }
+            }
+            TypedAcc::Vwap { weighted, volume } => {
+                let price = value
+                    .and_then(side_numeric)
+                    .and_then(|value| value.as_f64());
+                let quantity = second
+                    .and_then(side_numeric)
+                    .and_then(|value| value.as_f64());
+                if let (Some(price), Some(quantity)) = (price, quantity) {
+                    if price.is_finite() && quantity.is_finite() {
+                        *weighted += price * quantity;
+                        *volume += quantity;
+                    }
+                }
+            }
+            TypedAcc::PairStats {
+                count,
+                sum_x,
+                sum_y,
+                sum_xx,
+                sum_yy,
+                sum_xy,
+                ..
+            } => {
+                let x = value
+                    .and_then(side_numeric)
+                    .and_then(|value| value.as_f64());
+                let y = second
+                    .and_then(side_numeric)
+                    .and_then(|value| value.as_f64());
+                if let (Some(x), Some(y)) = (x, y) {
+                    if x.is_finite() && y.is_finite() {
+                        *count += 1;
+                        *sum_x += x;
+                        *sum_y += y;
+                        *sum_xx += x * x;
+                        *sum_yy += y * y;
+                        *sum_xy += x * y;
                     }
                 }
             }
@@ -7006,6 +7504,11 @@ fn fast_group_side(
         if !wanted.contains(&path) {
             wanted.push(path);
         }
+        if let Some(path) = field.second_path.clone() {
+            if !wanted.contains(&path) {
+                wanted.push(path);
+            }
+        }
     }
     let indices: Vec<usize> = plan
         .fields
@@ -7021,6 +7524,17 @@ fn fast_group_side(
             }
         })
         .collect();
+    let second_indices: Vec<usize> = plan
+        .fields
+        .iter()
+        .map(|field| {
+            field
+                .second_path
+                .as_ref()
+                .and_then(|path| wanted.iter().position(|candidate| candidate == path))
+                .unwrap_or(usize::MAX)
+        })
+        .collect();
     let keys: Vec<u64> = sidecar.keys().copied().collect();
     let process = |chunk: &[u64]| -> HashMap<String, TypedGroup> {
         let mut out: HashMap<String, TypedGroup> = HashMap::new();
@@ -7031,14 +7545,13 @@ fn fast_group_side(
             let (rows, columns) = decoded.as_ref();
             let mut scratch = String::new();
             for row in 0..*rows {
-                let Some(key_text) = columns[0][row]
+                let key_text = columns[0][row]
                     .as_ref()
                     .and_then(|value| typed_key_side(value, &mut scratch))
-                else {
-                    continue;
-                };
-                if let Some(group) = out.get_mut(key_text) {
-                    typed_update_side(group, columns, &indices, row);
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| "#null".into());
+                if let Some(group) = out.get_mut(&key_text) {
+                    typed_update_side(group, columns, &indices, &second_indices, row);
                     continue;
                 }
                 let key = columns[0][row]
@@ -7051,11 +7564,12 @@ fn fast_group_side(
                     .map(|field| TypedField {
                         name: field.name.clone(),
                         path: field.path.clone(),
+                        second_path: field.second_path.clone(),
                         acc: field.acc.clone(),
                     })
                     .collect();
                 let mut group = TypedGroup { key, fields };
-                typed_update_side(&mut group, columns, &indices, row);
+                typed_update_side(&mut group, columns, &indices, &second_indices, row);
                 out.insert(key_text.to_string(), group);
             }
         }
@@ -7121,6 +7635,13 @@ fn group_parallel_inner(
         }
     }
     let snapshot = bucket_snapshot(&db, rtxn)?;
+    if filter.as_object().is_some_and(|object| !object.is_empty()) {
+        if let Some(groups) = fast_filtered_group_partial(
+            env, name, group_spec, filter, snapshot, &db, rtxn, &overlays, &deleted,
+        )? {
+            return Ok(groups);
+        }
+    }
     if let Some(groups) = fast_group_partial(
         env, name, group_spec, filter, snapshot, workers, &db, rtxn, &overlays, &deleted,
     )? {
@@ -7851,6 +8372,20 @@ fn projection_group_path(env: &Env, hash: u64, _snapshot: usize) -> std::path::P
     env.path().join(format!("colproj-group-{hash:016x}.bin"))
 }
 
+fn filtered_group_hash(name: &str, spec: &Value, filter: &Value) -> u64 {
+    let mut hash = projection_group_hash(name, spec);
+    for byte in serde_json::to_vec(filter).unwrap_or_default() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn filtered_group_path(env: &Env, hash: u64) -> std::path::PathBuf {
+    env.path()
+        .join(format!("colproj-group-filtered-{hash:016x}.bin"))
+}
+
 /// Serializes heavy background materializations so a multi-shard first query
 /// cannot start ten multi-GB scans at once on a shared host.
 static GROUP_BUILD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -8013,6 +8548,9 @@ pub fn group_sidecar_status(env: &Env, name: &str, spec: &Value) -> Option<Group
 pub fn group_sidecar_ready(env: &Env, name: &str, spec: &Value) -> bool {
     projection_group_path(env, projection_group_hash(name, spec), 0).exists()
 }
+pub fn filtered_group_sidecar_ready(env: &Env, name: &str, spec: &Value, filter: &Value) -> bool {
+    filtered_group_path(env, filtered_group_hash(name, spec, filter)).exists()
+}
 
 /// A ready sidecar is usable only while the collection has no open/unsealed
 /// rows; the fast path refuses those and would otherwise silently scan.
@@ -8053,6 +8591,27 @@ pub fn collection_has_open_rows(rtxn: &RoTxn<'_>, env: &Env, name: &str) -> Resu
 pub fn collection_has_open_rows_for_env(env: &Env, name: &str) -> Result<bool> {
     let rtxn = env.read_txn()?;
     collection_has_open_rows(&rtxn, env, name)
+}
+
+/// Native group sidecars are built from sealed buckets. Legacy raw-document
+/// sidecars can coexist with a complete sealed bucket, so they do not block
+/// this path; only rows still open for writing do.
+pub fn collection_has_open_buckets_for_env(env: &Env, name: &str) -> Result<bool> {
+    let rtxn = env.read_txn()?;
+    let Some(db) = env.open_database::<Bytes, Bytes>(&rtxn, Some(&db_name(name)))? else {
+        return Ok(false);
+    };
+    for prefix in [KEY_OPEN_ROW, KEY_OPEN_DOC] {
+        if db
+            .prefix_iter(&rtxn, &[prefix][..])?
+            .next()
+            .transpose()?
+            .is_some()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub fn filter_is_empty(filter: &Value) -> bool {
@@ -8203,9 +8762,40 @@ pub fn build_projection(env: &Env, name: &str, wanted: &[Vec<String>]) -> Result
 enum SideAcc {
     Count(u64),
     Sum(f64),
-    Avg { sum: f64, count: u64 },
+    Avg {
+        sum: f64,
+        count: u64,
+    },
     Min(Option<SideValue>),
     Max(Option<SideValue>),
+    First {
+        seen: bool,
+        id: Option<SideValue>,
+        value: Option<String>,
+    },
+    Last {
+        id: Option<SideValue>,
+        value: Option<String>,
+    },
+    StdDev {
+        count: u64,
+        mean: f64,
+        m2: f64,
+        sample: bool,
+    },
+    Vwap {
+        weighted: f64,
+        volume: f64,
+    },
+    PairStats {
+        mode: u8,
+        count: u64,
+        sum_x: f64,
+        sum_y: f64,
+        sum_xx: f64,
+        sum_yy: f64,
+        sum_xy: f64,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -8234,6 +8824,47 @@ fn group_to_partial(group: &TypedGroup) -> Result<SidePartial> {
             },
             TypedAcc::Min(value) => SideAcc::Min(value.as_ref().and_then(side_value)),
             TypedAcc::Max(value) => SideAcc::Max(value.as_ref().and_then(side_value)),
+            TypedAcc::First { seen, id, value } => SideAcc::First {
+                seen: *seen,
+                id: id.as_ref().and_then(side_value),
+                value: serde_json::to_string(value).ok(),
+            },
+            TypedAcc::Last { id, value } => SideAcc::Last {
+                id: id.as_ref().and_then(side_value),
+                value: serde_json::to_string(value).ok(),
+            },
+            TypedAcc::StdDev {
+                count,
+                mean,
+                m2,
+                sample,
+            } => SideAcc::StdDev {
+                count: *count,
+                mean: *mean,
+                m2: *m2,
+                sample: *sample,
+            },
+            TypedAcc::Vwap { weighted, volume } => SideAcc::Vwap {
+                weighted: *weighted,
+                volume: *volume,
+            },
+            TypedAcc::PairStats {
+                mode,
+                count,
+                sum_x,
+                sum_y,
+                sum_xx,
+                sum_yy,
+                sum_xy,
+            } => SideAcc::PairStats {
+                mode: *mode as u8,
+                count: *count,
+                sum_x: *sum_x,
+                sum_y: *sum_y,
+                sum_xx: *sum_xx,
+                sum_yy: *sum_yy,
+                sum_xy: *sum_xy,
+            },
         });
     }
     Ok(SidePartial { key, fields })
@@ -8247,6 +8878,7 @@ fn partial_to_group(partial: SidePartial, plan: &TypedPlan) -> TypedGroup {
         .map(|(field, acc)| TypedField {
             name: field.name.clone(),
             path: field.path.clone(),
+            second_path: field.second_path.clone(),
             acc: match acc {
                 SideAcc::Count(value) => TypedAcc::Count(value),
                 SideAcc::Sum(value) => TypedAcc::Sum(crate::aggregate::NumericSum::Float(value)),
@@ -8256,6 +8888,52 @@ fn partial_to_group(partial: SidePartial, plan: &TypedPlan) -> TypedGroup {
                 },
                 SideAcc::Min(value) => TypedAcc::Min(value.map(side_to_value)),
                 SideAcc::Max(value) => TypedAcc::Max(value.map(side_to_value)),
+                SideAcc::First { seen, id, value } => TypedAcc::First {
+                    seen,
+                    id: id.map(side_to_value),
+                    value: value
+                        .and_then(|value| serde_json::from_str(&value).ok())
+                        .unwrap_or(Value::Null),
+                },
+                SideAcc::Last { id, value } => TypedAcc::Last {
+                    id: id.map(side_to_value),
+                    value: value
+                        .and_then(|value| serde_json::from_str(&value).ok())
+                        .unwrap_or(Value::Null),
+                },
+                SideAcc::StdDev {
+                    count,
+                    mean,
+                    m2,
+                    sample,
+                } => TypedAcc::StdDev {
+                    count,
+                    mean,
+                    m2,
+                    sample,
+                },
+                SideAcc::Vwap { weighted, volume } => TypedAcc::Vwap { weighted, volume },
+                SideAcc::PairStats {
+                    mode,
+                    count,
+                    sum_x,
+                    sum_y,
+                    sum_xx,
+                    sum_yy,
+                    sum_xy,
+                } => TypedAcc::PairStats {
+                    mode: match mode {
+                        0 => TypedPairMode::Correlation,
+                        1 => TypedPairMode::Covariance,
+                        _ => TypedPairMode::Regression,
+                    },
+                    count,
+                    sum_x,
+                    sum_y,
+                    sum_xx,
+                    sum_yy,
+                    sum_xy,
+                },
             },
         })
         .collect();
@@ -8275,6 +8953,9 @@ pub fn build_group_projection_with_progress(
     group_spec: &Value,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<usize> {
+    if typed_group_plan(group_spec).is_none() {
+        return build_native_group_projection_with_progress(env, name, group_spec, progress);
+    }
     let Some(plan) = typed_group_plan(group_spec) else {
         return Ok(0);
     };
@@ -8299,6 +8980,17 @@ pub fn build_group_projection_with_progress(
             }
         })
         .collect();
+    let second_indices: Vec<usize> = plan
+        .fields
+        .iter()
+        .map(|field| {
+            field
+                .second_path
+                .as_ref()
+                .and_then(|path| wanted.iter().position(|candidate| candidate == path))
+                .unwrap_or(usize::MAX)
+        })
+        .collect();
     let mut complete = true;
     for prefix in [KEY_OPEN_ROW, KEY_OPEN_DOC, KEY_RAW_DOC] {
         if src.prefix_iter(&rtxn, &[prefix][..])?.next().is_some() {
@@ -8321,28 +9013,28 @@ pub fn build_group_projection_with_progress(
         let mut groups: HashMap<String, TypedGroup> = HashMap::new();
         let mut scratch = String::new();
         for row in 0..rows {
-            let Some(key_text) = columns[0][row]
+            let key_text = columns[0][row]
                 .as_ref()
                 .and_then(|value| typed_key(value, &mut scratch))
-            else {
-                continue;
-            };
-            if let Some(group) = groups.get_mut(key_text) {
-                typed_update(group, &columns, &indices, row);
+                .map(str::to_owned)
+                .unwrap_or_else(|| "#null".into());
+            if let Some(group) = groups.get_mut(&key_text) {
+                typed_update(group, &columns, &indices, &second_indices, row);
                 continue;
             }
-            let key = columns[0][row].clone().expect("key present");
+            let key = columns[0][row].clone().unwrap_or(Value::Null);
             let fields = plan
                 .fields
                 .iter()
                 .map(|field| TypedField {
                     name: field.name.clone(),
                     path: field.path.clone(),
+                    second_path: field.second_path.clone(),
                     acc: field.acc.clone(),
                 })
                 .collect();
             let mut group = TypedGroup { key, fields };
-            typed_update(&mut group, &columns, &indices, row);
+            typed_update(&mut group, &columns, &indices, &second_indices, row);
             groups.insert(key_text.to_string(), group);
         }
         let partials: Vec<SidePartial> = groups
@@ -8376,6 +9068,327 @@ pub fn build_group_projection_with_progress(
     std::fs::rename(&tmp, &path)?;
     progress(materialized.len(), total.max(materialized.len()));
     Ok(materialized.len())
+}
+
+pub fn build_filtered_group_projection_with_progress(
+    env: &Env,
+    name: &str,
+    group_spec: &Value,
+    filter: &Value,
+    mut progress: impl FnMut(usize, usize),
+) -> Result<usize> {
+    if typed_group_plan(group_spec).is_none() || filter.as_object().is_none() {
+        return Ok(0);
+    }
+    let Some(plan) = typed_group_plan(group_spec) else {
+        return Ok(0);
+    };
+    let mut wanted = fast_group_wanted(group_spec)?;
+    let filter_fields = top_level_filter_fields(filter).unwrap_or_default();
+    if filter_fields.is_empty() {
+        return Ok(0);
+    }
+    let mut filter_indices = Vec::new();
+    for field in &filter_fields {
+        let path = vec![field.clone()];
+        let index = match wanted.iter().position(|candidate| candidate == &path) {
+            Some(index) => index,
+            None => {
+                wanted.push(path);
+                wanted.len() - 1
+            }
+        };
+        filter_indices.push((field.clone(), index));
+    }
+    let hash = filtered_group_hash(name, group_spec, filter);
+    let rtxn = env.read_txn()?;
+    let Some(src) = env.open_database::<Bytes, Bytes>(&rtxn, Some(&db_name(name)))? else {
+        return Ok(0);
+    };
+    let indices: Vec<usize> = plan
+        .fields
+        .iter()
+        .map(|field| {
+            if matches!(field.acc, TypedAcc::Count(_)) {
+                usize::MAX
+            } else {
+                wanted
+                    .iter()
+                    .position(|path| Some(path) == field.path.as_ref())
+                    .unwrap()
+            }
+        })
+        .collect();
+    let second_indices: Vec<usize> = plan
+        .fields
+        .iter()
+        .map(|field| {
+            field
+                .second_path
+                .as_ref()
+                .and_then(|path| wanted.iter().position(|candidate| candidate == path))
+                .unwrap_or(usize::MAX)
+        })
+        .collect();
+    let mut complete = true;
+    for prefix in [KEY_OPEN_ROW, KEY_OPEN_DOC, KEY_RAW_DOC] {
+        if src.prefix_iter(&rtxn, &[prefix][..])?.next().is_some() {
+            complete = false;
+            break;
+        }
+    }
+    let mut materialized = Vec::new();
+    let source = bucket_source(env, name, &src, &rtxn)?;
+    let total = source
+        .last_bucket()?
+        .map_or(0, |bucket| bucket.saturating_add(1) as usize);
+    let mut done = 0usize;
+    for item in source.iter_buckets()? {
+        let (bucket, raw) = item?;
+        let Some((rows, columns)) = decode_bucket_columns(&raw, &wanted)? else {
+            complete = false;
+            continue;
+        };
+        let mut groups: HashMap<String, TypedGroup> = HashMap::new();
+        let mut scratch = String::new();
+        for row in 0..rows {
+            let mut doc = Map::new();
+            for (field, index) in &filter_indices {
+                if let Some(value) = &columns[*index][row] {
+                    doc.insert(field.clone(), value.clone());
+                }
+            }
+            if !crate::query::matcher::matches(&Value::Object(doc), filter) {
+                continue;
+            }
+            let key_text = columns[0][row]
+                .as_ref()
+                .and_then(|value| typed_key(value, &mut scratch))
+                .map(str::to_owned)
+                .unwrap_or_else(|| "#null".into());
+            if let Some(group) = groups.get_mut(&key_text) {
+                typed_update(group, &columns, &indices, &second_indices, row);
+                continue;
+            }
+            let key = columns[0][row].clone().unwrap_or(Value::Null);
+            let fields = plan
+                .fields
+                .iter()
+                .map(|field| TypedField {
+                    name: field.name.clone(),
+                    path: field.path.clone(),
+                    second_path: field.second_path.clone(),
+                    acc: field.acc.clone(),
+                })
+                .collect();
+            let mut group = TypedGroup { key, fields };
+            typed_update(&mut group, &columns, &indices, &second_indices, row);
+            groups.insert(key_text.to_string(), group);
+        }
+        let partials: Vec<SidePartial> = groups
+            .values()
+            .map(group_to_partial)
+            .collect::<Result<Vec<_>>>()?;
+        let encoded =
+            bincode::serialize(&partials).map_err(|error| Error::JsonFast(error.to_string()))?;
+        materialized.push((bucket, encoded));
+        done += 1;
+        if done.is_multiple_of(256) {
+            progress(done, total);
+        }
+    }
+    rtxn.commit()?;
+    if !complete {
+        return Ok(0);
+    }
+    let path = filtered_group_path(env, hash);
+    let tmp = path.with_extension("tmp");
+    {
+        use std::io::Write as _;
+        let mut out = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+        for (bucket, encoded) in &materialized {
+            out.write_all(&bucket.to_le_bytes())?;
+            out.write_all(&(encoded.len() as u32).to_le_bytes())?;
+            out.write_all(encoded)?;
+        }
+        out.flush()?;
+    }
+    std::fs::rename(tmp, &path)?;
+    progress(materialized.len(), total.max(materialized.len()));
+    Ok(materialized.len())
+}
+
+fn build_native_group_projection_with_progress(
+    env: &Env,
+    name: &str,
+    group_spec: &Value,
+    mut progress: impl FnMut(usize, usize),
+) -> Result<usize> {
+    use crate::aggregate::GroupBuilder;
+    let hash = projection_group_hash(name, group_spec);
+    let rtxn = env.read_txn()?;
+    let Some(src) = env.open_database::<Bytes, Bytes>(&rtxn, Some(&db_name(name)))? else {
+        return Ok(0);
+    };
+    // Raw-document sidecars may be present on statically imported roots even
+    // after sealing. The sealed bucket is the complete materialization for
+    // this background build; open-row markers still block a stable snapshot.
+    for prefix in [KEY_OPEN_ROW, KEY_OPEN_DOC] {
+        if src.prefix_iter(&rtxn, &[prefix][..])?.next().is_some() {
+            return Ok(0);
+        }
+    }
+    let source = bucket_source(env, name, &src, &rtxn)?;
+    let total = source
+        .last_bucket()?
+        .map_or(0, |bucket| bucket.saturating_add(1) as usize);
+    let id_expr = group_spec
+        .get("_id")
+        .cloned()
+        .ok_or_else(|| Error::Query("$group requires `_id`".into()))?;
+    let mut event_fields: Vec<(String, String, Value, Value)> = Vec::new();
+    if let Some(object) = group_spec.as_object() {
+        for (field, value) in object {
+            if field == "_id" {
+                continue;
+            }
+            let Some(accumulator) = value.as_object().filter(|value| value.len() == 1) else {
+                continue;
+            };
+            let (op, arg) = accumulator.iter().next().expect("one accumulator");
+            if op != "$counterAgg" && op != "$gaugeAgg" {
+                continue;
+            }
+            let input = arg
+                .get("input")
+                .cloned()
+                .ok_or_else(|| Error::Query(format!("{op} requires `input`")))?;
+            let time = arg
+                .get("time")
+                .cloned()
+                .ok_or_else(|| Error::Query(format!("{op} requires `time`")))?;
+            event_fields.push((field.clone(), op.clone(), input, time));
+        }
+    }
+    let mut materialized = Vec::new();
+    let mut done = 0usize;
+    for item in source.iter_buckets()? {
+        let (bucket, raw) = item?;
+        let mut docs = decode_bucket(&raw)?;
+        docs.sort_by(|left, right| {
+            crate::aggregate::compare_value(
+                left.get("_id").unwrap_or(&Value::Null),
+                right.get("_id").unwrap_or(&Value::Null),
+            )
+        });
+        #[allow(clippy::type_complexity)]
+        let mut events: HashMap<String, HashMap<String, Vec<(Value, f64, i64)>>> = HashMap::new();
+        for doc in &docs {
+            if event_fields.is_empty() {
+                break;
+            }
+            let group_id = crate::aggregate::eval_expr(&Value::Object(doc.clone()), &id_expr)?;
+            let key = serde_json::to_string(&group_id)?;
+            let doc_id = doc.get("_id").cloned().unwrap_or(Value::Null);
+            for (field, op, input, time) in &event_fields {
+                let value = crate::aggregate::eval_expr(&Value::Object(doc.clone()), input)?;
+                let time = crate::aggregate::eval_expr(&Value::Object(doc.clone()), time)?;
+                let Some(value) = value.as_f64().filter(|value| value.is_finite()) else {
+                    continue;
+                };
+                let Some(time) = crate::date::parse_value(&time).or_else(|| time.as_i64()) else {
+                    continue;
+                };
+                let _ = op;
+                events
+                    .entry(key.clone())
+                    .or_default()
+                    .entry(field.clone())
+                    .or_default()
+                    .push((doc_id.clone(), value, time));
+            }
+        }
+        let mut builder = GroupBuilder::new(group_spec)?;
+        for doc in docs {
+            let id = doc.get("_id").cloned();
+            builder.update_with_order(Value::Object(doc), id)?;
+        }
+        let mut states = builder.into_native_states()?;
+        for state in &mut states {
+            let key = serde_json::to_string(&state.id)?;
+            let Some(group_events) = events.get(&key) else {
+                continue;
+            };
+            for (field, op, _, _) in &event_fields {
+                let Some(events) = group_events.get(field) else {
+                    continue;
+                };
+                let Some((_, slot)) = state.fields.iter_mut().find(|(name, _)| name == field)
+                else {
+                    continue;
+                };
+                *slot = if op == "$counterAgg" {
+                    crate::aggregate::NativeAccState::CounterEvents(events.clone())
+                } else {
+                    crate::aggregate::NativeAccState::GaugeEvents(events.clone())
+                };
+            }
+        }
+        let encoded = serde_json::to_vec(&states)?;
+        materialized.push((bucket, encoded));
+        done += 1;
+        if done.is_multiple_of(256) {
+            progress(done, total);
+        }
+    }
+    rtxn.commit()?;
+    let path = projection_group_path(env, hash, 0);
+    let tmp = path.with_extension("tmp");
+    {
+        use std::io::Write as _;
+        let mut out = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+        for (bucket, encoded) in &materialized {
+            out.write_all(&bucket.to_le_bytes())?;
+            out.write_all(&(encoded.len() as u32).to_le_bytes())?;
+            out.write_all(encoded)?;
+        }
+        out.flush()?;
+    }
+    std::fs::rename(tmp, &path)?;
+    progress(materialized.len(), total.max(materialized.len()));
+    Ok(materialized.len())
+}
+
+pub(crate) fn read_native_group_states(
+    env: &Env,
+    name: &str,
+    group_spec: &Value,
+) -> Result<Option<Vec<crate::aggregate::NativeGroupState>>> {
+    if typed_group_plan(group_spec).is_some() {
+        return Ok(None);
+    }
+    let path = projection_group_path(env, projection_group_hash(name, group_spec), 0);
+    if !path.exists() {
+        return Ok(None);
+    }
+    use std::io::Read as _;
+    let mut input = std::io::BufReader::new(std::fs::File::open(path)?);
+    let mut states = Vec::new();
+    loop {
+        let mut bucket = [0u8; 8];
+        match input.read_exact(&mut bucket) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(error) => return Err(error.into()),
+        }
+        let mut len = [0u8; 4];
+        input.read_exact(&mut len)?;
+        let mut encoded = vec![0u8; u32::from_le_bytes(len) as usize];
+        input.read_exact(&mut encoded)?;
+        let mut part: Vec<crate::aggregate::NativeGroupState> = serde_json::from_slice(&encoded)?;
+        states.append(&mut part);
+    }
+    Ok(Some(states))
 }
 
 fn load_partial_map(path: &std::path::Path) -> Result<HashMap<u64, Vec<SidePartial>>> {
@@ -8425,29 +9438,36 @@ fn typed_partials_for_docs(
     let mut groups: HashMap<String, TypedGroup> = HashMap::new();
     let mut scratch = String::new();
     for doc in docs {
-        let value = Value::Object(doc);
-        let Some(key_value) = value_at(&value, &plan.id) else {
-            continue;
-        };
-        let Some(key_text) = typed_key(key_value, &mut scratch) else {
-            continue;
-        };
-        let entry = groups
-            .entry(key_text.to_string())
-            .or_insert_with(|| TypedGroup {
-                key: key_value.clone(),
-                fields: plan
-                    .fields
-                    .iter()
-                    .map(|field| TypedField {
-                        name: field.name.clone(),
-                        path: field.path.clone(),
-                        acc: field.acc.clone(),
-                    })
-                    .collect(),
-            });
+        let document = Value::Object(doc);
+        let key_value = value_at(&document, &plan.id).unwrap_or(&Value::Null);
+        let key_text = typed_key(key_value, &mut scratch)
+            .map(str::to_owned)
+            .unwrap_or_else(|| "#null".into());
+        let entry = groups.entry(key_text).or_insert_with(|| TypedGroup {
+            key: key_value.clone(),
+            fields: plan
+                .fields
+                .iter()
+                .map(|field| TypedField {
+                    name: field.name.clone(),
+                    path: field.path.clone(),
+                    second_path: field.second_path.clone(),
+                    acc: field.acc.clone(),
+                })
+                .collect(),
+        });
         for field in &mut entry.fields {
-            let value = field.path.as_ref().and_then(|path| value_at(&value, path));
+            let value = field
+                .path
+                .as_ref()
+                .and_then(|path| value_at(&document, path));
+            let second = field
+                .second_path
+                .as_ref()
+                .and_then(|path| value_at(&document, path));
+            let id = value_at(&document, &plan.id)
+                .unwrap_or(&Value::Null)
+                .clone();
             match &mut field.acc {
                 TypedAcc::Count(count) => *count = count.saturating_add(1),
                 TypedAcc::Sum(sum) => {
@@ -8487,6 +9507,90 @@ fn typed_partials_for_docs(
                         }
                     }
                 }
+                TypedAcc::First {
+                    seen,
+                    id: current_id,
+                    value: current,
+                } => {
+                    let take = if !*seen {
+                        true
+                    } else {
+                        match (current_id.as_ref(), Some(&id)) {
+                            (Some(left), Some(right)) => {
+                                crate::collection::compare_values(Some(right), Some(left), false)
+                                    == Ordering::Less
+                            }
+                            (None, _) => true,
+                            _ => false,
+                        }
+                    };
+                    if take {
+                        *seen = true;
+                        *current_id = Some(id.clone());
+                        *current = value.cloned().unwrap_or(Value::Null);
+                    }
+                }
+                TypedAcc::Last {
+                    id: current_id,
+                    value: current,
+                } => {
+                    let take = match (current_id.as_ref(), Some(&id)) {
+                        (Some(left), Some(right)) => {
+                            crate::collection::compare_values(Some(right), Some(left), false)
+                                == Ordering::Greater
+                        }
+                        (None, _) => true,
+                        _ => false,
+                    };
+                    if take {
+                        *current_id = Some(id.clone());
+                        *current = value.cloned().unwrap_or(Value::Null);
+                    }
+                }
+                TypedAcc::StdDev {
+                    count, mean, m2, ..
+                } => {
+                    if let Some(value) = value.and_then(crate::numeric::as_f64) {
+                        if value.is_finite() {
+                            *count += 1;
+                            let delta = value - *mean;
+                            *mean += delta / *count as f64;
+                            *m2 += delta * (value - *mean);
+                        }
+                    }
+                }
+                TypedAcc::Vwap { weighted, volume } => {
+                    let price = value.and_then(crate::numeric::as_f64);
+                    let quantity = second.and_then(crate::numeric::as_f64);
+                    if let (Some(price), Some(quantity)) = (price, quantity) {
+                        if price.is_finite() && quantity.is_finite() {
+                            *weighted += price * quantity;
+                            *volume += quantity;
+                        }
+                    }
+                }
+                TypedAcc::PairStats {
+                    count,
+                    sum_x,
+                    sum_y,
+                    sum_xx,
+                    sum_yy,
+                    sum_xy,
+                    ..
+                } => {
+                    let x = value.and_then(crate::numeric::as_f64);
+                    let y = second.and_then(crate::numeric::as_f64);
+                    if let (Some(x), Some(y)) = (x, y) {
+                        if x.is_finite() && y.is_finite() {
+                            *count += 1;
+                            *sum_x += x;
+                            *sum_y += y;
+                            *sum_xx += x * x;
+                            *sum_yy += y * y;
+                            *sum_xy += x * y;
+                        }
+                    }
+                }
             }
         }
     }
@@ -8508,6 +9612,151 @@ fn all_bucket_keys(
     keys.sort_unstable();
     keys.dedup();
     Ok(keys)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fast_filtered_group_partial(
+    env: &Env,
+    name: &str,
+    group_spec: &Value,
+    filter: &Value,
+    snapshot: usize,
+    db: &Database<Bytes, Bytes>,
+    rtxn: &RoTxn<'_>,
+    overlays: &HashMap<Locator, Map<String, Value>>,
+    deleted: &HashSet<Locator>,
+) -> Result<Option<Vec<Value>>> {
+    if filter.as_object().is_none() {
+        return Ok(None);
+    }
+    let Some(plan) = typed_group_plan(group_spec) else {
+        return Ok(None);
+    };
+    let path = filtered_group_path(env, filtered_group_hash(name, group_spec, filter));
+    if !path.exists() {
+        return Ok(None);
+    }
+    for prefix in [KEY_OPEN_ROW, KEY_OPEN_DOC, KEY_RAW_DOC] {
+        if db
+            .prefix_iter(rtxn, &[prefix][..])?
+            .next()
+            .transpose()?
+            .is_some()
+        {
+            return Ok(None);
+        }
+    }
+    let _ = snapshot;
+    let mut partials = load_partial_map(&path)?;
+    let keys = all_bucket_keys(env, name, db, rtxn)?;
+    let mut dirty: HashSet<u64> = HashSet::new();
+    dirty.extend(overlays.keys().map(|locator| locator.0));
+    dirty.extend(deleted.iter().map(|locator| locator.0));
+    for bucket in &keys {
+        if !partials.contains_key(bucket) {
+            dirty.insert(*bucket);
+        }
+    }
+    for bucket in dirty {
+        let Some(raw) = bucket_get(env, name, db, rtxn, bucket)? else {
+            partials.remove(&bucket);
+            continue;
+        };
+        let docs = decode_bucket(&raw)?;
+        let filtered: Vec<Map<String, Value>> = docs
+            .into_iter()
+            .enumerate()
+            .filter_map(|(row, doc)| {
+                let locator = (bucket, row as u32);
+                if deleted.contains(&locator) {
+                    return None;
+                }
+                let doc = overlays.get(&locator).cloned().unwrap_or(doc);
+                let value = Value::Object(doc.clone());
+                if crate::query::matcher::matches(&value, filter) {
+                    Some(doc)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let next = typed_partials_for_docs(&plan, filtered)?;
+        if next.is_empty() {
+            partials.remove(&bucket);
+        } else {
+            partials.insert(bucket, next);
+        }
+    }
+    let mut groups: HashMap<String, TypedGroup> = HashMap::new();
+    let mut scratch = String::new();
+    let mut buckets: Vec<u64> = partials.keys().copied().collect();
+    buckets.sort_unstable();
+    for bucket in buckets {
+        for partial in partials.remove(&bucket).unwrap_or_default() {
+            let key_text = typed_key_side(&partial.key, &mut scratch)
+                .map(str::to_owned)
+                .unwrap_or_else(|| "#null".into());
+            let incoming = partial_to_group(partial, &plan);
+            match groups.entry(key_text) {
+                std::collections::hash_map::Entry::Occupied(mut entry) => {
+                    merge_typed_group(entry.get_mut(), incoming)?;
+                }
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(incoming);
+                }
+            }
+        }
+    }
+    typed_group_finish(&plan, groups).map(Some)
+}
+
+/// Answers a filtered `$group` from filtered group sidecars of every shard.
+///
+/// Partial states are merged across shards before finishing, so mergeable
+/// accumulators (count, sum, avg, min, max, first, last, stddev, vwap and the
+/// pair statistics) stay exact. Returns `None` when any shard has no sidecar or
+/// the group cannot be represented by typed partials.
+pub(crate) fn filtered_group_across_shards(
+    shards: &[(&Env, &str)],
+    group_spec: &Value,
+    filter: &Value,
+) -> Result<Option<Vec<Value>>> {
+    let Some(plan) = typed_group_plan(group_spec) else {
+        return Ok(None);
+    };
+    let empty_filter =
+        filter.is_null() || filter.as_object().is_some_and(|object| object.is_empty());
+    if empty_filter {
+        return Ok(None);
+    }
+    let mut merged: HashMap<String, TypedGroup> = HashMap::new();
+    let mut scratch = String::new();
+    for (env, name) in shards {
+        let path = filtered_group_path(env, filtered_group_hash(name, group_spec, filter));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let mut partials = load_partial_map(&path)?;
+        let mut buckets: Vec<u64> = partials.keys().copied().collect();
+        buckets.sort_unstable();
+        for bucket in buckets {
+            for partial in partials.remove(&bucket).unwrap_or_default() {
+                let key_text = typed_key_side(&partial.key, &mut scratch)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| "#null".into());
+                let incoming = partial_to_group(partial, &plan);
+                match merged.entry(key_text) {
+                    std::collections::hash_map::Entry::Occupied(mut entry) => {
+                        merge_typed_group(entry.get_mut(), incoming)?;
+                    }
+                    std::collections::hash_map::Entry::Vacant(entry) => {
+                        entry.insert(incoming);
+                    }
+                }
+            }
+        }
+    }
+    typed_group_finish(&plan, merged).map(Some)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -8590,10 +9839,9 @@ fn fast_group_partial(
     buckets.sort_unstable();
     for bucket in buckets {
         for partial in partials.remove(&bucket).unwrap_or_default() {
-            let Some(key_text) = typed_key_side(&partial.key, &mut scratch).map(str::to_owned)
-            else {
-                continue;
-            };
+            let key_text = typed_key_side(&partial.key, &mut scratch)
+                .map(str::to_owned)
+                .unwrap_or_else(|| "#null".into());
             let incoming = partial_to_group(partial, &plan);
             match groups.entry(key_text) {
                 std::collections::hash_map::Entry::Occupied(mut entry) => {

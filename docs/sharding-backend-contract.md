@@ -1,14 +1,12 @@
 # Sharding ↔ daemon integration contract
 
-Status: design only. No implementation in this document.
-Branch: `shard/backend-design`.
-Related: `docs/columnar-sharding-plan.md`, `docs/api.md`, `docs/columnar.md`,
-`docs/adaptive-writer.md`.
+This is the canonical design document for sharded columnar collections. It is
+the binding contract between `nonodb-core` (physical shards, catalog) and
+`nonodb-daemon` (HTTP protocol, writer, database lifecycle), and describes the
+required behavior, ordering, and boundaries between the two.
 
-This document is the binding contract between `nonodb-core` (physical shards,
-catalog) and `nonodb-daemon` (HTTP protocol, writer, database lifecycle). It
-describes what must become true, in which order, and where the current code
-actively prevents it. It intentionally contains no code changes.
+Related: [HTTP API](api.md), [Columnar collections](columnar.md),
+[Adaptive writer](adaptive-writer.md).
 
 Legend used in the tables:
 
@@ -33,7 +31,7 @@ HTTP/JSON  →  main.rs handler
            →  read_collection()                     (main.rs:5837)
                  - vault profile assertions
                  - store.collection(coll)            (store.rs:3220)
-           →  Collection<'_>::find / count / list_indexes / ... 
+           →  Collection<'_>::find / count / list_indexes / ...
 ```
 
 `read_collection` returns exactly one type: `nonodb_core::Collection<'a>`, a
@@ -513,6 +511,56 @@ Key constraints:
 - `NONODB_SHARD_OPEN_MAX` bounds how many staged shard environments stay open;
   the rest are closed after their settings are written.
 
+#### Catalog format
+
+The logical catalog is stored in the database environment under these keys:
+
+| Key | Value | Notes |
+| --- | --- | --- |
+| `collection:<name>` | `"1"` | existence marker; makes `collections()` list the logical collection |
+| `profile:<name>` | `"columnar"` | sharding is a separate axis; `profile` is never `"sharded"` |
+| `collection:<name>:sharded` | `ShardCatalog` JSON (schema 2) | shards, paths, settings, version, epoch |
+| `collection:<name>:state` | `building` \| `active` \| `dropping` \| `failed` | cheap state flip; wins over the state in the JSON |
+
+`catalog.json` carries the same version and schema for offline tools:
+
+```json
+{
+  "schema": 2,
+  "version": 7,
+  "name": "docs",
+  "collection": "docs",
+  "profile": "columnar",
+  "settings": {"bucket_max_docs": 512, "bucket_max_bytes": 524288,
+               "compression": "balanced"},
+  "map_size": 34359738368,
+  "key": "hash",
+  "routing_epoch": 1,
+  "state": "active",
+  "ttl_seconds": null,
+  "ttl_purge_history": false,
+  "history_max_versions": null,
+  "repair_required": false,
+  "shards": [
+    {"id": 0, "path": "docs/shard-0000", "rows": 0, "state": "active"},
+    {"id": 1, "path": "docs/shard-0001", "rows": 0, "state": "active"}
+  ]
+}
+```
+
+Rules:
+
+- `schema` missing means legacy schema 1; every field except `name` has a
+  default, so an old `catalog.json` loads unchanged.
+- `version` is monotonic. `routing_epoch` is immutable per published shard
+  layout and is the hook for future resharding.
+- `paths` are relative to the database root; absolute paths in schema-1
+  catalogs are still honoured.
+- `shards[].state` is `building`, `active`, `draining`, or `failed`; `rows` is
+  a cached count and is never used for routing.
+- Writes are durable: `catalog.json.tmp` → `fsync(file)` → `rename` →
+  `fsync(directory)`.
+
 ### 4.3 `drop_collection`
 
 ```text
@@ -781,6 +829,35 @@ Clients must inspect `ok`/`error.code`, not the status, for sharded writes.
 - Log line per cross-shard rejection at `warn` with `coll`, `op`, `reason` —
   this is the signal that a client needs a shard key.
 
+### 6.5 Unsupported sharded surface
+
+An operation that has no sharded semantics is never silently served from the
+main store. It returns `unsupported_operation` with the prefix:
+
+```text
+sharded: <function> not supported (<reason>)
+```
+
+`details` carries `operation`, `group`, `reason`, and `catalog_version` /
+`shard_count`. `NONODB_AGGREGATE_ALLOW_SCAN=1` only enables the explicit general
+`$group` scan; it does not enable any group below.
+
+| Surface | Sharded behavior |
+| --- | --- |
+| `batch`, `write_batch`, `find_and_modify`, `lookup`, `explain_lookup` | reject (`point_read`) |
+| `sql`, `explain_sql`, `explain` | reject (`sql_without_shard_key`, `no_global_plan`) |
+| `cursor_aggregate`, `watch` | reject (no global cursor or sequence) |
+| text, fuzzy, and vector index/search/reindex | reject (`search`) |
+| `$lookup`, `$unwind`, `$facet`, `$bucket`, non-mergeable `$group` accumulators | reject |
+| graph operations (`get_graph`, `traverse`, `shortest_path`, `cypher`, jobs, `neighbors`) | reject (`cross_shard_traversal`) |
+| events, subscriptions, webhooks, streams | reject (no global sequence) |
+| Mongo wire data commands when a sharded collection exists | reject |
+| backup, import, restore, and replication HTTP endpoints | `501` with the same prefix |
+| `database_stats`, `get_quota`, `set_quota`, `sync` when a sharded collection exists | reject |
+
+TTL, timeseries/columnar settings, `write_profile`, `retain_timeseries`, and
+`index_status` are supported through the catalog and every shard.
+
 ---
 
 ## 7. Minimum P0 scope (unblocks GUI and tests)
@@ -902,4 +979,3 @@ tools can be developed against real data, and step 8 intentionally lands
 | Catalog write without fsync | `nonodb-core/src/shard.rs:501` |
 | Error variants without API mapping | `nonodb-core/src/error.rs:26,49`, `nonodb-daemon/src/protocol.rs:1703` |
 | Memory budget guard | `nonodb-core/src/memory.rs:192`, used by `shard.rs:382,386` |
-| Sharding plan / non-goals | `docs/columnar-sharding-plan.md` |

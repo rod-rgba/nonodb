@@ -234,6 +234,9 @@ pub enum Request {
     /// Read-only query plan and actual count diagnostics.
     Explain {
         coll: String,
+        /// When present, explain this aggregation pipeline instead of a find.
+        #[serde(default)]
+        pipeline: Option<Vec<Value>>,
         #[serde(default)]
         filter: Value,
         #[serde(default)]
@@ -366,12 +369,18 @@ pub enum Request {
         max_time_ms: Option<u64>,
     },
     GetMore {
+        #[serde(default)]
         cursor_id: u64,
+        #[serde(default)]
+        resume_token: Option<String>,
         #[serde(default)]
         batch_size: Option<usize>,
     },
     CloseCursor {
+        #[serde(default)]
         cursor_id: u64,
+        #[serde(default)]
+        resume_token: Option<String>,
     },
     /// Starts or observes materialized `$group` sidecars for a sharded collection.
     GroupSidecar {

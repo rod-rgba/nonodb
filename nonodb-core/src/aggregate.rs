@@ -12,7 +12,10 @@ use std::sync::Arc;
 
 use bigdecimal::num_traits::{ToPrimitive, Zero};
 use bigdecimal::{BigDecimal, FromPrimitive};
+use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
+use rand::SeedableRng;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use time::{Date, Duration, Month, OffsetDateTime, Time, UtcOffset, Weekday};
 
@@ -703,6 +706,22 @@ pub(crate) trait AggregateHost {
     ) -> Result<Vec<Value>>;
 }
 
+/// Read-only stage/limit plan used for local aggregation explains.
+pub fn explain_plan(pipeline: &[Value]) -> Value {
+    let stages: Vec<String> = pipeline
+        .iter()
+        .filter_map(|stage| stage.as_object()?.keys().next().cloned())
+        .collect();
+    serde_json::json!({
+        "kind": "aggregate",
+        "stages": stages,
+        "limits": {
+            "max_docs": max_docs(),
+            "max_find_docs": crate::collection::max_find_docs(),
+        }
+    })
+}
+
 /// Runs a pipeline over already selected documents.
 pub fn run(docs: Vec<Value>, pipeline: &[Value], max_docs: usize) -> Result<Vec<Value>> {
     run_with_host_vars(docs, pipeline, max_docs, None, &BTreeMap::new())
@@ -884,7 +903,16 @@ pub(crate) fn run_with_host_vars(
                         .and_then(|obj| obj.get("size"))
                         .ok_or_else(|| Error::Query("$sample requires `size`".into()))
                         .and_then(|size| as_usize(size, "$sample"))?;
-                    docs.shuffle(&mut rand::thread_rng());
+                    if let Ok(seed) = std::env::var("NONODB_SAMPLE_SEED")
+                        .ok()
+                        .and_then(|value| value.parse::<u64>().ok())
+                        .ok_or(())
+                    {
+                        let mut rng = StdRng::seed_from_u64(seed);
+                        docs.shuffle(&mut rng);
+                    } else {
+                        docs.shuffle(&mut rand::thread_rng());
+                    }
                     docs.truncate(size);
                     i += 1;
                 }
@@ -1350,6 +1378,10 @@ impl GroupBuilder {
     }
 
     pub(crate) fn update(&mut self, doc: Value) -> Result<()> {
+        self.update_with_order(doc, None)
+    }
+
+    pub(crate) fn update_with_order(&mut self, doc: Value, order: Option<Value>) -> Result<()> {
         let id = eval_expr_vars(&doc, &self.id_expr, &self.vars)?;
         let key = serde_json::to_string(&id)?;
         let group_limit = self.group_limit;
@@ -1371,12 +1403,18 @@ impl GroupBuilder {
                 .collect(),
         });
         for ((_, op, arg), state) in self.accumulators.iter().zip(group.values.iter_mut()) {
+            state.set_order(order.as_ref());
             let value = if op == "$count" {
                 Value::Null
             } else if op == "$percentile" || op == "$histogram" {
                 let input = arg
                     .get("input")
                     .ok_or_else(|| Error::Query(format!("{op} requires `input`")))?;
+                eval_expr_vars(&doc, input, &self.vars)?
+            } else if op == "$median" && arg.is_object() {
+                let input = arg
+                    .get("input")
+                    .ok_or_else(|| Error::Query("$median requires `input`".into()))?;
                 eval_expr_vars(&doc, input, &self.vars)?
             } else if op == "$vwap" {
                 let price = arg
@@ -1439,6 +1477,23 @@ impl GroupBuilder {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn into_native_states(self) -> Result<Vec<NativeGroupState>> {
+        let accumulators = self.accumulators;
+        self.groups
+            .into_values()
+            .map(|group| {
+                let mut fields = Vec::with_capacity(accumulators.len());
+                for ((field, _, _), state) in accumulators.iter().zip(group.values) {
+                    fields.push((field.clone(), state.native_state()?));
+                }
+                Ok(NativeGroupState {
+                    id: group.id,
+                    fields,
+                })
+            })
+            .collect()
     }
 
     pub(crate) fn finish(self) -> Result<Vec<Value>> {
@@ -5057,6 +5112,81 @@ enum PairMode {
     Regression,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) enum NativeAccState {
+    Sum(f64),
+    Count(u64),
+    Avg {
+        sum: f64,
+        count: u64,
+    },
+    Min(Option<Value>),
+    Max(Option<Value>),
+    First {
+        seen: bool,
+        id: Option<Value>,
+        value: Value,
+    },
+    Last {
+        id: Option<Value>,
+        value: Value,
+    },
+    Percentile {
+        values: Vec<f64>,
+    },
+    Median {
+        values: Vec<f64>,
+    },
+    StdDev {
+        count: u64,
+        mean: f64,
+        m2: f64,
+        sample: bool,
+    },
+    Histogram {
+        counts: Vec<u64>,
+    },
+    CounterAgg {
+        first_value: Option<f64>,
+        first_time: Option<i64>,
+        last_value: Option<f64>,
+        last_time: Option<i64>,
+        start_time: Option<i64>,
+        delta: f64,
+        last_delta: f64,
+        last_interval: f64,
+        resets: u64,
+    },
+    GaugeAgg {
+        first_value: Option<f64>,
+        first_time: Option<i64>,
+        last_value: Option<f64>,
+        last_time: Option<i64>,
+        integral: f64,
+    },
+    Vwap {
+        weighted: f64,
+        volume: f64,
+    },
+    PairStats {
+        mode: u8,
+        count: u64,
+        sum_x: f64,
+        sum_y: f64,
+        sum_xx: f64,
+        sum_yy: f64,
+        sum_xy: f64,
+    },
+    CounterEvents(Vec<(Value, f64, i64)>),
+    GaugeEvents(Vec<(Value, f64, i64)>),
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct NativeGroupState {
+    pub id: Value,
+    pub fields: Vec<(String, NativeAccState)>,
+}
+
 #[derive(Clone)]
 enum Accumulator {
     Sum(NumericSum),
@@ -5068,9 +5198,13 @@ enum Accumulator {
     Max(Option<Value>),
     First {
         seen: bool,
+        id: Option<Value>,
         value: Value,
     },
-    Last(Value),
+    Last {
+        id: Option<Value>,
+        value: Value,
+    },
     Push(Vec<Value>),
     AddToSet {
         seen: HashSet<String>,
@@ -5093,6 +5227,8 @@ enum Accumulator {
         counts: Vec<u64>,
     },
     CounterAgg {
+        first_value: Option<f64>,
+        first_time: Option<i64>,
         last_value: Option<f64>,
         last_time: Option<i64>,
         start_time: Option<i64>,
@@ -5135,9 +5271,13 @@ impl Accumulator {
             "$max" => Self::Max(None),
             "$first" => Self::First {
                 seen: false,
+                id: None,
                 value: Value::Null,
             },
-            "$last" => Self::Last(Value::Null),
+            "$last" => Self::Last {
+                id: None,
+                value: Value::Null,
+            },
             "$push" => Self::Push(Vec::new()),
             "$addToSet" | "$addToSetUnordered" => Self::AddToSet {
                 seen: HashSet::new(),
@@ -5163,6 +5303,8 @@ impl Accumulator {
                 }
             }
             "$counterAgg" => Self::CounterAgg {
+                first_value: None,
+                first_time: None,
                 last_value: None,
                 last_time: None,
                 start_time: None,
@@ -5199,6 +5341,20 @@ impl Accumulator {
         }
     }
 
+    fn set_order(&mut self, id: Option<&Value>) {
+        match self {
+            Self::First {
+                seen, id: current, ..
+            } => {
+                if !*seen {
+                    *current = id.cloned();
+                }
+            }
+            Self::Last { id: current, .. } => *current = id.cloned(),
+            _ => {}
+        }
+    }
+
     fn update(&mut self, op: &str, value: &Value) -> Result<()> {
         match (self, op) {
             (Self::Sum(sum), "$sum") => sum.add(value),
@@ -5231,6 +5387,7 @@ impl Accumulator {
             (
                 Self::First {
                     seen,
+                    id: _,
                     value: current,
                 },
                 "$first",
@@ -5240,7 +5397,13 @@ impl Accumulator {
                     *seen = true;
                 }
             }
-            (Self::Last(current), "$last") => *current = value.clone(),
+            (
+                Self::Last {
+                    id: _,
+                    value: current,
+                },
+                "$last",
+            ) => *current = value.clone(),
             (Self::Push(values), "$push") => values.push(value.clone()),
             (Self::AddToSet { seen, values }, "$addToSet" | "$addToSetUnordered") => {
                 let key = serde_json::to_string(value)?;
@@ -5251,6 +5414,8 @@ impl Accumulator {
             (Self::Count(count), "$count") => *count += 1,
             (
                 Self::CounterAgg {
+                    first_value,
+                    first_time,
                     last_value,
                     last_time,
                     start_time,
@@ -5291,6 +5456,8 @@ impl Accumulator {
                         *last_time = Some(time);
                     }
                 } else {
+                    *first_value = Some(value);
+                    *first_time = Some(time);
                     *last_value = Some(value);
                     *last_time = Some(time);
                     *start_time = Some(time);
@@ -5456,6 +5623,161 @@ impl Accumulator {
                     }
                 }
             }
+            (
+                Self::First {
+                    seen: left_seen,
+                    id: left_id,
+                    value: left_value,
+                },
+                Self::First {
+                    seen: right_seen,
+                    id: right_id,
+                    value: right_value,
+                },
+            ) => {
+                if !*left_seen {
+                    *left_seen = right_seen;
+                    *left_id = right_id;
+                    *left_value = right_value;
+                } else if right_seen {
+                    let take = match (left_id.as_ref(), right_id.as_ref()) {
+                        (Some(left), Some(right)) => compare_value(right, left) == Ordering::Less,
+                        (None, Some(_)) => true,
+                        _ => false,
+                    };
+                    if take {
+                        *left_id = right_id;
+                        *left_value = right_value;
+                    }
+                }
+            }
+            (
+                Self::Last {
+                    id: left_id,
+                    value: left_value,
+                },
+                Self::Last {
+                    id: right_id,
+                    value: right_value,
+                },
+            ) => {
+                let take = match (left_id.as_ref(), right_id.as_ref()) {
+                    (Some(left), Some(right)) => compare_value(right, left) == Ordering::Greater,
+                    (None, Some(_)) => true,
+                    _ => false,
+                };
+                if take {
+                    *left_id = right_id;
+                    *left_value = right_value;
+                }
+            }
+            (
+                Self::CounterAgg {
+                    first_value: left_fv,
+                    first_time: left_ft,
+                    last_value: left_lv,
+                    last_time: left_lt,
+                    start_time: left_st,
+                    delta: left_delta,
+                    last_delta: left_ld,
+                    last_interval: left_li,
+                    resets: left_resets,
+                },
+                Self::CounterAgg {
+                    first_value: right_fv,
+                    first_time: right_ft,
+                    last_value: right_lv,
+                    last_time: right_lt,
+                    start_time: right_st,
+                    delta: right_delta,
+                    last_delta: right_ld,
+                    last_interval: right_li,
+                    resets: right_resets,
+                },
+            ) => {
+                let left_opens_first = match (*left_ft, right_ft) {
+                    (Some(left), Some(right)) => left <= right,
+                    (Some(_), None) => true,
+                    (None, Some(_)) => false,
+                    (None, None) => true,
+                };
+                let left_closes_last = match (*left_lt, right_lt) {
+                    (Some(left), Some(right)) => left >= right,
+                    (Some(_), None) => true,
+                    (None, Some(_)) => false,
+                    (None, None) => true,
+                };
+                *left_fv = if left_opens_first { *left_fv } else { right_fv };
+                *left_ft = if left_opens_first { *left_ft } else { right_ft };
+                *left_st = match (*left_st, right_st) {
+                    (Some(left), Some(right)) => Some(left.min(right)),
+                    (left, right) => left.or(right),
+                };
+                *left_lv = if left_closes_last { *left_lv } else { right_lv };
+                *left_lt = if left_closes_last { *left_lt } else { right_lt };
+                if !left_closes_last {
+                    *left_ld = right_ld;
+                    *left_li = right_li;
+                }
+                if let (Some(left_last), Some(left_time), Some(right_first), Some(right_time)) =
+                    (*left_lv, *left_lt, right_fv, right_ft)
+                {
+                    if right_time > left_time {
+                        let step = if right_first >= left_last {
+                            right_first - left_last
+                        } else {
+                            *left_resets = left_resets.saturating_add(1);
+                            right_first
+                        };
+                        *left_delta += step;
+                    }
+                }
+                *left_delta += right_delta;
+                *left_resets = left_resets.saturating_add(right_resets);
+            }
+            (
+                Self::GaugeAgg {
+                    first_value: left_fv,
+                    first_time: left_ft,
+                    last_value: left_lv,
+                    last_time: left_lt,
+                    integral: left_integral,
+                },
+                Self::GaugeAgg {
+                    first_value: right_fv,
+                    first_time: right_ft,
+                    last_value: right_lv,
+                    last_time: right_lt,
+                    integral: right_integral,
+                },
+            ) => {
+                let left_opens_first = match (*left_ft, right_ft) {
+                    (Some(left), Some(right)) => left <= right,
+                    (Some(_), None) => true,
+                    (None, Some(_)) => false,
+                    (None, None) => true,
+                };
+                let left_closes_last = match (*left_lt, right_lt) {
+                    (Some(left), Some(right)) => left >= right,
+                    (Some(_), None) => true,
+                    (None, Some(_)) => false,
+                    (None, None) => true,
+                };
+                *left_fv = if left_opens_first { *left_fv } else { right_fv };
+                *left_ft = if left_opens_first { *left_ft } else { right_ft };
+                if let (Some(left_last), Some(left_time), Some(right_first), Some(right_time)) =
+                    (*left_lv, *left_lt, right_fv, right_ft)
+                {
+                    if right_time > left_time {
+                        *left_integral +=
+                            (left_last + right_first) * 0.5 * (right_time - left_time) as f64
+                                / 1000.0;
+                    }
+                }
+                *left_lv = if left_closes_last { *left_lv } else { right_lv };
+                *left_lt = if left_closes_last { *left_lt } else { right_lt };
+                *left_integral += right_integral;
+            }
             (Self::Count(left), Self::Count(right)) => *left = left.saturating_add(right),
             (
                 Self::AddToSet {
@@ -5556,6 +5878,210 @@ impl Accumulator {
         Ok(())
     }
 
+    fn native_state(&self) -> Result<NativeAccState> {
+        Ok(match self {
+            Self::Sum(sum) => NativeAccState::Sum(match sum.clone().finish()? {
+                Value::Number(number) => number.as_f64().unwrap_or(0.0),
+                _ => 0.0,
+            }),
+            Self::Count(count) => NativeAccState::Count(*count),
+            Self::Avg { sum, count } => NativeAccState::Avg {
+                sum: match sum.clone().finish()? {
+                    Value::Number(number) => number.as_f64().unwrap_or(0.0),
+                    _ => 0.0,
+                },
+                count: *count,
+            },
+            Self::Min(value) => NativeAccState::Min(value.clone()),
+            Self::Max(value) => NativeAccState::Max(value.clone()),
+            Self::First { seen, id, value } => NativeAccState::First {
+                seen: *seen,
+                id: id.clone(),
+                value: value.clone(),
+            },
+            Self::Last { id, value } => NativeAccState::Last {
+                id: id.clone(),
+                value: value.clone(),
+            },
+            Self::Percentile { values, .. } => NativeAccState::Percentile {
+                values: values.clone(),
+            },
+            Self::Median(values) => NativeAccState::Median {
+                values: values.clone(),
+            },
+            Self::StdDev {
+                count,
+                mean,
+                m2,
+                sample,
+            } => NativeAccState::StdDev {
+                count: *count,
+                mean: *mean,
+                m2: *m2,
+                sample: *sample,
+            },
+            Self::Histogram { counts, .. } => NativeAccState::Histogram {
+                counts: counts.clone(),
+            },
+            Self::CounterAgg {
+                first_value,
+                first_time,
+                last_value,
+                last_time,
+                start_time,
+                delta,
+                last_delta,
+                last_interval,
+                resets,
+            } => NativeAccState::CounterAgg {
+                first_value: *first_value,
+                first_time: *first_time,
+                last_value: *last_value,
+                last_time: *last_time,
+                start_time: *start_time,
+                delta: *delta,
+                last_delta: *last_delta,
+                last_interval: *last_interval,
+                resets: *resets,
+            },
+            Self::GaugeAgg {
+                first_value,
+                first_time,
+                last_value,
+                last_time,
+                integral,
+            } => NativeAccState::GaugeAgg {
+                first_value: *first_value,
+                first_time: *first_time,
+                last_value: *last_value,
+                last_time: *last_time,
+                integral: *integral,
+            },
+            Self::Vwap { weighted, volume } => NativeAccState::Vwap {
+                weighted: *weighted,
+                volume: *volume,
+            },
+            Self::PairStats {
+                mode,
+                count,
+                sum_x,
+                sum_y,
+                sum_xx,
+                sum_yy,
+                sum_xy,
+            } => NativeAccState::PairStats {
+                mode: *mode as u8,
+                count: *count,
+                sum_x: *sum_x,
+                sum_y: *sum_y,
+                sum_xx: *sum_xx,
+                sum_yy: *sum_yy,
+                sum_xy: *sum_xy,
+            },
+            _ => {
+                return Err(Error::Query(
+                    "accumulator has no native sidecar state".into(),
+                ))
+            }
+        })
+    }
+
+    fn from_native_state(_op: &str, arg: &Value, state: NativeAccState) -> Result<Self> {
+        Ok(match state {
+            NativeAccState::Sum(value) => Self::Sum(NumericSum::Float(value)),
+            NativeAccState::Count(count) => Self::Count(count),
+            NativeAccState::Avg { sum, count } => Self::Avg {
+                sum: NumericSum::Float(sum),
+                count,
+            },
+            NativeAccState::Min(value) => Self::Min(value),
+            NativeAccState::Max(value) => Self::Max(value),
+            NativeAccState::First { seen, id, value } => Self::First { seen, id, value },
+            NativeAccState::Last { id, value } => Self::Last { id, value },
+            NativeAccState::Percentile { values } => Self::Percentile {
+                ps: percentile_ps(arg),
+                values,
+            },
+            NativeAccState::Median { values } => Self::Median(values),
+            NativeAccState::StdDev {
+                count,
+                mean,
+                m2,
+                sample,
+            } => Self::StdDev {
+                count,
+                mean,
+                m2,
+                sample,
+            },
+            NativeAccState::Histogram { counts } => Self::Histogram {
+                boundaries: histogram_boundaries(arg),
+                counts,
+            },
+            NativeAccState::CounterAgg {
+                first_value,
+                first_time,
+                last_value,
+                last_time,
+                start_time,
+                delta,
+                last_delta,
+                last_interval,
+                resets,
+            } => Self::CounterAgg {
+                first_value,
+                first_time,
+                last_value,
+                last_time,
+                start_time,
+                delta,
+                last_delta,
+                last_interval,
+                resets,
+            },
+            NativeAccState::GaugeAgg {
+                first_value,
+                first_time,
+                last_value,
+                last_time,
+                integral,
+            } => Self::GaugeAgg {
+                first_value,
+                first_time,
+                last_value,
+                last_time,
+                integral,
+            },
+            NativeAccState::Vwap { weighted, volume } => Self::Vwap { weighted, volume },
+            NativeAccState::CounterEvents(_) | NativeAccState::GaugeEvents(_) => {
+                return Err(Error::Query(
+                    "event state cannot be converted to a summary accumulator".into(),
+                ));
+            }
+            NativeAccState::PairStats {
+                mode,
+                count,
+                sum_x,
+                sum_y,
+                sum_xx,
+                sum_yy,
+                sum_xy,
+            } => Self::PairStats {
+                mode: match mode {
+                    0 => PairMode::Correlation,
+                    1 => PairMode::Covariance,
+                    _ => PairMode::Regression,
+                },
+                count,
+                sum_x,
+                sum_y,
+                sum_xx,
+                sum_yy,
+                sum_xy,
+            },
+        })
+    }
+
     fn finish(self) -> Result<Value> {
         match self {
             Self::Sum(sum) => sum.finish(),
@@ -5572,8 +6098,8 @@ impl Accumulator {
                 }
             }
             Self::Min(value) | Self::Max(value) => Ok(value.unwrap_or(Value::Null)),
-            Self::Last(value) => Ok(value),
-            Self::First { seen, value } => Ok(if seen { value } else { Value::Null }),
+            Self::Last { id: _, value } => Ok(value),
+            Self::First { seen, id: _, value } => Ok(if seen { value } else { Value::Null }),
             Self::Push(values) | Self::AddToSet { values, .. } => Ok(Value::Array(values)),
             Self::Count(count) => Ok(Value::from(count)),
             Self::Percentile { ps, mut values } => {
@@ -5589,6 +6115,8 @@ impl Accumulator {
                 Ok(percentile_value(&values, 0.5))
             }
             Self::CounterAgg {
+                first_value: _,
+                first_time: _,
                 last_value,
                 last_time,
                 start_time,
@@ -5697,6 +6225,63 @@ impl Accumulator {
             }
         }
     }
+}
+
+pub(crate) fn merge_native_states(
+    op: &str,
+    arg: &Value,
+    left: &mut NativeAccState,
+    right: NativeAccState,
+) -> Result<()> {
+    match right {
+        NativeAccState::CounterEvents(mut right) => {
+            let NativeAccState::CounterEvents(left) = left else {
+                return Err(Error::Query("native counter state mismatch".into()));
+            };
+            left.append(&mut right);
+            Ok(())
+        }
+        NativeAccState::GaugeEvents(mut right) => {
+            let NativeAccState::GaugeEvents(left) = left else {
+                return Err(Error::Query("native gauge state mismatch".into()));
+            };
+            left.append(&mut right);
+            Ok(())
+        }
+        right => {
+            let placeholder = NativeAccState::Median { values: Vec::new() };
+            let left_state = std::mem::replace(left, placeholder);
+            let mut accumulator = Accumulator::from_native_state(op, arg, left_state)?;
+            accumulator.merge(Accumulator::from_native_state(op, arg, right)?)?;
+            *left = accumulator.native_state()?;
+            Ok(())
+        }
+    }
+}
+
+pub(crate) fn finish_native_state(op: &str, arg: &Value, state: NativeAccState) -> Result<Value> {
+    let events = match state {
+        NativeAccState::CounterEvents(events) => Some(events),
+        NativeAccState::GaugeEvents(events) => Some(events),
+        other => {
+            return Accumulator::from_native_state(op, arg, other)?.finish();
+        }
+    };
+    let mut events = events.expect("event state");
+    events.sort_by(|left, right| compare_value(&left.0, &right.0));
+    let mut accumulator = Accumulator::new(op, arg);
+    for (_, value, time) in events {
+        accumulator.update(op, &json!({"value": value, "time": time}))?;
+    }
+    accumulator.finish()
+}
+
+pub(crate) fn finish_accumulator(op: &str, arg: &Value, values: Vec<Value>) -> Result<Value> {
+    let mut accumulator = Accumulator::new(op, arg);
+    for value in values {
+        accumulator.update(op, &value)?;
+    }
+    accumulator.finish()
 }
 
 pub(crate) fn number_value(n: f64) -> Value {
@@ -9224,5 +9809,69 @@ mod tests {
         assert_eq!(out.len(), 3);
         assert!((out[2]["v"].as_f64().unwrap() - 5.0).abs() < 1e-12);
         assert_eq!(out[2]["w"], json!(7));
+    }
+    #[test]
+    fn native_first_last_merge_uses_document_id_order() {
+        let arg = json!("$v");
+        let mut first = Accumulator::new("$first", &arg);
+        first.set_order(Some(&json!("doc-b")));
+        first.update("$first", &json!(2)).unwrap();
+        let mut first_state = first.native_state().unwrap();
+        let mut later = Accumulator::new("$first", &arg);
+        later.set_order(Some(&json!("doc-a")));
+        later.update("$first", &json!(1)).unwrap();
+        merge_native_states(
+            "$first",
+            &arg,
+            &mut first_state,
+            later.native_state().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            finish_native_state("$first", &arg, first_state).unwrap(),
+            json!(1)
+        );
+
+        let mut last = Accumulator::new("$last", &arg);
+        last.set_order(Some(&json!("doc-a")));
+        last.update("$last", &json!(1)).unwrap();
+        let mut last_state = last.native_state().unwrap();
+        let mut later = Accumulator::new("$last", &arg);
+        later.set_order(Some(&json!("doc-b")));
+        later.update("$last", &json!(2)).unwrap();
+        merge_native_states(
+            "$last",
+            &arg,
+            &mut last_state,
+            later.native_state().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            finish_native_state("$last", &arg, last_state).unwrap(),
+            json!(2)
+        );
+    }
+
+    #[test]
+    fn group_builder_ordered_first_state_keeps_smallest_id() {
+        let spec = json!({"_id": "$g", "first": {"$first": "$v"}});
+        let mut builder = GroupBuilder::new(&spec).unwrap();
+        builder
+            .update_with_order(
+                json!({"_id": "doc-a", "g": "g", "v": 1}),
+                Some(json!("doc-a")),
+            )
+            .unwrap();
+        builder
+            .update_with_order(
+                json!({"_id": "doc-b", "g": "g", "v": 2}),
+                Some(json!("doc-b")),
+            )
+            .unwrap();
+        let states = builder.into_native_states().unwrap();
+        match &states[0].fields[0].1 {
+            NativeAccState::First { id, .. } => assert_eq!(id, &Some(json!("doc-a"))),
+            other => panic!("unexpected state {other:?}"),
+        }
     }
 }

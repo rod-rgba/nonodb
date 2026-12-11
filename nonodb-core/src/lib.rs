@@ -59,8 +59,9 @@ pub mod verify;
 pub use aggregate::MAX_AGGREGATE_DOCS;
 pub use backup_info::INFO_FILE as BACKUP_INFO_FILE;
 pub use collection::{
-    project_document, Collection, FindAndModifyOptions, FindAndModifyOutcome, FindQuery, IndexSpec,
-    LookupStats, ReindexReport, UpdateOutcome, MAX_LOOKUP_RESPONSE_BYTES, MAX_LOOKUP_VALUES,
+    max_search_page, project_document, Collection, FindAndModifyOptions, FindAndModifyOutcome,
+    FindQuery, IndexSpec, LookupStats, ReindexReport, UpdateOutcome, MAX_LOOKUP_RESPONSE_BYTES,
+    MAX_LOOKUP_VALUES, MAX_SEARCH_PAGE,
 };
 pub use error::{Error, Result};
 pub use history::{HistoryEntry, DEFAULT_HISTORY_MAX_VERSIONS};

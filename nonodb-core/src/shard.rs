@@ -43,6 +43,36 @@ pub const LEGACY_CATALOG_SCHEMA: u32 = 1;
 /// the storage profile (see `docs/sharding-backend-contract.md` §9 D1).
 pub const SHARDED_PROFILE: &str = "columnar";
 const SHARD_DIR_PREFIX: &str = "shard-";
+/// Resume marker for a restarted sharded reindex.
+const REINDEX_PROGRESS_FILE: &str = "reindex-progress.json";
+const REINDEX_PROGRESS_SCHEMA: u32 = 1;
+
+/// Per-shard reindex checkpoint, persisted after each completed shard.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct ShardReindexProgress {
+    schema: u32,
+    shards: usize,
+    completed: Vec<usize>,
+    per_shard: Vec<Value>,
+    reindexed: usize,
+}
+
+/// Test-only failpoint: stop a sharded reindex after N completed shards.
+fn reindex_stop_after() -> Option<usize> {
+    #[cfg(debug_assertions)]
+    {
+        if let Ok(value) = std::env::var("NONODB_SHARD_REINDEX_STOP_AFTER") {
+            if let Ok(count) = value.parse::<usize>() {
+                return Some(count);
+            }
+        }
+        None
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        None
+    }
+}
 
 /// How a document `_id` maps to a physical shard.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -720,6 +750,347 @@ fn persistent_collections(stores: &[Store], name: &str) -> Result<Vec<crate::Col
         .collect()
 }
 
+/// Collection-aware host used by global sharded aggregation stages.
+struct ShardedAggregateHost<'a> {
+    collection: &'a ShardedCollection,
+}
+
+impl ShardedAggregateHost<'_> {
+    fn foreign(&self, name: &str) -> Result<Option<ShardedCollection>> {
+        if name == self.collection.catalog.name {
+            return Ok(None);
+        }
+        let exists = self
+            .collection
+            .database_root
+            .join(name)
+            .join(CATALOG_FILE)
+            .exists();
+        if !exists {
+            return Ok(None);
+        }
+        ShardedCollection::open_shared(&self.collection.database_root, name).map(Some)
+    }
+
+    fn foreign_docs(&self, name: &str, query: &crate::collection::FindQuery) -> Result<Vec<Value>> {
+        let owned;
+        let collection = match self.foreign(name)? {
+            Some(collection) => {
+                owned = collection;
+                &owned
+            }
+            None if name == self.collection.catalog.name => self.collection,
+            None => return Ok(Vec::new()),
+        };
+        let mut rows = Vec::new();
+        for shard in 0..collection.shard_count() {
+            rows.extend(collection.collection(shard)?.find(query)?);
+            crate::memory::check_estimate(
+                "sharded_lookup_foreign",
+                (rows.len() as u64).saturating_mul(4096),
+            )?;
+        }
+        rows.sort_by(|left, right| compare_id_values(left.get("_id"), right.get("_id")));
+        if let Some(limit) = query.limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+}
+
+impl crate::aggregate::AggregateHost for ShardedAggregateHost<'_> {
+    fn lookup(
+        &self,
+        docs: Vec<Value>,
+        spec: &Value,
+        _vars: &BTreeMap<String, Value>,
+    ) -> Result<Vec<Value>> {
+        let spec = spec
+            .as_object()
+            .ok_or_else(|| crate::Error::Query("$lookup requires an object".into()))?;
+        if spec.contains_key("pipeline") || spec.contains_key("let") {
+            return Err(crate::Error::Query(
+                "$lookup pipeline/let is not supported on sharded collections".into(),
+            ));
+        }
+        let from = spec
+            .get("from")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$lookup requires `from`".into()))?;
+        let local = spec
+            .get("localField")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$lookup requires `localField`".into()))?;
+        let foreign_field = spec
+            .get("foreignField")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$lookup requires `foreignField`".into()))?;
+        let as_field = spec
+            .get("as")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$lookup requires `as`".into()))?;
+        let max_docs = crate::aggregate::max_docs();
+        let mut local_keys: Vec<Vec<String>> = Vec::with_capacity(docs.len());
+        let mut all_keys = std::collections::BTreeMap::<String, Value>::new();
+        for doc in &docs {
+            let mut values = Vec::new();
+            for value in crate::query::path::get_values(doc, local) {
+                match value {
+                    Value::Array(items) => values.extend(items.iter().cloned()),
+                    value => values.push(value.clone()),
+                }
+            }
+            if values.is_empty() {
+                values.push(Value::Null);
+            }
+            let mut keys = Vec::new();
+            for value in values {
+                let key = serde_json::to_string(&value)?;
+                all_keys.entry(key.clone()).or_insert(value);
+                keys.push(key);
+            }
+            local_keys.push(keys);
+        }
+        let foreign_filter = if all_keys.len() == 1 && all_keys.contains_key("null") {
+            Value::Object(Map::from_iter([(foreign_field.to_string(), Value::Null)]))
+        } else {
+            Value::Object(Map::from_iter([(
+                foreign_field.to_string(),
+                Value::Object(Map::from_iter([(
+                    "$in".to_string(),
+                    Value::Array(all_keys.values().cloned().collect()),
+                )])),
+            )]))
+        };
+        let foreign_docs = self.foreign_docs(
+            from,
+            &crate::collection::FindQuery {
+                filter: foreign_filter,
+                sort: vec![("_id".to_string(), 1)],
+                limit: None,
+                ..Default::default()
+            },
+        )?;
+        let mut by_key: std::collections::BTreeMap<String, Vec<Value>> =
+            std::collections::BTreeMap::new();
+        for doc in foreign_docs {
+            let mut values = Vec::new();
+            for value in crate::query::path::get_values(&doc, foreign_field) {
+                match value {
+                    Value::Array(items) => values.extend(items.iter().cloned()),
+                    value => values.push(value.clone()),
+                }
+            }
+            if values.is_empty() {
+                values.push(Value::Null);
+            }
+            for value in values {
+                let key = serde_json::to_string(&value)?;
+                by_key.entry(key).or_default().push(doc.clone());
+            }
+        }
+        let mut out = Vec::with_capacity(docs.len());
+        for (mut doc, keys) in docs.into_iter().zip(local_keys) {
+            let mut seen = std::collections::BTreeMap::<String, Value>::new();
+            for key in keys {
+                if let Some(matches) = by_key.get(&key) {
+                    for candidate in matches {
+                        let id = crate::collection::graph_identity(candidate);
+                        seen.entry(id).or_insert_with(|| candidate.clone());
+                    }
+                }
+            }
+            if seen.len() > max_docs {
+                return Err(crate::Error::Query(format!(
+                    "$lookup result exceeds {max_docs} documents"
+                )));
+            }
+            let matched: Vec<Value> = seen.into_values().collect();
+            crate::query::path::set(&mut doc, as_field, Value::Array(matched))?;
+            out.push(doc);
+        }
+        Ok(out)
+    }
+
+    fn union_with(&self, spec: &Value, _vars: &BTreeMap<String, Value>) -> Result<Vec<Value>> {
+        let (from, pipeline) = match spec {
+            Value::String(from) => (from.as_str(), None),
+            Value::Object(object) => (
+                object
+                    .get("coll")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| crate::Error::Query("$unionWith requires `coll`".into()))?,
+                object.get("pipeline").and_then(Value::as_array),
+            ),
+            _ => {
+                return Err(crate::Error::Query(
+                    "$unionWith requires a collection name or object".into(),
+                ))
+            }
+        };
+        let max_docs = crate::aggregate::max_docs();
+        let docs = match self.foreign(from)? {
+            Some(collection) => match pipeline {
+                Some(pipeline) => collection.aggregate(pipeline)?,
+                None => self.foreign_docs(from, &crate::collection::FindQuery::default())?,
+            },
+            None if from == self.collection.catalog.name => match pipeline {
+                Some(pipeline) => self.collection.aggregate(pipeline)?,
+                None => self.foreign_docs(from, &crate::collection::FindQuery::default())?,
+            },
+            None => Vec::new(),
+        };
+        if docs.len() > max_docs {
+            return Err(crate::Error::Query(format!(
+                "$unionWith collection `{from}` exceeds {max_docs} documents"
+            )));
+        }
+        Ok(docs)
+    }
+
+    fn graph_lookup(
+        &self,
+        docs: Vec<Value>,
+        spec: &Value,
+        vars: &BTreeMap<String, Value>,
+    ) -> Result<Vec<Value>> {
+        let spec = spec
+            .as_object()
+            .ok_or_else(|| crate::Error::Query("$graphLookup requires an object".into()))?;
+        let from = spec
+            .get("from")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$graphLookup requires `from`".into()))?;
+        let start_with = spec
+            .get("startWith")
+            .ok_or_else(|| crate::Error::Query("$graphLookup requires `startWith`".into()))?;
+        let connect_from = spec
+            .get("connectFromField")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                crate::Error::Query("$graphLookup requires `connectFromField`".into())
+            })?;
+        let connect_to = spec
+            .get("connectToField")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$graphLookup requires `connectToField`".into()))?;
+        let as_field = spec
+            .get("as")
+            .and_then(Value::as_str)
+            .ok_or_else(|| crate::Error::Query("$graphLookup requires `as`".into()))?;
+        let max_depth = spec
+            .get("maxDepth")
+            .map(|value| {
+                value
+                    .as_u64()
+                    .and_then(|value| usize::try_from(value).ok())
+                    .ok_or_else(|| {
+                        crate::Error::Query(
+                            "$graphLookup `maxDepth` must be a non-negative integer".into(),
+                        )
+                    })
+            })
+            .transpose()?;
+        let depth_field = spec
+            .get("depthField")
+            .map(|value| {
+                value
+                    .as_str()
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .ok_or_else(|| {
+                        crate::Error::Query(
+                            "$graphLookup `depthField` must be a non-empty string".into(),
+                        )
+                    })
+            })
+            .transpose()?;
+        let restrict = spec
+            .get("restrictSearchWithMatch")
+            .map(|value| {
+                value.as_object().cloned().ok_or_else(|| {
+                    crate::Error::Query(
+                        "$graphLookup `restrictSearchWithMatch` must be an object".into(),
+                    )
+                })
+            })
+            .transpose()?;
+        let max_docs = crate::aggregate::max_docs();
+        let mut out = Vec::with_capacity(docs.len());
+        for mut doc in docs {
+            let start = crate::aggregate::eval_expr_vars(&doc, start_with, vars)?;
+            let mut values = Vec::new();
+            let mut value_keys = std::collections::HashSet::new();
+            crate::collection::graph_push_value(&start, &mut values, &mut value_keys);
+            let mut results = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            let mut depth = 0usize;
+            loop {
+                if values.is_empty() {
+                    break;
+                }
+                let base = Value::Object(Map::from_iter([(
+                    connect_to.to_string(),
+                    Value::Object(Map::from_iter([("$in".to_string(), Value::Array(values))])),
+                )]));
+                let filter = match &restrict {
+                    Some(restrict) => Value::Object(Map::from_iter([(
+                        "$and".to_string(),
+                        Value::Array(vec![base, Value::Object(restrict.clone())]),
+                    )])),
+                    None => base,
+                };
+                let matched = self.foreign_docs(
+                    from,
+                    &crate::collection::FindQuery {
+                        filter,
+                        sort: vec![("_id".to_string(), 1)],
+                        limit: None,
+                        ..Default::default()
+                    },
+                )?;
+                let mut next_values = Vec::new();
+                let mut next_keys = std::collections::HashSet::new();
+                for mut candidate in matched {
+                    let key = crate::collection::graph_identity(&candidate);
+                    if !seen.insert(key) {
+                        continue;
+                    }
+                    let next = crate::collection::graph_collect_field(&candidate, connect_from);
+                    if let Some(depth_field) = &depth_field {
+                        crate::query::path::set(
+                            &mut candidate,
+                            depth_field,
+                            Value::from(depth as u64),
+                        )?;
+                    }
+                    results.push(candidate);
+                    if results.len() > max_docs {
+                        return Err(crate::Error::Query(format!(
+                            "$graphLookup result exceeds {max_docs} documents"
+                        )));
+                    }
+                    for value in next {
+                        crate::collection::graph_push_value(
+                            &value,
+                            &mut next_values,
+                            &mut next_keys,
+                        );
+                    }
+                }
+                if max_depth.is_some_and(|max_depth| depth >= max_depth) {
+                    break;
+                }
+                values = next_values;
+                depth = depth.saturating_add(1);
+            }
+            crate::query::path::set(&mut doc, as_field, Value::Array(results))?;
+            out.push(doc);
+        }
+        Ok(out)
+    }
+}
+
 impl ShardedCollection {
     /// Sets the per-shard replication capture identity.
     pub fn set_replication_context(&mut self, origin: impl Into<String>, epoch: u64) {
@@ -1007,6 +1378,39 @@ impl ShardedCollection {
         Ok(collection)
     }
 
+    /// Opens a logical collection for a query-side reader without taking the
+    /// catalog lock, using the same writable LMDB environment flags as the
+    /// daemon. LMDB keys its in-process environment cache by path and options;
+    /// a READ_ONLY/NO_LOCK open would conflict with the daemon's writer open.
+    pub fn open_shared(root: impl AsRef<Path>, name: &str) -> Result<Self> {
+        let database_root = root.as_ref().to_path_buf();
+        let root = database_root.join(name);
+        let catalog = read_catalog(&root)?;
+        catalog.validate(&database_root)?;
+        let mut stores = Vec::with_capacity(catalog.shards.len());
+        for shard in &catalog.shards {
+            let path = catalog.shard_path(&database_root, shard);
+            let store = Store::open_with_map_size(&path, catalog.map_size)?;
+            if store.columnar_settings(&catalog.collection)?.is_none() {
+                return Err(Error::Query(format!(
+                    "shard {} is not a columnar collection",
+                    shard.id
+                )));
+            }
+            stores.push(store);
+        }
+        let collections = persistent_collections(&stores, &catalog.collection)?;
+        Ok(Self {
+            database_root,
+            root,
+            catalog,
+            collections,
+            stores,
+            replication: None,
+            _lock: None,
+        })
+    }
+
     /// Opens an existing logical collection without taking the catalog lock or
     /// performing any write-side repair/count reconciliation. Read queries only.
     pub fn open_read_only(root: impl AsRef<Path>, name: &str) -> Result<Self> {
@@ -1155,7 +1559,7 @@ impl ShardedCollection {
         }
     }
 
-    fn shard_for(&self, id: &str) -> usize {
+    pub fn shard_for(&self, id: &str) -> usize {
         self.route_shard(id)
     }
 
@@ -1270,6 +1674,55 @@ impl ShardedCollection {
     /// shard and the first non-null result is kept; local unique indexes cannot
     /// prove global uniqueness, so callers see deterministic first-shard wins
     /// rather than a silently duplicated cross-shard answer.
+    /// Routing plan for the point `lookup` / `explain_lookup` surface.
+    /// This is intentionally the same condition used by `lookup_fields_report`:
+    /// only an `_id` lookup with string keys can be routed to one shard.
+    pub fn lookup_plan(&self, by: &[String], values: &[Value]) -> Result<Value> {
+        if by.is_empty() || by.iter().any(String::is_empty) {
+            return Err(Error::Query("lookup field must not be empty".into()));
+        }
+        let id_route = by.len() == 1
+            && by[0] == "_id"
+            && !values.is_empty()
+            && values.iter().all(Value::is_string);
+        let targeted_shards: Vec<usize> = if id_route {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|id| self.shard_for(id))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let targeted = id_route;
+        let rows = self.stats().map(|stats| stats.rows).unwrap_or(0);
+        Ok(json!({
+            "sharded": true,
+            "kind": "lookup",
+            "plan": if targeted { "targeted" } else { "scatter" },
+            "shards": self.shard_count(),
+            "targeted_shards": targeted_shards,
+            "shard_key": self.catalog().key,
+            "stages": ["$lookup"],
+            "pushdown": [{
+                "field": by,
+                "values": values.len(),
+                "shard_key_route": targeted,
+            }],
+            "merge": if targeted { "single-shard" } else { "scatter-gather" },
+            "estimates": {
+                "documents": if targeted { values.len() as u64 } else { rows },
+                "basis": if targeted { "requested_ids" } else { "collection_rows_upper_bound" },
+            },
+            "limits": {
+                "max_lookup_values": MAX_LOOKUP_VALUES,
+                "max_docs": crate::aggregate::max_docs(),
+            }
+        }))
+    }
+
     pub fn lookup_fields_report(
         &self,
         by: &[String],
@@ -1958,6 +2411,26 @@ impl ShardedCollection {
         indexes.unwrap_or_else(|| vec![Vec::new(); self.shard_count()])
     }
 
+    /// Per-shard search index inventory, including indexes that exist on only
+    /// some shards. This is the observability surface for partial fan-out.
+    pub fn search_index_status(&self) -> Result<Vec<Value>> {
+        let mut out = Vec::with_capacity(self.collections.len());
+        for (shard, collection) in self.collections.iter().enumerate() {
+            let vector = collection
+                .list_vector_indexes()?
+                .into_iter()
+                .map(|def| json!({"field": def.field, "dims": def.dims, "metric": def.metric.as_str()}))
+                .collect::<Vec<_>>();
+            out.push(json!({
+                "shard": shard,
+                "text": collection.list_text_indexes()?,
+                "fuzzy": collection.list_fuzzy_indexes()?,
+                "vector": vector,
+            }));
+        }
+        Ok(out)
+    }
+
     /// Lists indexes present on every shard, as `(name, unique)`.
     pub fn list_indexes(&self) -> Result<Vec<(String, bool)>> {
         let mut common: Option<Vec<(String, bool)>> = None;
@@ -2070,10 +2543,9 @@ impl ShardedCollection {
             return Ok(());
         }
         let global_limit = query.limit.unwrap_or(usize::MAX);
-        let per_shard_limit = query
-            .skip
-            .saturating_add(global_limit)
-            .min(crate::collection::max_find_docs());
+        // Streaming does not materialize the result, so the per-shard
+        // materialization budget must not truncate an unbounded stream.
+        let per_shard_limit = query.skip.saturating_add(global_limit);
         let mut skipped = 0usize;
         let mut emitted = 0usize;
         for shard in 0..self.stores.len() {
@@ -2125,6 +2597,37 @@ impl ShardedCollection {
             .collect()
     }
 
+    /// Builds an unfiltered group sidecar for `group` on every shard.
+    pub fn build_group_sidecar(&self, group: &Value) -> Result<usize> {
+        let mut total = 0usize;
+        for collection in &self.collections {
+            total += crate::columnar::build_group_projection_with_progress(
+                collection.env(),
+                collection.name(),
+                group,
+                |_, _| {},
+            )?;
+        }
+        Ok(total)
+    }
+
+    /// Builds a filtered group sidecar for `group` and `filter` on every
+    /// shard. The build is synchronous; callers should report the elapsed
+    /// build time separately from query read time.
+    pub fn build_filtered_group_sidecar(&self, group: &Value, filter: &Value) -> Result<usize> {
+        let mut total = 0usize;
+        for collection in &self.collections {
+            total += crate::columnar::build_filtered_group_projection_with_progress(
+                collection.env(),
+                collection.name(),
+                group,
+                filter,
+                |_, _| {},
+            )?;
+        }
+        Ok(total)
+    }
+
     /// Progress for every shard-local group sidecar for `spec`.
     pub fn group_sidecar_status(
         &self,
@@ -2138,7 +2641,188 @@ impl ShardedCollection {
             .collect()
     }
 
+    /// Stable sharded plan for an aggregation pipeline. Execution uses the
+    /// same routing predicate (leading `_id` match) and the same stage limits.
+    pub fn explain_aggregate(&self, pipeline: &[Value]) -> Result<Value> {
+        let ids = pipeline
+            .first()
+            .and_then(|stage| stage.get("$match"))
+            .and_then(filter_ids);
+        let targeted_shards: Vec<usize> = match &ids {
+            Some(ids) => ids
+                .iter()
+                .map(|id| self.shard_for(id))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect(),
+            None => Vec::new(),
+        };
+        let stages: Vec<String> = pipeline
+            .iter()
+            .filter_map(|stage| stage.as_object()?.keys().next().cloned())
+            .collect();
+        let pushdown = pipeline
+            .iter()
+            .take_while(|stage| {
+                stage.as_object().is_some_and(|object| {
+                    object.keys().next().is_some_and(|name| {
+                        matches!(
+                            name.as_str(),
+                            "$match" | "$project" | "$addFields" | "$set" | "$unset"
+                        )
+                    })
+                })
+            })
+            .count();
+        let merge = if crate::aggregate::write_stage_spec(pipeline)?.is_some() {
+            "write-coordinator"
+        } else if stages
+            .iter()
+            .any(|stage| stage == "$lookup" || stage == "$unionWith" || stage == "$graphLookup")
+        {
+            "coordinator-join"
+        } else if stages.iter().any(|stage| stage == "$group") {
+            "shard-partial-merge"
+        } else if stages.iter().any(|stage| stage == "$sort") {
+            "global-sort-merge"
+        } else if ids.is_some() {
+            "single-shard"
+        } else {
+            "scatter-gather"
+        };
+        let rows = self.stats().map(|stats| stats.rows).unwrap_or(0);
+        let estimated_documents = ids.as_ref().map_or(rows, |ids| ids.len() as u64);
+        let estimate_basis = if ids.is_some() {
+            "requested_ids"
+        } else {
+            "collection_rows_upper_bound"
+        };
+        let join = pipeline.iter().find_map(|stage| {
+            if let Some(spec) = stage.get("$lookup") {
+                let object = spec.as_object();
+                return Some(json!({
+                    "type": "lookup",
+                    "mode": if object.is_some_and(|object| object.contains_key("pipeline") || object.contains_key("let")) {
+                        "declined-pipeline"
+                    } else {
+                        "equality"
+                    },
+                    "from": object.and_then(|object| object.get("from")).cloned(),
+                    "local_field": object.and_then(|object| object.get("localField")).cloned(),
+                    "foreign_field": object.and_then(|object| object.get("foreignField")).cloned(),
+                    "as": object.and_then(|object| object.get("as")).cloned(),
+                    "build_side": "foreign",
+                    "max_documents": crate::aggregate::max_docs(),
+                }));
+            }
+            if let Some(spec) = stage.get("$unionWith") {
+                let (from, has_pipeline) = match spec {
+                    Value::String(from) => (Some(from.clone()), false),
+                    Value::Object(object) => (
+                        object.get("coll").and_then(Value::as_str).map(str::to_string),
+                        object.contains_key("pipeline"),
+                    ),
+                    _ => (None, false),
+                };
+                return Some(json!({
+                    "type": "union_with",
+                    "mode": if has_pipeline { "collection-pipeline" } else { "append" },
+                    "from": from,
+                    "dedup": false,
+                    "max_documents": crate::aggregate::max_docs(),
+                }));
+            }
+            if let Some(spec) = stage.get("$graphLookup") {
+                return Some(json!({
+                    "type": "graph_lookup",
+                    "mode": "bfs",
+                    "from": spec.get("from").cloned(),
+                    "connect_from_field": spec.get("connectFromField").cloned(),
+                    "connect_to_field": spec.get("connectToField").cloned(),
+                    "max_depth": spec.get("maxDepth").cloned(),
+                    "depth_field": spec.get("depthField").cloned(),
+                    "max_documents": crate::aggregate::max_docs(),
+                }));
+            }
+            None
+        });
+        Ok(json!({
+            "sharded": true,
+            "kind": "aggregate",
+            "plan": if ids.is_some() { "targeted" } else { "scatter" },
+            "shards": self.shard_count(),
+            "targeted_shards": targeted_shards,
+            "shard_key": self.catalog().key,
+            "stages": stages,
+            "pushdown": pipeline[..pushdown].to_vec(),
+            "merge": merge,
+            "join": join,
+            "estimates": {
+                "documents": estimated_documents,
+                "basis": estimate_basis,
+            },
+            "limits": {
+                "max_docs": crate::aggregate::max_docs(),
+                "max_find_docs": crate::collection::max_find_docs(),
+            }
+        }))
+    }
+
     pub fn aggregate(&self, pipeline: &[Value]) -> Result<Vec<Value>> {
+        if let Some(stage) = pipeline.first().and_then(Value::as_object) {
+            if let Some(spec) = stage.get("$search") {
+                return self.aggregate_search_stage(spec, &pipeline[1..]);
+            }
+            if let Some(spec) = stage.get("$vectorSearch") {
+                return self.aggregate_vector_search_stage(spec, &pipeline[1..]);
+            }
+            if let Some(spec) = stage.get("$searchMeta") {
+                return self.aggregate_search_meta_stage(spec, &pipeline[1..]);
+            }
+        }
+        if let Some(spec) = crate::aggregate::write_stage_spec(pipeline)? {
+            return self.aggregate_write(pipeline, spec);
+        }
+        // A leading `$match` on `_id` (single value or `$in`) is a routing
+        // predicate: every matching document lives on one shard. Run the
+        // whole pipeline on just those shards instead of probing all shards.
+        // This also avoids the columnar group-sidecar guard for a point
+        // lookup, because no scan is involved.
+        if let Some(ids) = pipeline
+            .first()
+            .and_then(|stage| stage.get("$match"))
+            .and_then(filter_ids)
+        {
+            return self.aggregate_routed(&ids, pipeline);
+        }
+        // `$count` is mergeable by summing shard counts and needs no group
+        // sidecar. Keep it exact for the common `[$match?, $count]` shape.
+        if let Some(field) = pipeline
+            .last()
+            .and_then(|stage| stage.get("$count"))
+            .and_then(Value::as_str)
+            .filter(|_| pipeline.len() <= 2)
+        {
+            let filter = pipeline
+                .first()
+                .and_then(|stage| stage.get("$match"))
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            if pipeline.len() == 1
+                || pipeline
+                    .first()
+                    .is_some_and(|stage| stage.get("$match").is_some())
+            {
+                let count = self.count(&filter)?;
+                if count == 0 {
+                    return Ok(Vec::new());
+                }
+                return Ok(vec![json!({field: count})]);
+            }
+        }
+        if pipeline_requires_global_plan(pipeline) {
+            return self.aggregate_global(pipeline);
+        }
         let mut filter = json!({});
         let mut projection = None;
         let mut group = None;
@@ -2227,6 +2911,706 @@ impl ShardedCollection {
         })
     }
 
+    fn aggregate_write(
+        &self,
+        pipeline: &[Value],
+        spec: crate::aggregate::AggregateWriteSpec,
+    ) -> Result<Vec<Value>> {
+        if spec.database.is_some() {
+            return Err(Error::ShardedUnsupported {
+                operation: "$out/$merge".into(),
+                reason: "cross-database sharded writes are not supported".into(),
+            });
+        }
+        let target = if spec.target == self.name() {
+            None
+        } else {
+            Some(ShardedCollection::open(self.database_root(), &spec.target)?)
+        };
+        let target = target.as_ref().unwrap_or(self);
+        let source = &pipeline[..pipeline.len() - 1];
+        let incoming = self.aggregate(source)?;
+        target.apply_write(&spec, &incoming)
+    }
+
+    fn restore_doc(&self, old: &Value) -> Result<()> {
+        let id = old
+            .get("_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::Query("restored document lacks `_id`".into()))?;
+        let mut set = old.as_object().cloned().unwrap_or_default();
+        set.remove("_id");
+        self.collection(self.shard_for(id))?.update_opts(
+            &json!({"_id": id}),
+            &json!({"$set": set}),
+            false,
+            true,
+        )?;
+        Ok(())
+    }
+
+    fn replace_doc(&self, old: &Value, new: &Value) -> Result<()> {
+        let id = new
+            .get("_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::Query("$out/$merge replacement lacks `_id`".into()))?;
+        let old_object = old.as_object().cloned().unwrap_or_default();
+        let new_object = new.as_object().cloned().unwrap_or_default();
+        let mut set = new_object.clone();
+        set.remove("_id");
+        let mut unset = Map::new();
+        for field in old_object
+            .keys()
+            .filter(|field| *field != "_id" && !new_object.contains_key(*field))
+        {
+            unset.insert(field.clone(), Value::String(String::new()));
+        }
+        let mut update = Map::new();
+        update.insert("$set".into(), Value::Object(set));
+        if !unset.is_empty() {
+            update.insert("$unset".into(), Value::Object(unset));
+        }
+        self.update(&json!({"_id": id}), &Value::Object(update), false)?;
+        Ok(())
+    }
+
+    fn apply_write(
+        &self,
+        spec: &crate::aggregate::AggregateWriteSpec,
+        incoming: &[Value],
+    ) -> Result<Vec<Value>> {
+        use crate::aggregate::{AggregateWriteKind, MergeWhenMatched, MergeWhenNotMatched};
+        let mut inserted_ids: Vec<String> = Vec::new();
+        let mut modified: Vec<(String, Value)> = Vec::new();
+        let mut deleted: Vec<(String, Value)> = Vec::new();
+        let rollback = |target: &Self,
+                        inserted: &[String],
+                        modified: &[(String, Value)],
+                        deleted: &[(String, Value)]|
+         -> Result<()> {
+            for id in inserted.iter().rev() {
+                target.delete(&json!({"_id": id}), false)?;
+            }
+            for (id, old) in modified.iter().rev() {
+                match target.find_by_key(id)? {
+                    Some(current) => target.replace_doc(&current, old)?,
+                    None => target.restore_doc(old)?,
+                }
+            }
+            for (_id, old) in deleted.iter().rev() {
+                target.restore_doc(old)?;
+            }
+            Ok(())
+        };
+        let result: Result<Vec<Value>> = (|| match spec.kind {
+            AggregateWriteKind::Out => {
+                let current = self.find(&FindQuery::default())?;
+                let current_by_id: BTreeMap<String, Value> = current
+                    .into_iter()
+                    .filter_map(|doc| {
+                        let id = doc.get("_id").and_then(Value::as_str).map(str::to_string);
+                        id.map(|id| (id, doc))
+                    })
+                    .collect();
+                let mut incoming_ids = std::collections::HashSet::new();
+                for doc in incoming {
+                    let id = doc
+                        .get("_id")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| Error::Query("$out result lacks `_id`".into()))?
+                        .to_string();
+                    incoming_ids.insert(id.clone());
+                    if let Some(old) = current_by_id.get(&id) {
+                        self.replace_doc(old, doc)?;
+                        modified.push((id, old.clone()));
+                    } else {
+                        self.insert_one(doc.clone())?;
+                        inserted_ids.push(id);
+                    }
+                }
+                let fail_after_deletes = std::env::var("NONODB_SHARD_OUT_FAIL_AFTER_DELETES")
+                    .ok()
+                    .and_then(|value| value.parse::<usize>().ok());
+                let mut deleted_count = 0usize;
+                for id in current_by_id.keys() {
+                    if !incoming_ids.contains(id) {
+                        let old = current_by_id
+                            .get(id)
+                            .cloned()
+                            .ok_or_else(|| Error::Query("$out stale row vanished".into()))?;
+                        self.delete(&json!({"_id": id}), false)?;
+                        deleted.push((id.clone(), old));
+                        deleted_count += 1;
+                        if fail_after_deletes == Some(deleted_count) {
+                            return Err(Error::Query(
+                                "test failpoint: $out failed after stale deletion".into(),
+                            ));
+                        }
+                    }
+                }
+                Ok(vec![
+                    json!({"target": spec.target, "inserted": incoming.len()}),
+                ])
+            }
+            AggregateWriteKind::Merge => {
+                let mut matched = 0usize;
+                let mut changed = 0usize;
+                let mut inserted = 0usize;
+                let mut skipped = 0usize;
+                for doc in incoming {
+                    let filter = merge_filter(doc, &spec.on)?;
+                    let existing = self.find(&FindQuery {
+                        filter: filter.clone(),
+                        limit: Some(1),
+                        ..Default::default()
+                    })?;
+                    if let Some(old) = existing.first() {
+                        matched += 1;
+                        match &spec.when_matched {
+                            MergeWhenMatched::KeepExisting => skipped += 1,
+                            MergeWhenMatched::Fail => {
+                                return Err(Error::Query(
+                                    "$merge whenMatched=fail matched an existing document".into(),
+                                ))
+                            }
+                            MergeWhenMatched::Replace => {
+                                self.replace_doc(old, doc)?;
+                                modified.push((
+                                    old.get("_id")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_string(),
+                                    old.clone(),
+                                ));
+                                changed += 1;
+                            }
+                            MergeWhenMatched::Merge => {
+                                let mut set = doc.as_object().cloned().unwrap_or_default();
+                                set.remove("_id");
+                                self.update(&filter, &json!({"$set": set}), false)?;
+                                modified.push((
+                                    old.get("_id")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_string(),
+                                    old.clone(),
+                                ));
+                                changed += 1;
+                            }
+                            MergeWhenMatched::Pipeline(stages) => {
+                                let mut vars = std::collections::BTreeMap::new();
+                                for (name, expression) in &spec.let_vars {
+                                    vars.insert(
+                                        name.clone(),
+                                        crate::aggregate::eval_expression(doc, expression, &vars)?,
+                                    );
+                                }
+                                vars.insert("new".into(), doc.clone());
+                                let mut out = crate::aggregate::run_with_vars(
+                                    vec![old.clone()],
+                                    stages,
+                                    1,
+                                    &vars,
+                                )?;
+                                if out.len() != 1 {
+                                    return Err(Error::Query(
+                                        "$merge whenMatched pipeline must produce exactly one document"
+                                            .into(),
+                                    ));
+                                }
+                                let mut replacement = out.pop().expect("checked length");
+                                let Some(replacement_object) = replacement.as_object_mut() else {
+                                    return Err(Error::Query(
+                                        "$merge whenMatched pipeline must produce an object".into(),
+                                    ));
+                                };
+                                let old_id = old
+                                    .get("_id")
+                                    .and_then(Value::as_str)
+                                    .ok_or_else(|| {
+                                        Error::Query("existing document lacks `_id`".into())
+                                    })?
+                                    .to_string();
+                                let new_id = replacement_object
+                                    .get("_id")
+                                    .and_then(Value::as_str)
+                                    .map(str::to_string);
+                                if new_id.as_deref().is_some_and(|id| id != old_id) {
+                                    return Err(Error::Query(
+                                        "$merge cannot change an existing document `_id`".into(),
+                                    ));
+                                }
+                                if new_id.is_none() {
+                                    replacement_object
+                                        .insert("_id".into(), Value::String(old_id.clone()));
+                                }
+                                self.replace_doc(old, &replacement)?;
+                                modified.push((old_id, old.clone()));
+                                changed += 1;
+                            }
+                        }
+                    } else {
+                        match spec.when_not_matched {
+                            MergeWhenNotMatched::Insert => {
+                                self.insert_one(doc.clone())?;
+                                inserted_ids.push(
+                                    doc.get("_id")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_string(),
+                                );
+                                inserted += 1;
+                            }
+                            MergeWhenNotMatched::Discard => skipped += 1,
+                            MergeWhenNotMatched::Fail => {
+                                return Err(Error::Query(
+                                    "$merge whenNotMatched=fail found no match".into(),
+                                ))
+                            }
+                        }
+                    }
+                }
+                Ok(vec![json!({
+                    "target": spec.target,
+                    "matched": matched,
+                    "modified": changed,
+                    "inserted": inserted,
+                    "skipped": skipped,
+                })])
+            }
+        })();
+        if result.is_err() {
+            rollback(self, &inserted_ids, &modified, &deleted)?;
+        }
+        result
+    }
+
+    fn aggregate_global(&self, pipeline: &[Value]) -> Result<Vec<Value>> {
+        let mut docs = Vec::new();
+        for collection in &self.collections {
+            collection.find_stream(&FindQuery::default(), |doc| {
+                docs.push(doc);
+                if docs.len() % 4096 == 0 {
+                    crate::memory::check_estimate(
+                        "sharded_aggregate_global",
+                        (docs.len() as u64).saturating_mul(4096),
+                    )?;
+                }
+                Ok(())
+            })?;
+        }
+        crate::memory::check_estimate(
+            "sharded_aggregate_global",
+            (docs.len() as u64).saturating_mul(4096),
+        )?;
+        // The local key-value collection exposes documents in _id order.
+        // Sorting here gives the global fallback the same deterministic input
+        // order, so random-free stages compare byte-for-byte with the local
+        // reference.
+        docs.sort_by(|left, right| compare_id_values(left.get("_id"), right.get("_id")));
+        let host = ShardedAggregateHost { collection: self };
+        crate::aggregate::run_with_host(docs, pipeline, crate::aggregate::max_docs(), Some(&host))
+    }
+
+    fn aggregate_search_stage(&self, spec: &Value, tail: &[Value]) -> Result<Vec<Value>> {
+        // `$search` has no `skip` of its own, so depth comes from a leading
+        // `$skip`/`$limit` in the tail. Fetching only the old hard 1000 rows
+        // silently dropped rows of a deep `$skip` page.
+        let depth = search_tail_depth(tail)?;
+        let mut rows = Vec::new();
+        for mut docs in self.fan_out_index("$search", |collection| {
+            let rtxn = collection.env().read_txn()?;
+            let docs = crate::search_compat::search_stage_in(collection, &rtxn, spec, depth)?;
+            rtxn.commit()?;
+            Ok(docs)
+        })? {
+            rows.append(&mut docs);
+        }
+        rows.sort_by(|left, right| {
+            let a = left.get("_score").and_then(Value::as_f64).unwrap_or(0.0);
+            let b = right.get("_score").and_then(Value::as_f64).unwrap_or(0.0);
+            b.partial_cmp(&a)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    left.get("_id")
+                        .map(Value::to_string)
+                        .unwrap_or_default()
+                        .cmp(&right.get("_id").map(Value::to_string).unwrap_or_default())
+                })
+        });
+        let mut seen = HashSet::new();
+        rows.retain(|row| {
+            seen.insert(
+                row.get("_id")
+                    .map(Value::to_string)
+                    .unwrap_or_else(|| row.to_string()),
+            )
+        });
+        rows.truncate(depth);
+        if tail.is_empty() {
+            return Ok(rows);
+        }
+        let host = ShardedAggregateHost { collection: self };
+        crate::aggregate::run_with_host(rows, tail, crate::aggregate::max_docs(), Some(&host))
+    }
+
+    fn aggregate_vector_search_stage(&self, spec: &Value, tail: &[Value]) -> Result<Vec<Value>> {
+        let mut rows = Vec::new();
+        for mut docs in self.fan_out_index("$vectorSearch", |collection| {
+            let rtxn = collection.env().read_txn()?;
+            let docs = crate::search_compat::vector_search_stage_in(collection, &rtxn, spec)?;
+            rtxn.commit()?;
+            Ok(docs)
+        })? {
+            rows.append(&mut docs);
+        }
+        rows.sort_by(|left, right| {
+            let a = left
+                .get("_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MAX);
+            let b = right
+                .get("_distance")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MAX);
+            a.partial_cmp(&b)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    left.get("_id")
+                        .map(Value::to_string)
+                        .unwrap_or_default()
+                        .cmp(&right.get("_id").map(Value::to_string).unwrap_or_default())
+                })
+        });
+        let mut seen = HashSet::new();
+        rows.retain(|row| {
+            seen.insert(
+                row.get("_id")
+                    .map(Value::to_string)
+                    .unwrap_or_else(|| row.to_string()),
+            )
+        });
+        let limit = spec
+            .get("limit")
+            .and_then(Value::as_u64)
+            .unwrap_or(10)
+            .clamp(1, 1000) as usize;
+        rows.truncate(limit);
+        if tail.is_empty() {
+            return Ok(rows);
+        }
+        let host = ShardedAggregateHost { collection: self };
+        crate::aggregate::run_with_host(rows, tail, crate::aggregate::max_docs(), Some(&host))
+    }
+
+    fn aggregate_search_meta_stage(&self, spec: &Value, tail: &[Value]) -> Result<Vec<Value>> {
+        // Exact per-shard scan. The previous implementation counted documents
+        // from a `limit(1000)` page per shard, so a >1000-match result was
+        // undercounted and flagged `capped` with an empty `facets` object.
+        let scans = self.fan_out_index("$searchMeta", |collection| {
+            let rtxn = collection.env().read_txn()?;
+            let scan = crate::search_compat::search_meta_scan_in(collection, &rtxn, spec)?;
+            rtxn.commit()?;
+            Ok(scan)
+        })?;
+        let mut merged = crate::search_compat::SearchMetaScan::default();
+        for scan in scans {
+            // `_id` routing is a pure function of the id, so shard match sets
+            // are disjoint and the per-shard exact counts add up. This is
+            // asserted by `sharded_search_meta_counts_every_match_exactly`.
+            merged.merge(scan);
+        }
+        let value = merged.to_value();
+        if tail.is_empty() {
+            return Ok(vec![value]);
+        }
+        let host = ShardedAggregateHost { collection: self };
+        crate::aggregate::run_with_host(
+            vec![value],
+            tail,
+            crate::aggregate::max_docs(),
+            Some(&host),
+        )
+    }
+
+    fn aggregate_routed(&self, ids: &[String], pipeline: &[Value]) -> Result<Vec<Value>> {
+        let mut by_shard: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        for id in ids {
+            by_shard
+                .entry(self.shard_for(id))
+                .or_default()
+                .push(id.clone());
+        }
+        let mut docs = Vec::new();
+        for (shard, shard_ids) in by_shard {
+            crate::memory::check("sharded_aggregate_routed")?;
+            let collection = self.collection(shard)?;
+            for id in shard_ids {
+                // Exact `_id` lookups use the primary-key fast path; `$in`
+                // would fall back to a shard scan for every routed id.
+                let query = FindQuery {
+                    filter: json!({"_id": id}),
+                    limit: Some(1),
+                    ..Default::default()
+                };
+                let mut rows = collection.find(&query)?;
+                crate::memory::check_estimate(
+                    "sharded_aggregate_routed",
+                    (rows.len() as u64).saturating_mul(4096),
+                )?;
+                docs.append(&mut rows);
+            }
+        }
+        let host = ShardedAggregateHost { collection: self };
+        crate::aggregate::run_with_host(docs, pipeline, crate::aggregate::max_docs(), Some(&host))
+    }
+
+    fn aggregate_filtered_grouped(
+        &self,
+        filter: &Value,
+        group: &Value,
+        sort: &[(String, i32)],
+        skip: usize,
+        limit: Option<usize>,
+    ) -> Result<Vec<Value>> {
+        // Page each shard with the same `_id` keyset used by the native path.
+        // `find` receives the group projection, so columnar reads can decode
+        // only the required fields instead of materializing every document.
+        const PAGE: usize = 65536;
+        let projection = projection_for_group(group);
+        let mut builder = crate::aggregate::GroupBuilder::new(group)?;
+        let mut seen = 0usize;
+        for shard in 0..self.stores.len() {
+            let mut after: Option<Value> = None;
+            loop {
+                let rows =
+                    self.find_id_page(shard, filter, after.as_ref(), PAGE, Some(&projection))?;
+                if rows.is_empty() {
+                    break;
+                }
+                after = rows.last().and_then(|row| row.get("_id").cloned());
+                for doc in rows {
+                    builder.update(doc)?;
+                    seen += 1;
+                    if seen.is_multiple_of(4096) {
+                        crate::memory::check("sharded_filtered_group")?;
+                    }
+                }
+            }
+        }
+        let mut rows = builder.finish()?;
+        if !sort.is_empty() {
+            rows.sort_by(|left, right| crate::collection::compare_docs(left, right, sort));
+        }
+        let skip = skip.min(rows.len());
+        rows.drain(..skip);
+        if let Some(limit) = limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+
+    /// Executes a group whose accumulators have native partial state by
+    /// feeding every shard through a k-way `_id` ordered stream. Only the
+    /// accumulator state is retained, never a per-document envelope.
+    fn aggregate_native_sidecar(
+        &self,
+        group: &Value,
+        sort: &[(String, i32)],
+        skip: usize,
+        limit: Option<usize>,
+    ) -> Result<Vec<Value>> {
+        use crate::aggregate::{finish_native_state, merge_native_states, NativeGroupState};
+        let field_specs = native_group_field_specs(group)?;
+        let mut merged: BTreeMap<String, NativeGroupState> = BTreeMap::new();
+        for collection in &self.collections {
+            let Some(states) = crate::columnar::read_native_group_states(
+                collection.env(),
+                collection.name(),
+                group,
+            )?
+            else {
+                return Err(Error::GroupSidecarNotMaterialized(
+                    "native group sidecar missing or unreadable".into(),
+                ));
+            };
+            for state in states {
+                let key = serde_json::to_string(&state.id)?;
+                if let Some(existing) = merged.get_mut(&key) {
+                    if existing.fields.len() != state.fields.len() {
+                        return Err(Error::Query(
+                            "native group sidecar field count mismatch".into(),
+                        ));
+                    }
+                    for ((field, left), (right_field, right)) in
+                        existing.fields.iter_mut().zip(state.fields)
+                    {
+                        if field != &right_field {
+                            return Err(Error::Query("native group sidecar field mismatch".into()));
+                        }
+                        let (op, arg) = field_specs
+                            .get(field)
+                            .ok_or_else(|| Error::Query("native group field missing".into()))?;
+                        merge_native_states(op, arg, left, right)?;
+                    }
+                } else {
+                    merged.insert(key, state);
+                }
+            }
+        }
+        let mut rows = Vec::with_capacity(merged.len());
+        for state in merged.into_values() {
+            let mut row = Map::new();
+            row.insert("_id".into(), state.id);
+            for (field, value) in state.fields {
+                let (op, arg) = field_specs
+                    .get(&field)
+                    .ok_or_else(|| Error::Query("native group field missing".into()))?;
+                row.insert(field, finish_native_state(op, arg, value)?);
+            }
+            rows.push(Value::Object(row));
+        }
+        if !sort.is_empty() {
+            rows.sort_by(|left, right| crate::collection::compare_docs(left, right, sort));
+        }
+        let skip = skip.min(rows.len());
+        rows.drain(..skip);
+        if let Some(limit) = limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+
+    fn aggregate_native_grouped(
+        &self,
+        filter: &Value,
+        group: &Value,
+        sort: &[(String, i32)],
+        skip: usize,
+        limit: Option<usize>,
+    ) -> Result<Vec<Value>> {
+        if crate::columnar::filter_is_empty(filter) {
+            let mut ready = true;
+            let mut missing = 0usize;
+            for collection in &self.collections {
+                if crate::columnar::collection_has_open_buckets_for_env(
+                    collection.env(),
+                    collection.name(),
+                )? {
+                    ready = false;
+                    break;
+                }
+                if !crate::columnar::group_sidecar_ready(collection.env(), collection.name(), group)
+                {
+                    ready = false;
+                    crate::columnar::start_group_sidecar(
+                        collection.env(),
+                        collection.name(),
+                        group,
+                    )?;
+                    missing += 1;
+                }
+            }
+            if !ready {
+                if missing > 0 {
+                    return Err(Error::GroupSidecarNotMaterialized(format!(
+                        "for {missing} shard(s); native group sidecar build started; retry when ready, or use a filtered `$match` for the streaming fallback"
+                    )));
+                }
+            } else {
+                return self.aggregate_native_sidecar(group, sort, skip, limit);
+            }
+        }
+
+        use std::collections::VecDeque;
+        const PAGE: usize = 65536;
+
+        let projection = projection_for_group(group);
+        let mut builder = crate::aggregate::GroupBuilder::new(group)?;
+        let mut cursors: Vec<(usize, Option<Value>, VecDeque<Value>, bool)> = Vec::new();
+        for shard in 0..self.stores.len() {
+            let rows = self.find_id_page(shard, filter, None, PAGE, Some(&projection))?;
+            let done = rows.is_empty();
+            cursors.push((shard, None, VecDeque::from(rows), done));
+        }
+        let mut seen = 0usize;
+        loop {
+            let mut best: Option<usize> = None;
+            for index in 0..cursors.len() {
+                let Some(doc) = cursors[index].2.front() else {
+                    continue;
+                };
+                if best.is_none_or(|current| {
+                    compare_id_values(
+                        doc.get("_id"),
+                        cursors[current].2.front().and_then(|row| row.get("_id")),
+                    )
+                    .is_lt()
+                }) {
+                    best = Some(index);
+                }
+            }
+            let Some(index) = best else { break };
+            let doc = cursors[index]
+                .2
+                .pop_front()
+                .expect("cursor was selected from a non-empty front");
+            let id = doc.get("_id").cloned().unwrap_or(Value::Null);
+            builder.update(doc)?;
+            seen += 1;
+            if seen.is_multiple_of(4096) {
+                crate::memory::check("sharded_native_group")?;
+            }
+            if cursors[index].2.is_empty() && !cursors[index].3 {
+                let rows = self.find_id_page(index, filter, Some(&id), PAGE, Some(&projection))?;
+                if rows.is_empty() {
+                    cursors[index].3 = true;
+                } else {
+                    cursors[index].2 = VecDeque::from(rows);
+                    cursors[index].1 = Some(id);
+                }
+            }
+        }
+        let mut rows = builder.finish()?;
+        if !sort.is_empty() {
+            rows.sort_by(|left, right| crate::collection::compare_docs(left, right, sort));
+        }
+        let skip = skip.min(rows.len());
+        rows.drain(..skip);
+        if let Some(limit) = limit {
+            rows.truncate(limit);
+        }
+        Ok(rows)
+    }
+
+    fn find_id_page(
+        &self,
+        shard: usize,
+        filter: &Value,
+        after: Option<&Value>,
+        limit: usize,
+        projection: Option<&Value>,
+    ) -> Result<Vec<Value>> {
+        let query_filter = match after {
+            Some(after) => {
+                let after = json!({"_id": {"$gt": after}});
+                if crate::columnar::filter_is_empty(filter) {
+                    after
+                } else {
+                    json!({"$and": [filter, after]})
+                }
+            }
+            None => filter.clone(),
+        };
+        self.collection(shard)?.find_projected_page(&FindQuery {
+            filter: query_filter,
+            projection: projection.cloned(),
+            sort: vec![("_id".to_string(), 1)],
+            limit: Some(limit),
+            ..Default::default()
+        })
+    }
+
     fn aggregate_grouped(
         &self,
         filter: &Value,
@@ -2235,19 +3619,62 @@ impl ShardedCollection {
         skip: usize,
         limit: Option<usize>,
     ) -> Result<Vec<Value>> {
+        let ops = group_accumulator_names(group)?;
+        if let Some(op) = ops.iter().find(|op| is_unbounded_group_accumulator(op)) {
+            return Err(Error::ShardedUnsupported {
+                operation: op.clone(),
+                reason: "exact multi-shard result cardinality is O(number of input values); this accumulator is lane D, not a bounded-memory lane C measurement".into(),
+            });
+        }
+        if !crate::columnar::filter_is_empty(filter) {
+            let shards: Vec<(&heed::Env, &str)> = self
+                .collections
+                .iter()
+                .map(|collection| (collection.env(), collection.name()))
+                .collect();
+            if let Some(mut rows) =
+                crate::columnar::filtered_group_across_shards(&shards, group, filter)?
+            {
+                if !sort.is_empty() {
+                    rows.sort_by(|left, right| crate::collection::compare_docs(left, right, sort));
+                }
+                let skip = skip.min(rows.len());
+                rows.drain(..skip);
+                if let Some(limit) = limit {
+                    rows.truncate(limit);
+                }
+                return Ok(rows);
+            }
+        }
+        if ops.iter().any(|op| is_native_group_accumulator(op)) {
+            return self.aggregate_native_grouped(filter, group, sort, skip, limit);
+        }
+        if !crate::columnar::filter_is_empty(filter)
+            && !self.collections.iter().all(|collection| {
+                crate::columnar::filtered_group_sidecar_ready(
+                    collection.env(),
+                    collection.name(),
+                    group,
+                    filter,
+                )
+            })
+        {
+            return self.aggregate_filtered_grouped(filter, group, sort, skip, limit);
+        }
         let (partial, plans) = build_group_plan(group)?;
+        let has_generic = plans
+            .iter()
+            .any(|plan| matches!(plan.merge, GroupMerge::Generic { .. }));
         let mut partial_pipeline = Vec::new();
         if filter.as_object().is_some_and(|object| !object.is_empty()) {
             partial_pipeline.push(json!({"$match": filter}));
         }
         partial_pipeline.push(json!({"$group": partial}));
 
-        if std::env::var("NONODB_AGGREGATE_ALLOW_SCAN").ok().as_deref() != Some("1") {
-            if !crate::columnar::filter_is_empty(filter) {
-                return Err(Error::GroupSidecarNotMaterialized(
-                    "filtered `$match` + `$group` cannot use the unfiltered materialized sidecar; remove the filter, or set NONODB_AGGREGATE_ALLOW_SCAN=1 for an explicit general scan".into(),
-                ));
-            }
+        if !has_generic
+            && crate::columnar::filter_is_empty(filter)
+            && std::env::var("NONODB_AGGREGATE_ALLOW_SCAN").ok().as_deref() != Some("1")
+        {
             let mut missing = 0usize;
             let mut status = None;
             for collection in &self.collections {
@@ -2435,19 +3862,44 @@ impl ShardedCollection {
         Ok(total)
     }
 
-    pub fn create_text_index(&self, field: &str) -> Result<()> {
-        for collection in &self.collections {
-            collection.create_text_index(field)?;
+    /// Runs one index mutation/read on every shard and reports a typed partial
+    /// failure that names the failed shard indexes instead of returning success
+    /// for the shards that happened to work.
+    fn fan_out_index<T>(
+        &self,
+        operation: &str,
+        mut action: impl FnMut(&crate::Collection<'static>) -> Result<T>,
+    ) -> Result<Vec<T>> {
+        let mut values = Vec::with_capacity(self.collections.len());
+        let mut failures = Vec::new();
+        for (shard, collection) in self.collections.iter().enumerate() {
+            let _scope = crate::progress::shard_scope(shard);
+            match action(collection) {
+                Ok(value) => values.push(value),
+                Err(error) => failures.push(format!("shard {shard}: {error}")),
+            }
         }
+        if !failures.is_empty() {
+            return Err(Error::ShardedUnsupported {
+                operation: operation.to_string(),
+                reason: format!("partial failure on {}", failures.join("; ")),
+            });
+        }
+        Ok(values)
+    }
+
+    pub fn create_text_index(&self, field: &str) -> Result<()> {
+        self.fan_out_index("create_text_index", |collection| {
+            collection.create_text_index(field)
+        })?;
         Ok(())
     }
 
     pub fn drop_text_index(&self, field: &str) -> Result<bool> {
-        let mut dropped = false;
-        for collection in &self.collections {
-            dropped |= collection.drop_text_index(field)?;
-        }
-        Ok(dropped)
+        let dropped = self.fan_out_index("drop_text_index", |collection| {
+            collection.drop_text_index(field)
+        })?;
+        Ok(dropped.into_iter().any(|value| value))
     }
 
     pub fn list_text_indexes(&self) -> Result<Vec<String>> {
@@ -2464,18 +3916,17 @@ impl ShardedCollection {
     }
 
     pub fn create_fuzzy_index(&self, field: &str) -> Result<()> {
-        for collection in &self.collections {
-            collection.create_fuzzy_index(field)?;
-        }
+        self.fan_out_index("create_fuzzy_index", |collection| {
+            collection.create_fuzzy_index(field)
+        })?;
         Ok(())
     }
 
     pub fn drop_fuzzy_index(&self, field: &str) -> Result<bool> {
-        let mut dropped = false;
-        for collection in &self.collections {
-            dropped |= collection.drop_fuzzy_index(field)?;
-        }
-        Ok(dropped)
+        let dropped = self.fan_out_index("drop_fuzzy_index", |collection| {
+            collection.drop_fuzzy_index(field)
+        })?;
+        Ok(dropped.into_iter().any(|value| value))
     }
 
     pub fn list_fuzzy_indexes(&self) -> Result<Vec<String>> {
@@ -2497,18 +3948,17 @@ impl ShardedCollection {
         dims: usize,
         metric: VectorMetric,
     ) -> Result<()> {
-        for collection in &self.collections {
-            collection.create_vector_index(field, dims, metric)?;
-        }
+        self.fan_out_index("create_vector_index", |collection| {
+            collection.create_vector_index(field, dims, metric)
+        })?;
         Ok(())
     }
 
     pub fn drop_vector_index(&self, field: &str) -> Result<bool> {
-        let mut dropped = false;
-        for collection in &self.collections {
-            dropped |= collection.drop_vector_index(field)?;
-        }
-        Ok(dropped)
+        let dropped = self.fan_out_index("drop_vector_index", |collection| {
+            collection.drop_vector_index(field)
+        })?;
+        Ok(dropped.into_iter().any(|value| value))
     }
 
     pub fn list_vector_indexes(&self) -> Result<Vec<VectorDef>> {
@@ -2549,13 +3999,30 @@ impl ShardedCollection {
     ) -> Result<Vec<Value>> {
         let take = limit.map(|value| skip.saturating_add(value));
         let mut rows = Vec::new();
-        for collection in &self.collections {
-            rows.extend(collection.search(field, query, filter, 0, take)?);
+        for page in self.fan_out_index("search", |collection| {
+            collection.search(field, query, filter, 0, take)
+        })? {
+            rows.extend(page);
         }
         rows.sort_by(|left, right| {
             let a = left.get("_score").and_then(Value::as_f64).unwrap_or(0.0);
             let b = right.get("_score").and_then(Value::as_f64).unwrap_or(0.0);
-            b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal)
+            b.partial_cmp(&a)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    left.get("_id")
+                        .map(Value::to_string)
+                        .unwrap_or_default()
+                        .cmp(&right.get("_id").map(Value::to_string).unwrap_or_default())
+                })
+        });
+        let mut seen = HashSet::new();
+        rows.retain(|row| {
+            seen.insert(
+                row.get("_id")
+                    .map(Value::to_string)
+                    .unwrap_or_else(|| row.to_string()),
+            )
         });
         let skip = skip.min(rows.len());
         rows.drain(..skip);
@@ -2574,8 +4041,10 @@ impl ShardedCollection {
         limit: Option<usize>,
     ) -> Result<Vec<Value>> {
         let mut rows = Vec::new();
-        for collection in &self.collections {
-            rows.extend(collection.fuzzy_search(field, query, max_distance, filter, limit)?);
+        for page in self.fan_out_index("fuzzy_search", |collection| {
+            collection.fuzzy_search(field, query, max_distance, filter, limit)
+        })? {
+            rows.extend(page);
         }
         rows.sort_by(|left, right| {
             let a = left
@@ -2586,7 +4055,22 @@ impl ShardedCollection {
                 .get("_distance")
                 .and_then(Value::as_f64)
                 .unwrap_or(f64::MAX);
-            a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
+            a.partial_cmp(&b)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    left.get("_id")
+                        .map(Value::to_string)
+                        .unwrap_or_default()
+                        .cmp(&right.get("_id").map(Value::to_string).unwrap_or_default())
+                })
+        });
+        let mut seen = HashSet::new();
+        rows.retain(|row| {
+            seen.insert(
+                row.get("_id")
+                    .map(Value::to_string)
+                    .unwrap_or_else(|| row.to_string()),
+            )
         });
         if let Some(limit) = limit {
             rows.truncate(limit);
@@ -2604,8 +4088,10 @@ impl ShardedCollection {
     ) -> Result<Vec<Value>> {
         let take = limit.map(|value| skip.saturating_add(value));
         let mut rows = Vec::new();
-        for collection in &self.collections {
-            rows.extend(collection.vector_search(field, query, filter, 0, take)?);
+        for page in self.fan_out_index("vector_search", |collection| {
+            collection.vector_search(field, query, filter, 0, take)
+        })? {
+            rows.extend(page);
         }
         rows.sort_by(|left, right| {
             let a = left
@@ -2616,7 +4102,22 @@ impl ShardedCollection {
                 .get("_distance")
                 .and_then(Value::as_f64)
                 .unwrap_or(f64::MAX);
-            a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
+            a.partial_cmp(&b)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    left.get("_id")
+                        .map(Value::to_string)
+                        .unwrap_or_default()
+                        .cmp(&right.get("_id").map(Value::to_string).unwrap_or_default())
+                })
+        });
+        let mut seen = HashSet::new();
+        rows.retain(|row| {
+            seen.insert(
+                row.get("_id")
+                    .map(Value::to_string)
+                    .unwrap_or_else(|| row.to_string()),
+            )
         });
         let skip = skip.min(rows.len());
         rows.drain(..skip);
@@ -2628,21 +4129,60 @@ impl ShardedCollection {
 
     pub fn hybrid_search(&self, options: HybridOptions) -> Result<Value> {
         let limit = options.limit;
-        let mut merged =
-            self.fan_out_graph(|collection| collection.hybrid_search(options.clone()))?;
-        if let Some(items) = merged.get_mut("items").and_then(Value::as_array_mut) {
-            items.sort_by(|left, right| {
-                let a = left.get("score").and_then(Value::as_f64).unwrap_or(0.0);
-                let b = right.get("score").and_then(Value::as_f64).unwrap_or(0.0);
-                b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal)
-            });
-            items.truncate(limit);
+        let mut merged = self.fan_out_index("hybrid_search", |collection| {
+            collection.hybrid_search(options.clone())
+        })?;
+        let mut items = Vec::new();
+        let mut edges = 0u64;
+        let mut truncated = false;
+        for value in &mut merged {
+            if let Some(list) = value.get_mut("items").and_then(Value::as_array_mut) {
+                items.append(list);
+            }
+            edges = edges.saturating_add(value.get("edges").and_then(Value::as_u64).unwrap_or(0));
+            truncated |= value
+                .get("truncated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
         }
-        Ok(merged)
+        // Hybrid items carry `id` (the graph node id), not `_id`.
+        items.sort_by(|left, right| {
+            let a = left.get("score").and_then(Value::as_f64).unwrap_or(0.0);
+            let b = right.get("score").and_then(Value::as_f64).unwrap_or(0.0);
+            b.partial_cmp(&a)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    let key = |row: &Value| {
+                        row.get("id")
+                            .or_else(|| row.get("_id"))
+                            .map(Value::to_string)
+                            .unwrap_or_else(|| row.to_string())
+                    };
+                    key(left).cmp(&key(right))
+                })
+        });
+        let mut seen = HashSet::new();
+        items.retain(|row| {
+            seen.insert(
+                row.get("id")
+                    .or_else(|| row.get("_id"))
+                    .map(Value::to_string)
+                    .unwrap_or_else(|| row.to_string()),
+            )
+        });
+        let nodes = items.len();
+        items.truncate(limit);
+        truncated |= items.len() == limit && nodes > limit;
+        Ok(json!({
+            "items": items,
+            "nodes": nodes,
+            "edges": edges,
+            "truncated": truncated,
+        }))
     }
 
     pub fn search_all(&self, request: &SearchAllRequest) -> Result<crate::SearchAllResponse> {
-        let limit = request.limit.unwrap_or(10).min(1000);
+        let limit = request.limit.unwrap_or(10).min(crate::max_search_page());
         let mut per_shard = request.clone();
         per_shard.skip = 0;
         per_shard.limit = Some(request.skip.saturating_add(limit));
@@ -2651,10 +4191,12 @@ impl ShardedCollection {
         let mut candidate_count = 0usize;
         let mut mode = request.mode;
         let mut rrf_k = 0usize;
-        for collection in &self.collections {
+        for out in self.fan_out_index("search_all", |collection| {
             let rtxn = collection.env().read_txn()?;
             let out = collection.search_all_in(&rtxn, &per_shard)?;
             rtxn.commit()?;
+            Ok(out)
+        })? {
             mode = out.mode;
             rrf_k = out.rrf_k;
             candidate_count = candidate_count.saturating_add(out.candidate_count);
@@ -2676,7 +4218,14 @@ impl ShardedCollection {
                 .and_then(Value::as_f64)
                 .or_else(|| right.get("score").and_then(Value::as_f64))
                 .unwrap_or(0.0);
-            b.partial_cmp(&a).unwrap_or(std::cmp::Ordering::Equal)
+            b.partial_cmp(&a)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    left.get("_id")
+                        .map(Value::to_string)
+                        .unwrap_or_default()
+                        .cmp(&right.get("_id").map(Value::to_string).unwrap_or_default())
+                })
         });
         let mut seen = HashSet::new();
         results.retain(|row| {
@@ -2699,17 +4248,142 @@ impl ShardedCollection {
         })
     }
 
+    /// Rebuilds every index of every shard, resuming after a restart.
+    ///
+    /// Progress is written after each shard, so a crash or a typed shard
+    /// failure leaves a resumable marker instead of starting over. The marker
+    /// is removed only when the last shard completes.
     pub fn reindex(&self) -> Result<Value> {
-        let mut total = 0usize;
-        for collection in &self.collections {
-            let report = collection.reindex()?;
-            total = total
-                .saturating_add(report.secondary.len())
-                .saturating_add(report.text.len())
-                .saturating_add(report.fuzzy.len())
-                .saturating_add(report.vector.len());
+        let shard_count = self.collections.len();
+        let mut progress = self
+            .read_reindex_progress()?
+            .unwrap_or_else(|| ShardReindexProgress {
+                schema: REINDEX_PROGRESS_SCHEMA,
+                shards: shard_count,
+                completed: Vec::new(),
+                per_shard: Vec::new(),
+                reindexed: 0,
+            });
+        if progress.shards != shard_count {
+            return Err(Error::ShardedUnsupported {
+                operation: "reindex".into(),
+                reason: format!(
+                    "resume marker describes {} shards but the catalog has {shard_count}; clear {} to rebuild",
+                    progress.shards,
+                    self.reindex_progress_path().display()
+                ),
+            });
         }
-        Ok(json!({"reindexed": total}))
+        let resumed = !progress.completed.is_empty();
+        let stop_after = reindex_stop_after();
+        let mut completed_this_run = 0usize;
+        for (shard, collection) in self.collections.iter().enumerate() {
+            if progress.completed.contains(&shard) {
+                continue;
+            }
+            let _scope = crate::progress::shard_scope(shard);
+            let started = std::time::Instant::now();
+            let report = match collection.reindex() {
+                Ok(report) => report,
+                Err(error) => {
+                    // Persist what already finished so the next call resumes.
+                    self.write_reindex_progress(&progress)?;
+                    return Err(Error::ShardedUnsupported {
+                        operation: "reindex".into(),
+                        reason: format!(
+                            "partial failure on shard {shard}: {error}; {} of {shard_count} shards complete, rerun reindex to resume",
+                            progress.completed.len()
+                        ),
+                    });
+                }
+            };
+            let reindexed = report.secondary.len()
+                + report.text.len()
+                + report.fuzzy.len()
+                + report.vector.len();
+            progress.reindexed = progress.reindexed.saturating_add(reindexed);
+            progress.completed.push(shard);
+            progress.per_shard.push(json!({
+                "shard": shard,
+                "status": "done",
+                "reindexed": reindexed,
+                "duration_ms": started.elapsed().as_millis() as u64,
+            }));
+            self.write_reindex_progress(&progress)?;
+            completed_this_run += 1;
+            if stop_after.is_some_and(|budget| completed_this_run >= budget) {
+                return Err(Error::Query(format!(
+                    "shard reindex stopped after shard {shard} (test failpoint); rerun reindex to resume"
+                )));
+            }
+        }
+        std::fs::remove_file(self.reindex_progress_path()).ok();
+        Ok(json!({
+            "reindexed": progress.reindexed,
+            "shards": shard_count,
+            "resumed": resumed,
+            "completed_before_start": progress.completed.len(),
+            "per_shard": progress.per_shard,
+        }))
+    }
+
+    fn reindex_progress_path(&self) -> PathBuf {
+        self.root.join(REINDEX_PROGRESS_FILE)
+    }
+
+    fn read_reindex_progress(&self) -> Result<Option<ShardReindexProgress>> {
+        let path = self.reindex_progress_path();
+        let raw = match std::fs::read(&path) {
+            Ok(raw) => raw,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let progress: ShardReindexProgress = serde_json::from_slice(&raw).map_err(|error| {
+            Error::Query(format!(
+                "corrupt reindex progress {}: {error}",
+                path.display()
+            ))
+        })?;
+        if progress.schema != REINDEX_PROGRESS_SCHEMA {
+            return Err(Error::Query(format!(
+                "unsupported reindex progress schema {} in {}",
+                progress.schema,
+                path.display()
+            )));
+        }
+        Ok(Some(progress))
+    }
+
+    fn write_reindex_progress(&self, progress: &ShardReindexProgress) -> Result<()> {
+        let path = self.reindex_progress_path();
+        let temporary = path.with_extension("json.tmp");
+        let raw = serde_json::to_vec_pretty(progress)?;
+        {
+            let mut file = File::create(&temporary)?;
+            file.write_all(&raw)?;
+            file.sync_all()?;
+        }
+        std::fs::rename(&temporary, &path)?;
+        Ok(())
+    }
+
+    /// Per-shard reindex progress marker, if a rebuild is in flight.
+    pub fn reindex_progress(&self) -> Result<Option<Value>> {
+        Ok(self.read_reindex_progress()?.map(|progress| {
+            let mut per_shard = progress.per_shard.clone();
+            for shard in 0..progress.shards {
+                if !progress.completed.contains(&shard) {
+                    per_shard.push(json!({"shard": shard, "status": "pending"}));
+                }
+            }
+            per_shard.sort_by_key(|row| row.get("shard").and_then(Value::as_u64).unwrap_or(0));
+            json!({
+                "shards": progress.shards,
+                "completed": progress.completed.len(),
+                "reindexed": progress.reindexed,
+                "per_shard": per_shard,
+            })
+        }))
     }
 
     pub fn get_graph(&self) -> Result<Option<GraphDef>> {
@@ -2863,6 +4537,43 @@ fn ensure_doc_id(doc: &mut Value) -> Result<String> {
     Ok(id)
 }
 
+/// Rows the tail of a leading `$search` pipeline needs from the fan-out.
+///
+/// A leading `$skip`/`$limit` is the only way a `$search` pipeline paginates,
+/// so the fan-out must fetch `skip + limit` rows instead of the historical
+/// hard 1000. Requests above the page budget fail loudly.
+fn search_tail_depth(tail: &[Value]) -> Result<usize> {
+    let budget = crate::max_search_page();
+    let mut skip = 0usize;
+    let mut limit = budget;
+    for stage in tail {
+        let Some(object) = stage.as_object() else {
+            break;
+        };
+        if let Some(value) = object.get("$skip") {
+            skip = value
+                .as_u64()
+                .ok_or_else(|| Error::Query("$skip must be a non-negative integer".into()))?
+                as usize;
+            continue;
+        }
+        if let Some(value) = object.get("$limit") {
+            limit = value
+                .as_u64()
+                .ok_or_else(|| Error::Query("$limit must be a non-negative integer".into()))?
+                as usize;
+        }
+        break;
+    }
+    let depth = skip.saturating_add(limit);
+    if depth > budget {
+        return Err(Error::Query(format!(
+            "$search page skip {skip} + limit {limit} exceeds the {budget} row search page budget; narrow the page"
+        )));
+    }
+    Ok(depth)
+}
+
 fn direct_id(filter: &Value) -> Option<String> {
     let object = filter.as_object()?;
     if object.len() != 1 {
@@ -2875,6 +4586,26 @@ fn direct_id(filter: &Value) -> Option<String> {
 /// routing: all documents with that `_id` live on one shard.
 fn filter_id(filter: &Value) -> Option<String> {
     filter.as_object()?.get("_id")?.as_str().map(str::to_string)
+}
+
+/// Exact `_id` values that may match. A leading `$match` using one of these
+/// forms can be routed without fanning out to every shard.
+fn filter_ids(filter: &Value) -> Option<Vec<String>> {
+    let id = filter.as_object()?.get("_id")?;
+    if let Some(id) = id.as_str() {
+        return Some(vec![id.to_string()]);
+    }
+    let values = id.as_object()?.get("$in")?.as_array()?;
+    let ids: Vec<String> = values
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect();
+    if ids.is_empty() {
+        None
+    } else {
+        Some(ids)
+    }
 }
 
 fn stable_hash(value: &str) -> u64 {
@@ -2892,13 +4623,188 @@ enum GroupMerge {
     Count,
     Min,
     Max,
-    Avg { sum: String, count: String },
+    Avg {
+        sum: String,
+        count: String,
+    },
+    Generic {
+        op: String,
+        arg: Value,
+        hidden: String,
+    },
 }
 
 #[derive(Debug, Clone)]
 struct GroupPlan {
     field: String,
     merge: GroupMerge,
+}
+
+fn merge_filter(doc: &Value, on: &[String]) -> Result<Value> {
+    let object = doc
+        .as_object()
+        .ok_or_else(|| Error::Query("$merge source row must be an object".into()))?;
+    let mut filter = Map::new();
+    for field in on {
+        let value = object
+            .get(field)
+            .cloned()
+            .ok_or_else(|| Error::Query(format!("$merge source row lacks `{field}`")))?;
+        filter.insert(field.clone(), value);
+    }
+    Ok(Value::Object(filter))
+}
+
+fn pipeline_requires_global_plan(pipeline: &[Value]) -> bool {
+    let mut group_seen = false;
+    let mut match_count = 0usize;
+    let mut project_count = 0usize;
+    for stage in pipeline {
+        let Some(object) = stage.as_object() else {
+            return true;
+        };
+        let Some((name, _)) = object.iter().next() else {
+            return true;
+        };
+        match name.as_str() {
+            "$match" if !group_seen && match_count == 0 => match_count += 1,
+            "$project" if !group_seen && project_count == 0 => project_count += 1,
+            "$group" if !group_seen => group_seen = true,
+            "$sort" | "$skip" | "$limit" if group_seen => {}
+            _ => return true,
+        }
+    }
+    // A projection before `$group` changes the group key/inputs. The
+    // mergeable group path only receives filter/group/sort/skip/limit, so it
+    // must not silently ignore the projection: use the exact local global
+    // fallback instead.
+    group_seen && project_count > 0
+}
+
+fn generic_push_value(op: &str, arg: &Value) -> Result<Value> {
+    let required = |name: &str| {
+        arg.get(name)
+            .cloned()
+            .ok_or_else(|| Error::Query(format!("{op} requires `{name}`")))
+    };
+    match op {
+        "$percentile" | "$histogram" => required("input"),
+        "$vwap" => Ok(json!({"price": required("price")?, "volume": required("volume")?})),
+        "$corr" | "$covariance" | "$regression" => {
+            Ok(json!({"x": required("x")?, "y": required("y")?}))
+        }
+        "$counterAgg" | "$gaugeAgg" => {
+            Ok(json!({"value": required("input")?, "time": required("time")?}))
+        }
+        _ => Ok(arg.clone()),
+    }
+}
+
+/// Over-approximate projection for a `$group` specification.
+///
+/// Every `$-leaf` string under `$group._id` and under the accumulator argument
+/// is treated as a required field. `$$`-prefixed variables are not document
+/// fields and are skipped. `_id` is always included because the k-way merge
+/// orders shards by it. Extra fields only cost bytes; a missing field would
+/// corrupt the accumulator result.
+pub(crate) fn projection_for_group(group: &Value) -> Value {
+    fn collect(value: &Value, fields: &mut std::collections::BTreeSet<String>) {
+        match value {
+            Value::String(text) => {
+                if let Some(field) = text.strip_prefix('$') {
+                    if !field.is_empty() && !field.starts_with('$') {
+                        fields.insert(field.to_string());
+                    }
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    collect(item, fields);
+                }
+            }
+            Value::Object(object) => {
+                for value in object.values() {
+                    collect(value, fields);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut fields = std::collections::BTreeSet::from(["_id".to_string()]);
+    if let Some(object) = group.as_object() {
+        for spec in object.values() {
+            collect(spec, &mut fields);
+        }
+    }
+    Value::Object(Map::from_iter(
+        fields.into_iter().map(|field| (field, Value::from(1))),
+    ))
+}
+
+fn native_group_field_specs(group: &Value) -> Result<BTreeMap<String, (String, Value)>> {
+    let object = group
+        .as_object()
+        .ok_or_else(|| Error::Query("$group must be an object".into()))?;
+    let mut specs = BTreeMap::new();
+    for (field, spec) in object {
+        if field == "_id" {
+            continue;
+        }
+        let accumulator = spec
+            .as_object()
+            .filter(|value| value.len() == 1)
+            .ok_or_else(|| Error::Query(format!("$group accumulator `{field}` invalid")))?;
+        let (op, arg) = accumulator.iter().next().expect("one accumulator");
+        specs.insert(field.clone(), (op.clone(), arg.clone()));
+    }
+    Ok(specs)
+}
+
+fn group_accumulator_names(group: &Value) -> Result<Vec<String>> {
+    let object = group
+        .as_object()
+        .ok_or_else(|| Error::Query("$group must be an object".into()))?;
+    let mut ops = Vec::new();
+    for (field, spec) in object {
+        if field == "_id" {
+            continue;
+        }
+        let spec = spec.as_object().ok_or_else(|| {
+            Error::Query(format!("$group accumulator `{field}` must be an object"))
+        })?;
+        if spec.len() != 1 {
+            return Err(Error::Query(format!(
+                "$group accumulator `{field}` must contain exactly one operator"
+            )));
+        }
+        ops.push(spec.keys().next().expect("one accumulator").clone());
+    }
+    Ok(ops)
+}
+
+fn is_unbounded_group_accumulator(op: &str) -> bool {
+    matches!(op, "$push" | "$addToSet" | "$addToSetUnordered")
+}
+
+const NATIVE_SIDECAR_ENABLED: &[&str] = &[
+    "$first",
+    "$last",
+    "$percentile",
+    "$median",
+    "$stdDevPop",
+    "$stdDevSamp",
+    "$histogram",
+    "$counterAgg",
+    "$gaugeAgg",
+    "$vwap",
+    "$corr",
+    "$covariance",
+    "$regression",
+];
+
+fn is_native_group_accumulator(op: &str) -> bool {
+    NATIVE_SIDECAR_ENABLED.contains(&op)
 }
 
 fn build_group_plan(group: &Value) -> Result<(Value, Vec<GroupPlan>)> {
@@ -2946,14 +4852,24 @@ fn build_group_plan(group: &Value) -> Result<(Value, Vec<GroupPlan>)> {
                 // Count all input rows here; this is the same denominator for
                 // the common numeric-field average and avoids a second scan.
                 partial.insert(sum.clone(), json!({"$sum": value}));
-                partial.insert(count.clone(), json!({"$sum": 1}));
+                partial.insert(
+                    count.clone(),
+                    json!({"$sum": {"$cond": [{"$in": [{"$type": value}, ["int", "long", "double", "decimal"]]}, 1, 0]}}),
+                );
                 GroupMerge::Avg { sum, count }
             }
             other => {
-                return Err(Error::ShardedUnsupported {
-                    operation: other.to_string(),
-                    reason: "$group accumulator is not mergeable".into(),
-                })
+                let hidden = format!("__nonodb_generic_{hidden}_{field}");
+                let push = generic_push_value(other, value)?;
+                partial.insert(
+                    hidden.clone(),
+                    json!({"$push": {"id": "$_id", "value": push}}),
+                );
+                GroupMerge::Generic {
+                    op: other.to_string(),
+                    arg: value.clone(),
+                    hidden,
+                }
             }
         };
         plans.push(GroupPlan {
@@ -2971,21 +4887,6 @@ fn number(value: Option<&Value>) -> f64 {
     value.and_then(Value::as_f64).unwrap_or(0.0)
 }
 
-fn compare_json(left: &Value, right: &Value) -> std::cmp::Ordering {
-    match (left, right) {
-        (Value::Number(a), Value::Number(b)) => a
-            .as_f64()
-            .partial_cmp(&b.as_f64())
-            .unwrap_or(std::cmp::Ordering::Equal),
-        (Value::String(a), Value::String(b)) => a.cmp(b),
-        (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
-        (Value::Null, Value::Null) => std::cmp::Ordering::Equal,
-        (Value::Null, _) => std::cmp::Ordering::Less,
-        (_, Value::Null) => std::cmp::Ordering::Greater,
-        _ => left.to_string().cmp(&right.to_string()),
-    }
-}
-
 fn merge_group_row(
     existing: &mut Value,
     incoming: &Map<String, Value>,
@@ -2998,23 +4899,29 @@ fn merge_group_row(
         match &plan.merge {
             GroupMerge::Sum | GroupMerge::Count => {
                 let total = number(object.get(&plan.field)) + number(incoming.get(&plan.field));
-                object.insert(plan.field.clone(), json!(total));
+                object.insert(plan.field.clone(), crate::aggregate::number_value(total));
             }
             GroupMerge::Min => {
-                if let Some(value) = incoming.get(&plan.field) {
+                if let Some(value) = incoming.get(&plan.field).filter(|value| !value.is_null()) {
                     if object
                         .get(&plan.field)
-                        .is_none_or(|current| compare_json(value, current).is_lt())
+                        .filter(|current| !current.is_null())
+                        .is_none_or(|current| {
+                            crate::aggregate::compare_value(value, current).is_lt()
+                        })
                     {
                         object.insert(plan.field.clone(), value.clone());
                     }
                 }
             }
             GroupMerge::Max => {
-                if let Some(value) = incoming.get(&plan.field) {
+                if let Some(value) = incoming.get(&plan.field).filter(|value| !value.is_null()) {
                     if object
                         .get(&plan.field)
-                        .is_none_or(|current| compare_json(value, current).is_gt())
+                        .filter(|current| !current.is_null())
+                        .is_none_or(|current| {
+                            crate::aggregate::compare_value(value, current).is_gt()
+                        })
                     {
                         object.insert(plan.field.clone(), value.clone());
                     }
@@ -3023,8 +4930,35 @@ fn merge_group_row(
             GroupMerge::Avg { sum, count } => {
                 let sum_value = number(object.get(sum)) + number(incoming.get(sum));
                 let count_value = number(object.get(count)) + number(incoming.get(count));
-                object.insert(sum.clone(), json!(sum_value));
-                object.insert(count.clone(), json!(count_value));
+                object.insert(sum.clone(), crate::aggregate::number_value(sum_value));
+                object.insert(count.clone(), crate::aggregate::number_value(count_value));
+            }
+            GroupMerge::Generic { hidden, .. } => {
+                let existing_values = object
+                    .get_mut(hidden)
+                    .and_then(Value::as_array_mut)
+                    .ok_or_else(|| Error::Query("generic group state is not an array".into()))?;
+                let incoming_values = incoming
+                    .get(hidden)
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| Error::Query("generic group partial is not an array".into()))?;
+                let bytes = serde_json::to_vec(incoming_values)?.len() as u64;
+                crate::memory::check_estimate("sharded_group_merge", bytes)?;
+                let limit = std::env::var("NONODB_SHARD_GROUP_MAX_VALUES")
+                    .ok()
+                    .and_then(|value| value.parse::<usize>().ok())
+                    .filter(|value| *value > 0)
+                    .unwrap_or_else(crate::aggregate::max_docs);
+                let total = existing_values.len().saturating_add(incoming_values.len());
+                if total > limit {
+                    return Err(Error::ResourceExhausted {
+                        operation: "sharded_group_merge".into(),
+                        requested_bytes: (total as u64).saturating_mul(8),
+                        used_bytes: (existing_values.len() as u64).saturating_mul(8),
+                        limit_bytes: (limit as u64).saturating_mul(8),
+                    });
+                }
+                existing_values.extend(incoming_values.iter().cloned());
             }
         }
     }
@@ -3076,6 +5010,13 @@ fn split_global_cypher_window(query: &str) -> CypherWindow {
         words.truncate(index);
     }
     (words.join(" "), limit, skip, order)
+}
+
+fn compare_id_values(left: Option<&Value>, right: Option<&Value>) -> std::cmp::Ordering {
+    let left = left.unwrap_or(&Value::Null);
+    let right = right.unwrap_or(&Value::Null);
+    crate::aggregate::compare_value(left, right)
+        .then_with(|| left.to_string().cmp(&right.to_string()))
 }
 
 fn value_sort_key(value: &Value) -> String {
@@ -3147,16 +5088,37 @@ fn finalize_group_row(row: &mut Value, plans: &[GroupPlan]) -> Result<()> {
         .as_object_mut()
         .ok_or_else(|| Error::Query("group result must be an object".into()))?;
     for plan in plans {
-        if let GroupMerge::Avg { sum, count } = &plan.merge {
-            let denominator = number(object.get(count));
-            let value = if denominator == 0.0 {
-                Value::Null
-            } else {
-                json!(number(object.get(sum)) / denominator)
-            };
-            object.insert(plan.field.clone(), value);
-            object.remove(sum);
-            object.remove(count);
+        match &plan.merge {
+            GroupMerge::Avg { sum, count } => {
+                let denominator = number(object.get(count));
+                let value = if denominator == 0.0 {
+                    Value::Null
+                } else {
+                    crate::aggregate::number_value(number(object.get(sum)) / denominator)
+                };
+                object.insert(plan.field.clone(), value);
+                object.remove(sum);
+                object.remove(count);
+            }
+            GroupMerge::Generic { op, arg, hidden } => {
+                let mut envelopes = object
+                    .remove(hidden)
+                    .and_then(|value| value.as_array().cloned())
+                    .ok_or_else(|| Error::Query("generic group state is not an array".into()))?;
+                envelopes.sort_by(|left, right| compare_id_values(left.get("id"), right.get("id")));
+                let values = envelopes
+                    .into_iter()
+                    .map(|mut envelope| {
+                        envelope
+                            .as_object_mut()
+                            .and_then(|object| object.remove("value"))
+                            .unwrap_or(Value::Null)
+                    })
+                    .collect();
+                let value = crate::aggregate::finish_accumulator(op, arg, values)?;
+                object.insert(plan.field.clone(), value);
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -3677,5 +5639,29 @@ mod tests {
         );
         let after = docs.stats().unwrap();
         assert!(after.id_bytes > 0, "stats rescanned the deleted id index");
+    }
+
+    #[test]
+    fn group_projection_collects_all_accumulator_inputs() {
+        let projection = projection_for_group(&json!({
+            "_id": {"status": "$status", "ignored": "$$ROOT"},
+            "n": {"$count": {}},
+            "sum": {"$sum": "$amount"},
+            "p": {"$percentile": {"input": "$latency", "p": [0.5, 0.9]}},
+            "v": {"$vwap": {"price": "$price", "volume": "$qty"}},
+            "c": {"$corr": {"x": "$x", "y": "$y"}},
+            "g": {"$gaugeAgg": {"input": "$level", "time": "$ts"}}
+        }));
+        let fields: std::collections::BTreeSet<_> =
+            projection.as_object().unwrap().keys().cloned().collect();
+        for expected in [
+            "_id", "status", "amount", "latency", "price", "qty", "x", "y", "level", "ts",
+        ] {
+            assert!(
+                fields.contains(expected),
+                "missing projection field {expected}: {fields:?}"
+            );
+        }
+        assert!(!fields.contains("$$ROOT"));
     }
 }
