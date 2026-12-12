@@ -7,14 +7,15 @@
 use std::cmp::Ordering;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BinaryHeap, HashSet, VecDeque};
+use std::fs::File;
+use std::io::{BufRead, BufReader, BufWriter, Seek, SeekFrom, Write};
 use std::str::FromStr;
 use std::sync::Arc;
 
 use bigdecimal::num_traits::{ToPrimitive, Zero};
 use bigdecimal::{BigDecimal, FromPrimitive};
 use rand::rngs::StdRng;
-use rand::seq::SliceRandom;
-use rand::SeedableRng;
+use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use time::{Date, Duration, Month, OffsetDateTime, Time, UtcOffset, Weekday};
@@ -470,7 +471,7 @@ fn group_has_order_dependent_accumulator(spec: &Value) -> bool {
 /// Builds a top-level inclusion projection for the fields referenced anywhere
 /// in an aggregation expression/stage. Returns `None` when the expression can
 /// observe the whole input document (`$$ROOT`/`$$CURRENT`).
-fn referenced_fields_projection(value: &Value) -> Option<Value> {
+pub(crate) fn referenced_fields_projection(value: &Value) -> Option<Value> {
     let mut fields = std::collections::BTreeSet::new();
     fields.insert("_id".to_string());
     if !collect_referenced_fields(value, &mut fields) {
@@ -685,6 +686,833 @@ fn is_doc_local_stage(name: &str) -> bool {
         name,
         "$match" | "$project" | "$addFields" | "$set" | "$unset"
     )
+}
+
+/// Deterministic row source used by the streaming aggregation driver.
+pub(crate) trait RowCursor {
+    fn next_row(&mut self) -> Result<Option<Value>>;
+}
+
+pub(crate) struct VecRowCursor {
+    rows: std::vec::IntoIter<Value>,
+}
+
+impl VecRowCursor {
+    pub(crate) fn new(rows: Vec<Value>) -> Self {
+        Self {
+            rows: rows.into_iter(),
+        }
+    }
+}
+
+impl RowCursor for VecRowCursor {
+    fn next_row(&mut self) -> Result<Option<Value>> {
+        Ok(self.rows.next())
+    }
+}
+
+/// Applies the document-local prefix of a pipeline lazily, including
+/// `$unwind` one-to-many expansion. This lets a blocking sink consume the
+/// input without ever holding the full input vector.
+pub(crate) struct PrefixedRowCursor<'a> {
+    source: Box<dyn RowCursor + 'a>,
+    stages: Vec<Value>,
+    vars: BTreeMap<String, Value>,
+    pending: VecDeque<Value>,
+    done: bool,
+}
+
+impl<'a> PrefixedRowCursor<'a> {
+    pub(crate) fn new(
+        source: Box<dyn RowCursor + 'a>,
+        stages: &[Value],
+        vars: &BTreeMap<String, Value>,
+    ) -> Self {
+        Self {
+            source,
+            stages: stages.to_vec(),
+            vars: vars.clone(),
+            pending: VecDeque::new(),
+            done: false,
+        }
+    }
+}
+
+impl RowCursor for PrefixedRowCursor<'_> {
+    fn next_row(&mut self) -> Result<Option<Value>> {
+        loop {
+            if let Some(row) = self.pending.pop_front() {
+                return Ok(Some(row));
+            }
+            if self.done {
+                return Ok(None);
+            }
+            match self.source.next_row()? {
+                Some(doc) => {
+                    apply_prefix_stages(doc, &self.stages, &self.vars, &mut self.pending)?;
+                }
+                None => {
+                    self.done = true;
+                    return Ok(None);
+                }
+            }
+        }
+    }
+}
+
+fn is_stream_prefix_stage(name: &str) -> bool {
+    matches!(
+        name,
+        "$match"
+            | "$project"
+            | "$addFields"
+            | "$set"
+            | "$unset"
+            | "$replaceRoot"
+            | "$replaceWith"
+            | "$unwind"
+    )
+}
+
+fn apply_prefix_stages(
+    mut doc: Value,
+    stages: &[Value],
+    vars: &BTreeMap<String, Value>,
+    out: &mut VecDeque<Value>,
+) -> Result<()> {
+    let mut index = 0usize;
+    while index < stages.len() {
+        let (name, arg) = parse_stage(&stages[index])?;
+        match name {
+            "$match" => {
+                if !matches_with_vars(&doc, arg, vars) {
+                    return Ok(());
+                }
+            }
+            "$project" => doc = project(doc, arg, vars)?,
+            "$addFields" | "$set" => doc = add_fields(doc, arg, vars)?,
+            "$unset" => doc = unset_fields(doc, arg)?,
+            "$replaceRoot" => {
+                let expression = arg
+                    .as_object()
+                    .and_then(|obj| obj.get("newRoot"))
+                    .ok_or_else(|| Error::Query("$replaceRoot requires `newRoot`".into()))?;
+                doc = match eval_expr_vars(&doc, expression, vars)? {
+                    value @ Value::Object(_) => value,
+                    _ => {
+                        return Err(Error::Query(
+                            "$replaceRoot expression must evaluate to an object".into(),
+                        ))
+                    }
+                };
+            }
+            "$replaceWith" => {
+                doc = match eval_expr_vars(&doc, arg, vars)? {
+                    value @ Value::Object(_) => value,
+                    _ => {
+                        return Err(Error::Query(
+                            "$replaceWith expression must evaluate to an object".into(),
+                        ))
+                    }
+                };
+            }
+            "$unwind" => {
+                for row in unwind(vec![doc], arg)? {
+                    apply_prefix_stages(row, &stages[index + 1..], vars, out)?;
+                }
+                return Ok(());
+            }
+            other => {
+                return Err(Error::Query(format!(
+                    "stage `{other}` is not document-local"
+                )))
+            }
+        }
+        index += 1;
+    }
+    out.push_back(doc);
+    Ok(())
+}
+
+/// Seeded reservoir sampler shared by the local and sharded `$sample` paths.
+/// Keeping one algorithm makes seeded sharded output byte-identical to the
+/// local reference without shuffling every input document.
+pub(crate) struct ReservoirSampler {
+    size: usize,
+    seen: u64,
+    items: Vec<Value>,
+    rng: Option<StdRng>,
+}
+
+impl ReservoirSampler {
+    pub(crate) fn new(size: usize) -> Self {
+        let rng = std::env::var("NONODB_SAMPLE_SEED")
+            .ok()
+            .and_then(|value| value.parse::<u64>().ok())
+            .map(StdRng::seed_from_u64);
+        Self {
+            size,
+            seen: 0,
+            items: Vec::new(),
+            rng,
+        }
+    }
+
+    pub(crate) fn push(&mut self, doc: Value) -> Result<()> {
+        if self.size == 0 {
+            self.seen = self.seen.saturating_add(1);
+            return Ok(());
+        }
+        if self.items.len() < self.size {
+            self.items.push(doc);
+            self.seen = self.seen.saturating_add(1);
+            return Ok(());
+        }
+        let pick = match &mut self.rng {
+            Some(rng) => rng.gen_range(0..=self.seen),
+            None => rand::thread_rng().gen_range(0..=self.seen),
+        };
+        if (pick as usize) < self.size {
+            self.items[pick as usize] = doc;
+        }
+        self.seen = self.seen.saturating_add(1);
+        Ok(())
+    }
+
+    pub(crate) fn finish(self) -> Vec<Value> {
+        self.items
+    }
+}
+
+/// Exact external sort with a bounded in-memory run.
+///
+/// `$bucketAuto` needs exact quantiles and `$setWindowFields` needs stable
+/// partition ordering, both of which are unsound as one-pass streaming
+/// approximations. Runs are written to anonymous temporary files and merged
+/// with a k-way merge, so heap usage stays bounded by the run size instead of
+/// the collection size. Records are `(key, sequence, document)`; the sequence
+/// preserves the deterministic global `_id` input order for equal keys.
+pub(crate) struct SpillSorter {
+    buffer: Vec<(Value, u64, Value)>,
+    runs: Vec<File>,
+    limit: usize,
+}
+
+impl SpillSorter {
+    pub(crate) fn new() -> Self {
+        let limit = std::env::var("NONODB_STREAM_SORT_ROWS")
+            .ok()
+            .and_then(|value| value.parse::<usize>().ok())
+            .filter(|value| *value > 0)
+            .unwrap_or(16_384);
+        Self {
+            buffer: Vec::new(),
+            runs: Vec::new(),
+            limit,
+        }
+    }
+
+    pub(crate) fn push(&mut self, key: Value, seq: u64, doc: Value) -> Result<()> {
+        if self.buffer.len() >= self.limit {
+            self.flush_run()?;
+        }
+        self.buffer.push((key, seq, doc));
+        if self.buffer.len().is_multiple_of(1024) {
+            crate::memory::check("sharded_stream_sort")?;
+        }
+        Ok(())
+    }
+
+    fn flush_run(&mut self) -> Result<()> {
+        self.buffer
+            .sort_by(|left, right| compare_value(&left.0, &right.0).then(left.1.cmp(&right.1)));
+        let mut file = tempfile::tempfile()?;
+        {
+            let mut writer = BufWriter::new(&mut file);
+            for (key, seq, doc) in self.buffer.drain(..) {
+                serde_json::to_writer(&mut writer, &(key, seq, doc))?;
+                writer.write_all(b"\n")?;
+            }
+            writer.flush()?;
+        }
+        file.seek(SeekFrom::Start(0))?;
+        self.runs.push(file);
+        Ok(())
+    }
+
+    pub(crate) fn into_rows(mut self) -> Result<SpillRows> {
+        if self.runs.is_empty() {
+            self.buffer
+                .sort_by(|left, right| compare_value(&left.0, &right.0).then(left.1.cmp(&right.1)));
+            return Ok(SpillRows::Memory(self.buffer.into_iter()));
+        }
+        if !self.buffer.is_empty() {
+            self.flush_run()?;
+        }
+        let mut readers = Vec::with_capacity(self.runs.len());
+        let mut heads = Vec::with_capacity(self.runs.len());
+        for file in self.runs.drain(..) {
+            let mut reader = BufReader::new(file);
+            heads.push(read_spill_record(&mut reader)?);
+            readers.push(reader);
+        }
+        Ok(SpillRows::Disk { readers, heads })
+    }
+}
+
+pub(crate) enum SpillRows {
+    Memory(std::vec::IntoIter<(Value, u64, Value)>),
+    Disk {
+        readers: Vec<BufReader<File>>,
+        heads: Vec<Option<(Value, u64, Value)>>,
+    },
+}
+
+impl SpillRows {
+    pub(crate) fn next(&mut self) -> Result<Option<(Value, u64, Value)>> {
+        match self {
+            SpillRows::Memory(rows) => Ok(rows.next()),
+            SpillRows::Disk { readers, heads } => {
+                let mut best: Option<usize> = None;
+                for index in 0..heads.len() {
+                    let Some((key, seq, _)) = heads[index].as_ref() else {
+                        continue;
+                    };
+                    if best.is_none_or(|current| {
+                        let (other_key, other_seq, _) =
+                            heads[current].as_ref().expect("selected head is present");
+                        compare_value(key, other_key)
+                            .then(seq.cmp(other_seq))
+                            .is_lt()
+                    }) {
+                        best = Some(index);
+                    }
+                }
+                let Some(index) = best else { return Ok(None) };
+                let record = heads[index].take().expect("selected head is present");
+                heads[index] = read_spill_record(&mut readers[index])?;
+                Ok(Some(record))
+            }
+        }
+    }
+}
+
+fn read_spill_record(reader: &mut BufReader<File>) -> Result<Option<(Value, u64, Value)>> {
+    let mut line = String::new();
+    loop {
+        line.clear();
+        if reader.read_line(&mut line)? == 0 {
+            return Ok(None);
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let (key, seq, doc): (Value, u64, Value) = serde_json::from_str(trimmed)?;
+        return Ok(Some((key, seq, doc)));
+    }
+}
+
+fn check_stream_row_count(rows: &[Value], max_docs: usize) -> Result<()> {
+    if rows.len() > max_docs {
+        return Err(Error::Query(format!(
+            "aggregation intermediate result exceeds {max_docs} documents"
+        )));
+    }
+    Ok(())
+}
+
+fn collect_cursor(cursor: &mut dyn RowCursor, max_docs: usize) -> Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    while let Some(doc) = cursor.next_row()? {
+        rows.push(doc);
+        check_stream_row_count(&rows, max_docs)?;
+    }
+    Ok(rows)
+}
+
+fn stream_group_sink(cursor: &mut dyn RowCursor, spec: &Value) -> Result<Vec<Value>> {
+    let mut builder = GroupBuilder::new(spec)?;
+    let mut seen = 0usize;
+    while let Some(doc) = cursor.next_row()? {
+        builder.update(doc)?;
+        seen += 1;
+        if seen.is_multiple_of(4096) {
+            crate::memory::check("sharded_stream_group")?;
+        }
+    }
+    builder.finish()
+}
+
+fn stream_sort_top_sink(
+    cursor: &mut dyn RowCursor,
+    sort: Vec<(String, i32)>,
+    skip: usize,
+    limit: usize,
+) -> Result<Vec<Value>> {
+    let keep = skip.saturating_add(limit);
+    if keep == 0 {
+        while cursor.next_row()?.is_some() {}
+        return Ok(Vec::new());
+    }
+    let sort = Arc::new(sort);
+    let mut heap = BinaryHeap::with_capacity(keep + 1);
+    let mut seq = 0usize;
+    while let Some(doc) = cursor.next_row()? {
+        heap.push(SortEntry {
+            doc,
+            sort: Arc::clone(&sort),
+            seq,
+        });
+        if heap.len() > keep {
+            heap.pop();
+        }
+        seq += 1;
+        if seq.is_multiple_of(4096) {
+            crate::memory::check("sharded_stream_sort")?;
+        }
+    }
+    Ok(heap
+        .into_sorted_vec()
+        .into_iter()
+        .skip(skip)
+        .take(limit)
+        .map(|entry| entry.doc)
+        .collect())
+}
+
+fn stream_sort_all_sink(
+    cursor: &mut dyn RowCursor,
+    sort: Vec<(String, i32)>,
+    max_docs: usize,
+) -> Result<Vec<Value>> {
+    let mut rows = collect_cursor(cursor, max_docs)?;
+    rows.sort_by(|left, right| compare_docs(left, right, &sort));
+    Ok(rows)
+}
+
+fn stream_sort_by_count_sink(cursor: &mut dyn RowCursor, arg: &Value) -> Result<Vec<Value>> {
+    let group_arg = Value::Object(Map::from_iter([
+        ("_id".to_string(), arg.clone()),
+        (
+            "count".to_string(),
+            Value::Object(Map::from_iter([("$sum".to_string(), Value::from(1))])),
+        ),
+    ]));
+    let mut rows = stream_group_sink(cursor, &group_arg)?;
+    let sort = parse_sort(&Value::Object(Map::from_iter([
+        ("count".to_string(), Value::from(-1)),
+        ("_id".to_string(), Value::from(1)),
+    ])))?;
+    rows.sort_by(|left, right| compare_docs(left, right, &sort));
+    Ok(rows)
+}
+
+fn stream_count_sink(cursor: &mut dyn RowCursor, arg: &Value) -> Result<Vec<Value>> {
+    let field = count_field_name(arg)?;
+    let mut count = 0u64;
+    while cursor.next_row()?.is_some() {
+        count += 1;
+        if count.is_multiple_of(4096) {
+            crate::memory::check("sharded_stream_count")?;
+        }
+    }
+    if count == 0 {
+        return Ok(Vec::new());
+    }
+    Ok(vec![Value::Object(Map::from_iter([(
+        field,
+        Value::from(count),
+    )]))])
+}
+
+fn stream_sample_sink(cursor: &mut dyn RowCursor, arg: &Value) -> Result<Vec<Value>> {
+    let size = arg
+        .as_object()
+        .and_then(|obj| obj.get("size"))
+        .ok_or_else(|| Error::Query("$sample requires `size`".into()))
+        .and_then(|size| as_usize(size, "$sample"))?;
+    let mut sampler = ReservoirSampler::new(size);
+    while let Some(doc) = cursor.next_row()? {
+        sampler.push(doc)?;
+    }
+    Ok(sampler.finish())
+}
+
+fn stream_skip_sink(
+    cursor: &mut dyn RowCursor,
+    skip: usize,
+    max_docs: usize,
+) -> Result<Vec<Value>> {
+    let mut remaining = skip;
+    let mut rows = Vec::new();
+    while let Some(doc) = cursor.next_row()? {
+        if remaining > 0 {
+            remaining -= 1;
+            continue;
+        }
+        rows.push(doc);
+        check_stream_row_count(&rows, max_docs)?;
+    }
+    Ok(rows)
+}
+
+fn stream_limit_sink(cursor: &mut dyn RowCursor, limit: usize) -> Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    while rows.len() < limit {
+        let Some(doc) = cursor.next_row()? else { break };
+        rows.push(doc);
+    }
+    Ok(rows)
+}
+
+/// Exact `$bucketAuto` over a re-iterable source: one counting pass, then an
+/// external sort by `groupBy` value, then a streaming bucket assignment.
+fn stream_bucket_auto_sink<'a>(
+    make: &mut dyn FnMut() -> Result<Box<dyn RowCursor + 'a>>,
+    spec: &Value,
+    vars: &BTreeMap<String, Value>,
+) -> Result<Vec<Value>> {
+    let spec_object = spec
+        .as_object()
+        .ok_or_else(|| Error::Query("$bucketAuto requires an object".into()))?;
+    let group_by = spec_object
+        .get("groupBy")
+        .ok_or_else(|| Error::Query("$bucketAuto requires `groupBy`".into()))?;
+    let buckets = spec_object
+        .get("buckets")
+        .ok_or_else(|| Error::Query("$bucketAuto requires `buckets`".into()))
+        .and_then(|value| as_usize(value, "$bucketAuto buckets"))?;
+    if buckets == 0 {
+        return Err(Error::Query("$bucketAuto buckets must be positive".into()));
+    }
+    let group_spec = bucket_output_spec(spec_object.get("output"))?;
+
+    let mut total = 0u64;
+    let mut cursor = make()?;
+    while let Some(doc) = cursor.next_row()? {
+        eval_expr_vars(&doc, group_by, vars)?;
+        total += 1;
+        if total.is_multiple_of(4096) {
+            crate::memory::check("sharded_bucket_auto")?;
+        }
+    }
+    if total == 0 {
+        return Ok(Vec::new());
+    }
+
+    let mut sorter = SpillSorter::new();
+    let mut cursor = make()?;
+    let mut seq = 0u64;
+    while let Some(doc) = cursor.next_row()? {
+        let value = eval_expr_vars(&doc, group_by, vars)?;
+        sorter.push(value, seq, doc)?;
+        seq += 1;
+    }
+
+    let groups = (buckets as u64).min(total) as usize;
+    let starts: Vec<u64> = (0..=groups as u64)
+        .map(|index| index.saturating_mul(total) / groups as u64)
+        .collect();
+    let mut mins: Vec<Value> = vec![Value::Null; groups];
+    let mut maxs: Vec<Value> = vec![Value::Null; groups];
+    let mut builder = GroupBuilder::new_with_vars(&group_spec, vars)?;
+    let mut rows = sorter.into_rows()?;
+    let mut rank: u64 = 0;
+    let mut bucket = 0usize;
+    while let Some((value, _seq, doc)) = rows.next()? {
+        while bucket + 1 < groups && rank >= starts[bucket + 1] {
+            bucket += 1;
+        }
+        if mins[bucket].is_null() {
+            mins[bucket] = value.clone();
+        }
+        maxs[bucket] = value.clone();
+        builder.update(with_bucket_key(doc, Value::from(bucket as u64))?)?;
+        rank += 1;
+        if rank.is_multiple_of(4096) {
+            crate::memory::check("sharded_bucket_auto")?;
+        }
+    }
+    // Local `$bucketAuto` uses the first value of the next bucket as the
+    // exclusive `max` of the previous bucket. Adjust interior maxima.
+    for index in 0..groups.saturating_sub(1) {
+        if !mins[index + 1].is_null() {
+            maxs[index] = mins[index + 1].clone();
+        }
+    }
+    let mut out = builder.finish()?;
+    for row in &mut out {
+        let index = row.get("_id").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let id = Value::Object(Map::from_iter([
+            ("min".to_string(), mins[index].clone()),
+            ("max".to_string(), maxs[index].clone()),
+        ]));
+        if let Some(object) = row.as_object_mut() {
+            object.insert("_id".to_string(), id);
+        }
+    }
+    out.sort_by(|left, right| {
+        let value = |doc: &Value| {
+            doc.get("_id")
+                .and_then(|id| id.get("min"))
+                .cloned()
+                .unwrap_or(Value::Null)
+        };
+        compare_value(&value(left), &value(right))
+    });
+    Ok(out)
+}
+
+/// Streams a `$setWindowFields` stage partition by partition.
+///
+/// Input rows are externally sorted by partition key, one partition is
+/// buffered at a time, and the computed rows are re-sorted by their original
+/// sequence number so the output keeps the exact global `_id` order of the
+/// input. A single partition larger than the aggregation budget is an
+/// explicit typed resource decision rather than a silent full scan.
+fn stream_set_window_fields_sink<'a>(
+    make: &mut dyn FnMut() -> Result<Box<dyn RowCursor + 'a>>,
+    spec: &Value,
+    vars: &BTreeMap<String, Value>,
+    max_docs: usize,
+) -> Result<Vec<Value>> {
+    let spec_object = spec
+        .as_object()
+        .ok_or_else(|| Error::Query("$setWindowFields requires an object".into()))?;
+    let partition_by = spec_object.get("partitionBy").cloned();
+
+    let mut sorter = SpillSorter::new();
+    let mut cursor = make()?;
+    let mut seq = 0u64;
+    while let Some(doc) = cursor.next_row()? {
+        let key = match &partition_by {
+            Some(expression) => eval_expr_vars(&doc, expression, vars)?,
+            None => Value::Null,
+        };
+        sorter.push(key, seq, doc)?;
+        seq += 1;
+    }
+
+    let mut rows = sorter.into_rows()?;
+    let mut output_sorter = SpillSorter::new();
+    let mut partition: Vec<(u64, Value)> = Vec::new();
+    let mut current_key: Option<Value> = None;
+    loop {
+        let next = rows.next()?;
+        let starts_new_partition = match (&next, &current_key) {
+            (Some((key, _, _)), Some(current)) => compare_value(key, current) != Ordering::Equal,
+            _ => false,
+        };
+        if (starts_new_partition || next.is_none()) && !partition.is_empty() {
+            flush_window_partition(
+                std::mem::take(&mut partition),
+                spec,
+                vars,
+                max_docs,
+                &mut output_sorter,
+            )?;
+        }
+        let Some((key, row_seq, doc)) = next else {
+            break;
+        };
+        if starts_new_partition || current_key.is_none() {
+            current_key = Some(key);
+        }
+        partition.push((row_seq, doc));
+    }
+
+    let mut merged = output_sorter.into_rows()?;
+    let mut out = Vec::new();
+    while let Some((_, _, doc)) = merged.next()? {
+        out.push(doc);
+    }
+    Ok(out)
+}
+
+fn flush_window_partition(
+    mut partition: Vec<(u64, Value)>,
+    spec: &Value,
+    vars: &BTreeMap<String, Value>,
+    max_docs: usize,
+    output: &mut SpillSorter,
+) -> Result<()> {
+    partition.sort_by_key(|(seq, _)| *seq);
+    let seqs: Vec<u64> = partition.iter().map(|(seq, _)| *seq).collect();
+    let docs: Vec<Value> = partition.into_iter().map(|(_, doc)| doc).collect();
+    if docs.len() > max_docs {
+        let budget = crate::memory::global();
+        return Err(Error::ResourceExhausted {
+            operation: "sharded_setWindowFields_partition".into(),
+            requested_bytes: (docs.len() as u64).saturating_mul(4096),
+            used_bytes: budget.used_bytes().saturating_add(budget.reserved_bytes()),
+            limit_bytes: budget.config.hard_limit(),
+        });
+    }
+    crate::memory::check_estimate(
+        "sharded_setWindowFields_partition",
+        (docs.len() as u64).saturating_mul(4096),
+    )?;
+    let computed = set_window_fields(docs, spec, vars)?;
+    for (seq, doc) in seqs.into_iter().zip(computed) {
+        output.push(Value::from(seq), seq, doc)?;
+    }
+    Ok(())
+}
+
+fn prefixed_cursor<'a>(
+    factory: &mut dyn FnMut() -> Result<Box<dyn RowCursor + 'a>>,
+    prefix: &[Value],
+) -> Result<Box<dyn RowCursor + 'a>> {
+    let base = factory()?;
+    let vars = BTreeMap::new();
+    Ok(Box::new(PrefixedRowCursor::new(base, prefix, &vars)))
+}
+
+/// Streaming aggregation driver for the sharded coordinator.
+///
+/// The source is a re-iterable cursor factory so multi-pass stages
+/// (`$facet`, `$bucketAuto`, `$setWindowFields`) never need the full input in
+/// memory. Document-local prefix stages are applied lazily. A stage that has
+/// no bounded streaming plan returns `Ok(None)`; the sharded caller then uses
+/// its measured `aggregate_global` fallback.
+pub(crate) fn run_stream_pipeline<'a>(
+    factory: &mut dyn FnMut() -> Result<Box<dyn RowCursor + 'a>>,
+    pipeline: &[Value],
+    max_docs: usize,
+    host: Option<&dyn AggregateHost>,
+) -> Result<Option<Vec<Value>>> {
+    let mut split = 0usize;
+    while split < pipeline.len() {
+        let (name, _) = parse_stage(&pipeline[split])?;
+        if is_stream_prefix_stage(name) {
+            split += 1;
+        } else {
+            break;
+        }
+    }
+    let prefix = &pipeline[..split];
+    if split == pipeline.len() {
+        let mut cursor = prefixed_cursor(factory, prefix)?;
+        return Ok(Some(collect_cursor(&mut *cursor, max_docs)?));
+    }
+
+    let (name, arg) = parse_stage(&pipeline[split])?;
+    let mut next_index = split + 1;
+    let rows: Vec<Value> = match name {
+        "$group" => {
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            stream_group_sink(&mut *cursor, arg)?
+        }
+        "$sort" => {
+            let sort = parse_sort(arg)?;
+            let mut index = split + 1;
+            let mut skip = 0usize;
+            if let Some(("$skip", value)) = stage_at(pipeline, index) {
+                skip = as_usize(value, "$skip")?;
+                index += 1;
+            }
+            let mut limit = None;
+            if let Some(("$limit", value)) = stage_at(pipeline, index) {
+                limit = Some(as_usize(value, "$limit")?);
+                index += 1;
+            }
+            next_index = index;
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            match limit {
+                Some(limit) => stream_sort_top_sink(&mut *cursor, sort, skip, limit)?,
+                None => {
+                    let mut rows = stream_sort_all_sink(&mut *cursor, sort, max_docs)?;
+                    let skip = skip.min(rows.len());
+                    rows.drain(..skip);
+                    rows
+                }
+            }
+        }
+        "$skip" => {
+            let skip = as_usize(arg, "$skip")?;
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            stream_skip_sink(&mut *cursor, skip, max_docs)?
+        }
+        "$limit" => {
+            let limit = as_usize(arg, "$limit")?;
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            stream_limit_sink(&mut *cursor, limit)?
+        }
+        "$count" => {
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            stream_count_sink(&mut *cursor, arg)?
+        }
+        "$sortByCount" => {
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            stream_sort_by_count_sink(&mut *cursor, arg)?
+        }
+        "$sample" => {
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            stream_sample_sink(&mut *cursor, arg)?
+        }
+        "$bucket" => {
+            let vars = BTreeMap::new();
+            let mut sink = BucketSink::new(arg, &vars)?;
+            let mut cursor = prefixed_cursor(factory, prefix)?;
+            let mut seen = 0usize;
+            while let Some(doc) = cursor.next_row()? {
+                sink.push(doc)?;
+                seen += 1;
+                if seen.is_multiple_of(4096) {
+                    crate::memory::check("sharded_stream_bucket")?;
+                }
+            }
+            sink.finish()?
+        }
+        "$bucketAuto" => {
+            let vars = BTreeMap::new();
+            let mut make =
+                || -> Result<Box<dyn RowCursor + 'a>> { prefixed_cursor(factory, prefix) };
+            stream_bucket_auto_sink(&mut make, arg, &vars)?
+        }
+        "$setWindowFields" => {
+            let vars = BTreeMap::new();
+            let mut make =
+                || -> Result<Box<dyn RowCursor + 'a>> { prefixed_cursor(factory, prefix) };
+            stream_set_window_fields_sink(&mut make, arg, &vars, max_docs)?
+        }
+        "$facet" => {
+            let Some(facets) = arg.as_object() else {
+                return Err(Error::Query("$facet requires an object".into()));
+            };
+            let mut out = Map::new();
+            for (facet, branch) in facets {
+                let Some(branch_pipeline) = branch.as_array() else {
+                    return Err(Error::Query("$facet pipelines must be arrays".into()));
+                };
+                let mut branch_factory =
+                    || -> Result<Box<dyn RowCursor + 'a>> { prefixed_cursor(factory, prefix) };
+                match run_stream_pipeline(&mut branch_factory, branch_pipeline, max_docs, host)? {
+                    Some(branch_rows) => {
+                        out.insert(facet.clone(), Value::Array(branch_rows));
+                    }
+                    None => return Ok(None),
+                }
+            }
+            vec![Value::Object(out)]
+        }
+        _ => return Ok(None),
+    };
+
+    let remaining = &pipeline[next_index..];
+    if remaining.is_empty() {
+        check_stream_row_count(&rows, max_docs)?;
+        return Ok(Some(rows));
+    }
+    let rows_for_factory = rows.clone();
+    let mut vec_factory = move || -> Result<Box<dyn RowCursor + 'a>> {
+        Ok(Box::new(VecRowCursor::new(rows_for_factory.clone())))
+    };
+    match run_stream_pipeline(&mut vec_factory, remaining, max_docs, host)? {
+        Some(out) => Ok(Some(out)),
+        None => Ok(Some(run_with_host(rows, remaining, max_docs, host)?)),
+    }
 }
 
 /// Host callback used by stages that need access to another collection.
@@ -903,17 +1731,11 @@ pub(crate) fn run_with_host_vars(
                         .and_then(|obj| obj.get("size"))
                         .ok_or_else(|| Error::Query("$sample requires `size`".into()))
                         .and_then(|size| as_usize(size, "$sample"))?;
-                    if let Ok(seed) = std::env::var("NONODB_SAMPLE_SEED")
-                        .ok()
-                        .and_then(|value| value.parse::<u64>().ok())
-                        .ok_or(())
-                    {
-                        let mut rng = StdRng::seed_from_u64(seed);
-                        docs.shuffle(&mut rng);
-                    } else {
-                        docs.shuffle(&mut rand::thread_rng());
+                    let mut sampler = ReservoirSampler::new(size);
+                    for doc in docs {
+                        sampler.push(doc)?;
                     }
-                    docs.truncate(size);
+                    docs = sampler.finish();
                     i += 1;
                 }
                 "$sortByCount" => {
@@ -1547,43 +2369,71 @@ fn with_bucket_key(mut doc: Value, key: Value) -> Result<Value> {
 }
 
 fn bucket(docs: Vec<Value>, spec: &Value, vars: &BTreeMap<String, Value>) -> Result<Vec<Value>> {
-    let spec = spec
-        .as_object()
-        .ok_or_else(|| Error::Query("$bucket requires an object".into()))?;
-    let group_by = spec
-        .get("groupBy")
-        .ok_or_else(|| Error::Query("$bucket requires `groupBy`".into()))?;
-    let Some(boundaries) = spec.get("boundaries").and_then(Value::as_array) else {
-        return Err(Error::Query("$bucket requires a boundaries array".into()));
-    };
-    if boundaries.len() < 2 {
-        return Err(Error::Query(
-            "$bucket boundaries must contain at least two values".into(),
-        ));
-    }
-    for pair in boundaries.windows(2) {
-        if compare_value(&pair[0], &pair[1]) != Ordering::Less {
-            return Err(Error::Query(
-                "$bucket boundaries must be strictly ascending".into(),
-            ));
-        }
-    }
-    let default = spec.get("default").cloned();
-    if let Some(default) = &default {
-        if compare_value(default, &boundaries[0]) == Ordering::Greater
-            && compare_value(default, boundaries.last().expect("boundaries")) == Ordering::Less
-        {
-            return Err(Error::Query(
-                "$bucket default must fall outside the boundaries".into(),
-            ));
-        }
-    }
-    let group_spec = bucket_output_spec(spec.get("output"))?;
-    let mut builder = GroupBuilder::new_with_vars(&group_spec, vars)?;
+    let mut sink = BucketSink::new(spec, vars)?;
     for doc in docs {
-        let value = eval_expr_vars(&doc, group_by, vars)?;
-        let mut bucket = None;
+        sink.push(doc)?;
+    }
+    sink.finish()
+}
+
+/// Shared `$bucket` accumulator so the local reference and the sharded
+/// streaming sink cannot drift apart.
+pub(crate) struct BucketSink {
+    group_by: Value,
+    boundaries: Vec<Value>,
+    default: Option<Value>,
+    builder: GroupBuilder,
+    vars: BTreeMap<String, Value>,
+}
+
+impl BucketSink {
+    pub(crate) fn new(spec: &Value, vars: &BTreeMap<String, Value>) -> Result<Self> {
+        let spec = spec
+            .as_object()
+            .ok_or_else(|| Error::Query("$bucket requires an object".into()))?;
+        let group_by = spec
+            .get("groupBy")
+            .cloned()
+            .ok_or_else(|| Error::Query("$bucket requires `groupBy`".into()))?;
+        let Some(boundaries) = spec.get("boundaries").and_then(Value::as_array) else {
+            return Err(Error::Query("$bucket requires a boundaries array".into()));
+        };
+        if boundaries.len() < 2 {
+            return Err(Error::Query(
+                "$bucket boundaries must contain at least two values".into(),
+            ));
+        }
         for pair in boundaries.windows(2) {
+            if compare_value(&pair[0], &pair[1]) != Ordering::Less {
+                return Err(Error::Query(
+                    "$bucket boundaries must be strictly ascending".into(),
+                ));
+            }
+        }
+        let default = spec.get("default").cloned();
+        if let Some(default) = &default {
+            if compare_value(default, &boundaries[0]) == Ordering::Greater
+                && compare_value(default, boundaries.last().expect("boundaries")) == Ordering::Less
+            {
+                return Err(Error::Query(
+                    "$bucket default must fall outside the boundaries".into(),
+                ));
+            }
+        }
+        let group_spec = bucket_output_spec(spec.get("output"))?;
+        Ok(Self {
+            group_by,
+            boundaries: boundaries.clone(),
+            default,
+            builder: GroupBuilder::new_with_vars(&group_spec, vars)?,
+            vars: vars.clone(),
+        })
+    }
+
+    pub(crate) fn push(&mut self, doc: Value) -> Result<()> {
+        let value = eval_expr_vars(&doc, &self.group_by, &self.vars)?;
+        let mut bucket = None;
+        for pair in self.boundaries.windows(2) {
             if compare_value(&value, &pair[0]) != Ordering::Less
                 && compare_value(&value, &pair[1]) == Ordering::Less
             {
@@ -1593,7 +2443,7 @@ fn bucket(docs: Vec<Value>, spec: &Value, vars: &BTreeMap<String, Value>) -> Res
         }
         let key = match bucket {
             Some(key) => key,
-            None => match &default {
+            None => match &self.default {
                 Some(default) => default.clone(),
                 None => {
                     return Err(Error::Query(
@@ -1602,21 +2452,25 @@ fn bucket(docs: Vec<Value>, spec: &Value, vars: &BTreeMap<String, Value>) -> Res
                 }
             },
         };
-        builder.update(with_bucket_key(doc, key)?)?;
+        self.builder.update(with_bucket_key(doc, key)?)
     }
-    let mut out = builder.finish()?;
-    out.sort_by(|a, b| {
-        let a = a.get("_id").unwrap_or(&Value::Null);
-        let b = b.get("_id").unwrap_or(&Value::Null);
-        let rank = |value: &Value| {
-            boundaries
-                .iter()
-                .position(|boundary| value == boundary)
-                .unwrap_or(boundaries.len())
-        };
-        rank(a).cmp(&rank(b)).then_with(|| compare_value(a, b))
-    });
-    Ok(out)
+
+    pub(crate) fn finish(self) -> Result<Vec<Value>> {
+        let boundaries = self.boundaries;
+        let mut out = self.builder.finish()?;
+        out.sort_by(|a, b| {
+            let a = a.get("_id").unwrap_or(&Value::Null);
+            let b = b.get("_id").unwrap_or(&Value::Null);
+            let rank = |value: &Value| {
+                boundaries
+                    .iter()
+                    .position(|boundary| value == boundary)
+                    .unwrap_or(boundaries.len())
+            };
+            rank(a).cmp(&rank(b)).then_with(|| compare_value(a, b))
+        });
+        Ok(out)
+    }
 }
 
 fn bucket_auto(

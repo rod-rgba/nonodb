@@ -493,6 +493,12 @@ window is older are dropped by key with **no column decode**; the boundary
 bucket keeps its immutable payload and marks only the expired rows deleted, so
 synthetic ids remain valid. Pending rows are inspected individually.
 
+For a sharded collection, retention runs on every physical shard with the same
+cutoff. The report sums the shard results and a failure after another shard
+committed is returned as a typed `partial_commit`; the delete is idempotent, so
+the same pass can be retried. Retention never rewrites the catalog, and sealing
+and compaction keep each shard's sidecars and index definitions intact.
+
 The daemon runs retention automatically for every time-series collection whose
 settings have `expireAfterSeconds` > 0. The schedule is controlled by:
 

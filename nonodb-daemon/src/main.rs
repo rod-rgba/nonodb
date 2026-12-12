@@ -525,6 +525,30 @@ async fn run_async() -> Result<(), Box<dyn std::error::Error>> {
             "/v1/replication/prune",
             post(replication_api::prune_default),
         )
+        .route(
+            "/v1/replication/shards",
+            get(replication_api::shards_default),
+        )
+        .route(
+            "/v1/replication/shards/changes",
+            get(replication_api::shard_changes_default),
+        )
+        .route(
+            "/v1/replication/shards/catalog",
+            get(replication_api::shard_catalog_default),
+        )
+        .route(
+            "/v1/replication/shards/snapshot",
+            get(replication_api::shard_snapshot_default),
+        )
+        .route(
+            "/v1/replication/shards/sidecars",
+            get(replication_api::shard_sidecars_default),
+        )
+        .route(
+            "/v1/replication/shards/sidecar",
+            get(replication_api::shard_sidecar_default),
+        )
         .route("/v1/replication/ack", post(replication_api::ack_default))
         .route("/v1/replication/acks", get(replication_api::acks_default))
         .route(
@@ -575,6 +599,30 @@ async fn run_async() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/:database/v1/replication/prune",
             post(replication_api::prune),
+        )
+        .route(
+            "/:database/v1/replication/shards",
+            get(replication_api::shards),
+        )
+        .route(
+            "/:database/v1/replication/shards/changes",
+            get(replication_api::shard_changes),
+        )
+        .route(
+            "/:database/v1/replication/shards/catalog",
+            get(replication_api::shard_catalog),
+        )
+        .route(
+            "/:database/v1/replication/shards/snapshot",
+            get(replication_api::shard_snapshot),
+        )
+        .route(
+            "/:database/v1/replication/shards/sidecars",
+            get(replication_api::shard_sidecars),
+        )
+        .route(
+            "/:database/v1/replication/shards/sidecar",
+            get(replication_api::shard_sidecar),
         )
         .route("/:database/v1/replication/ack", post(replication_api::ack))
         .route("/:database/v1/replication/acks", get(replication_api::acks))
@@ -1452,7 +1500,22 @@ async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
         Ok(Err(err)) => (false, Some(err)),
         Err(err) => (false, Some(format!("readiness task failed: {err}"))),
     };
-    let ok = writer_ok && storage_ok;
+    let root = state.databases.root().to_path_buf();
+    let sharded =
+        tokio::task::spawn_blocking(move || nonodb_core::shard_replication::sharded_health(&root))
+            .await;
+    let sharded = sharded.ok().and_then(Result::ok).unwrap_or_default();
+    let missing_shards: usize = sharded
+        .iter()
+        .map(|collection| collection.missing_shards)
+        .sum();
+    let failed_shards: usize = sharded
+        .iter()
+        .map(|collection| collection.failed_shards)
+        .sum();
+    let sharded_degraded = sharded.iter().any(|collection| collection.degraded);
+    let sharded_ok = !sharded_degraded && missing_shards == 0 && failed_shards == 0;
+    let ok = writer_ok && storage_ok && sharded_ok;
     let status = if ok {
         StatusCode::OK
     } else {
@@ -1468,6 +1531,16 @@ async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
                 "lease_valid": lease_valid,
                 "storage": storage_ok,
                 "storage_error": storage_error,
+                "sharded": sharded_ok,
+                "sharded_missing": missing_shards,
+                "sharded_failed": failed_shards,
+            },
+            "sharded": {
+                "enabled": !sharded.is_empty(),
+                "degraded": sharded_degraded,
+                "missing_shards": missing_shards,
+                "failed_shards": failed_shards,
+                "collections": sharded,
             },
             "replication": {
                 "role": role,
@@ -1721,6 +1794,7 @@ async fn prometheus_handler(
     let mut applied = Vec::new();
     let mut acks = Vec::new();
     let mut stream_rows: Vec<metrics::StreamMetricRow> = Vec::new();
+    let mut shard_rows: Vec<metrics::ShardMetricRow> = Vec::new();
     let origin = writer::replication_origin();
     for name in state.databases.names().await {
         if let Ok(runtime) = state.databases.get(&name).await {
@@ -1784,31 +1858,44 @@ async fn prometheus_handler(
                     }
                 }
             }
-        }
-    }
-    let role = replicator::role();
-    let mut body = metrics::prometheus();
-    for name in state.store.sharded_names().unwrap_or_default() {
-        if let Ok(collection) = crate::sharding::cached_sharded(state.store.env().path(), &name) {
-            if let Ok(stats) = collection.stats() {
-                let fields = [
-                    ("nonodb_columnar_rows", stats.rows),
-                    ("nonodb_columnar_buckets", stats.buckets),
-                    ("nonodb_columnar_data_bytes", stats.data_bytes),
-                    ("nonodb_columnar_open_bytes", stats.open_bytes),
-                    ("nonodb_columnar_sealed_bytes", stats.sealed_bytes),
-                    ("nonodb_columnar_id_bytes", stats.id_bytes),
-                ];
-                for (metric, value) in fields {
-                    body.push_str(&format!(
-                        "{metric}{{collection=\"{}\"}} {value}\n",
-                        name.replace('\\', "\\\\").replace('"', "\\\"")
-                    ));
+            for collection_name in runtime.store.sharded_names().unwrap_or_default() {
+                let Ok(collection) =
+                    crate::sharding::cached_sharded(runtime.store.env().path(), &collection_name)
+                else {
+                    continue;
+                };
+                let requests = collection.metrics_snapshot();
+                let Some(request_rows) = requests["shards"].as_array() else {
+                    continue;
+                };
+                let Ok(shards) = collection.observe() else {
+                    continue;
+                };
+                for (shard, counters) in shards.iter().zip(request_rows.iter()) {
+                    shard_rows.push(metrics::ShardMetricRow {
+                        database: name.clone(),
+                        collection: collection_name.clone(),
+                        shard: shard.shard as u64,
+                        catalog_version: collection.catalog_version(),
+                        rows: shard.rows,
+                        buckets: shard.buckets,
+                        data_bytes: shard.data_bytes,
+                        id_bytes: shard.id_bytes,
+                        open_bytes: shard.open_bytes,
+                        sealed_bytes: shard.sealed_bytes,
+                        indexes: shard.indexes.len() as u64,
+                        requests: counters["requests_total"].as_u64().unwrap_or(0),
+                        errors: counters["errors_total"].as_u64().unwrap_or(0),
+                        slow: counters["slow_queries_total"].as_u64().unwrap_or(0),
+                        duration_ns: counters["duration_ns_total"].as_u64().unwrap_or(0),
+                    });
                 }
             }
         }
     }
-
+    let role = replicator::role();
+    let mut body = metrics::prometheus();
+    metrics::append_shard_metrics(&mut body, &shard_rows);
     metrics::append_stream_metrics(&mut body, &stream_rows);
     metrics::append_replication_metrics(
         &mut body,
@@ -4975,7 +5062,9 @@ async fn exec_inner(
             read_result(joined).await
         }
 
-        Request::WriteBatch { ops, durability } => {
+        Request::WriteBatch {
+            ops, durability, ..
+        } => {
             if vault_auth.is_some() {
                 return respond(Err(
                     vault::unsupported("write_batch on vault collections").into()

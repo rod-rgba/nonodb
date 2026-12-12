@@ -881,6 +881,10 @@ mod tests {
             applied: 9,
             lag: 1,
             replica_present: true,
+            catalog_version: 1,
+            routing_epoch: 1,
+            state: "active".into(),
+            index_count: 0,
         };
         assert_eq!(shard.key(), "default/docs/7");
     }

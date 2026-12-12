@@ -122,6 +122,11 @@ pub enum Request {
         docs: Vec<Value>,
         #[serde(default)]
         durability: Option<Durability>,
+        /// Optional client request identity for idempotent retry of a sharded
+        /// insert that may span more than one shard. Ignored by the standard
+        /// single-environment path, which is atomic in one transaction.
+        #[serde(default)]
+        request_id: Option<String>,
     },
     Find {
         coll: String,
@@ -622,6 +627,10 @@ pub enum Request {
         ops: Vec<WriteOp>,
         #[serde(default)]
         durability: Option<Durability>,
+        /// Optional request identity for an idempotent single-shard
+        /// `insert_many` batch. Cross-shard batches remain rejected.
+        #[serde(default)]
+        request_id: Option<String>,
     },
     // ---- Streams: durable offsets and consumer groups -------------------
     /// Define a stream over a collection. The collection name is the stream
@@ -1740,40 +1749,8 @@ impl From<WriteOp> for WriteReq {
 impl From<nonodb_core::Error> for ApiError {
     fn from(e: nonodb_core::Error) -> Self {
         use nonodb_core::Error as E;
-        let code = match &e {
-            E::DuplicateKey(_) => "duplicate_key",
-            E::InvalidId => "invalid_id",
-            E::Query(_) => "invalid_query",
-            E::Timeout(_) => "timeout",
-            E::CrossShard(_) => "cross_shard",
-            E::ResourceExhausted { .. } => "resource_exhausted",
-            E::ShardedUnsupported { .. } | E::UnsupportedOperation { .. } => {
-                "unsupported_operation"
-            }
-            E::UnavailableShard { .. } => "unavailable_shard",
-            E::PartialCommit { .. } => "partial_commit",
-            E::Sql(_) => "invalid_sql",
-            E::InvalidCollectionName(_) => "invalid_collection",
-            E::DocumentTooLarge(_, _) => "document_too_large",
-            E::ResultTooLarge(_, _) => "result_too_large",
-            E::InvalidTtl(_) => "invalid_ttl",
-            E::InvalidDate(_) => "invalid_date",
-            E::InvalidNumeric(_) => "invalid_numeric",
-            E::InvalidBinary(_) => "invalid_binary",
-            E::InvalidObjectId(_) => "invalid_object_id",
-            E::InvalidTimestamp(_) => "invalid_timestamp",
-            E::InvalidRegex(_) => "invalid_regex",
-            E::Json(_) | E::JsonFast(_) => "invalid_json",
-            E::Lmdb(_) => "storage",
-            E::Io(_) => "io",
-            E::Vault { code, .. } => *code,
-            E::StreamTruncated(_) => "stream_truncated",
-            E::StaleLease(_) => "stale_lease",
-            E::CommitOutOfOrder(_) => "commit_out_of_order",
-            E::SegmentCorrupt(_) => "segment_corrupt",
-            E::SegmentFormat(_) => "segment_format",
-            E::GroupSidecarNotMaterialized(_) => "group_sidecar_not_materialized",
-        };
+        // One source of truth: the core error owns its stable public code.
+        let code = e.code();
         let details = match &e {
             E::CrossShard(reason) => Some(serde_json::json!({
                 "operation": "cross_shard",
@@ -1806,6 +1783,15 @@ impl From<nonodb_core::Error> for ApiError {
                 "group": group,
                 "reason": reason,
                 "alternatives": alternatives,
+            })),
+            E::CatalogBusy {
+                name,
+                catalog_version,
+                state,
+            } => Some(serde_json::json!({
+                "name": name,
+                "catalog_version": catalog_version,
+                "state": state,
             })),
             E::UnavailableShard {
                 shard,

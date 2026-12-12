@@ -20,7 +20,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
+MATRIX = ROOT / "nonodb-daemon" / "tests" / "fixtures" / "appendix-b-matrix.json"
 RAW = ROOT / "data" / "golden" / "harness-baseline.json"
 GOLDEN = ROOT / "data" / "golden" / "appendix-b-single.json"
 BUILD_COMMIT = "8bec0d2ef0a13677d8ad3508c29877ff5dacfa07"
@@ -48,7 +48,7 @@ def build() -> dict:
                 rows.append({
                     "id": ident, "kind": item.get("kind"), "section": item.get("section"),
                     "name": item.get("name"), "matrix_surface": item.get("surface"),
-                    "source_doc": "docs/appendix-b-matrix.json",
+                    "source_doc": "nonodb-daemon/tests/fixtures/appendix-b-matrix.json",
                     "single_verdict": "excluded",
                     "single_probe": "typed_sharded_guard_only_not_executed_on_single",
                     "case_definition_sha256": compact_hash(item),
@@ -67,7 +67,7 @@ def build() -> dict:
             "section": item.get("section"),
             "name": item.get("name"),
             "matrix_surface": item.get("surface"),
-            "source_doc": "docs/appendix-b-matrix.json",
+            "source_doc": "nonodb-daemon/tests/fixtures/appendix-b-matrix.json",
             "single_verdict": verdict,
             "single_probe": probe,
             "case_definition_sha256": compact_hash(item),
@@ -86,7 +86,7 @@ def build() -> dict:
         "capture_raw": "data/golden/harness-baseline.json",
         "capture_raw_sha256": sha(RAW),
         "correction": "The first freeze mapped every harness pass to a single-store pass; the 123 typed-sharded-guard rows are not single-store executions and are now excluded. The pre-correction copy is data/golden/appendix-b-single.pre-correction.json.",
-        "matrix": "docs/appendix-b-matrix.json",
+        "matrix": "nonodb-daemon/tests/fixtures/appendix-b-matrix.json",
         "matrix_sha256": sha(MATRIX),
         "rows": 500,
         "single_shape": {"collections": ["single", "sharded"], "single_documents": 500, "sharded_shards": 3},

@@ -2352,6 +2352,99 @@ function ReplicationPage({ connection }: { connection: Connection }) {
           </p>
         )}
       </section>
+      {status?.sharded?.enabled && (
+        <section className="panel">
+          <div className="panel-title">
+            <h3>Sharded replication</h3>
+            <span className={`badge ${status.sharded.degraded ? 'danger-badge' : ''}`}>
+              {status.sharded.degraded
+                ? `degraded · ${status.sharded.missing_shards} missing`
+                : status.sharded.caught_up
+                  ? 'caught up'
+                  : `lag ${status.sharded.max_lag}`}
+            </span>
+          </div>
+          <div className="stat-grid">
+            <RepStat
+              label="Sharded collections"
+              value={status.sharded.collections.length}
+              help="Logical collections replicated through per-shard logs."
+            />
+            <RepStat
+              label="Max shard lag"
+              value={status.sharded.max_lag.toLocaleString()}
+              help="Largest per-shard replication gap. A single lagging shard is never hidden by the sum."
+              danger={status.sharded.max_lag > 0}
+            />
+            <RepStat
+              label="Missing shards"
+              value={status.sharded.missing_shards}
+              help="Catalog shards with no replica environment. Missing shards are degraded, never silently treated as caught up."
+              danger={status.sharded.missing_shards > 0}
+            />
+            <RepStat
+              label="Catalog version"
+              value={status.catalog_version ?? 0}
+              help="Highest replicated shard catalog version."
+            />
+            <RepStat
+              label="Routing epoch"
+              value={status.routing_epoch ?? 0}
+              help="Routing map generation replicated with the catalog."
+            />
+          </div>
+          {status.sharded.collections.map((collection) => (
+            <div key={`${collection.database}/${collection.collection}`} className="shard-panel">
+              <div className="panel-title">
+                <h4>{collection.collection}</h4>
+                <span className={`badge ${collection.degraded ? 'danger-badge' : ''}`}>
+                  {collection.shard_count} shards · catalog v{collection.catalog_version} · epoch {collection.routing_epoch}
+                </span>
+              </div>
+              {collection.indexes.length > 0 && (
+                <p className="field-hint">
+                  Indexes:{' '}
+                  {collection.indexes
+                    .map((index) => `${index.name}${index.unique ? ' (unique/shard)' : ''} ${index.shards_present}/${index.shard_total}`)
+                    .join(', ')}
+                </p>
+              )}
+              <table className="metric-table shard-table">
+                <thead>
+                  <tr>
+                    <th>Shard</th>
+                    <th>State</th>
+                    <th>Epoch</th>
+                    <th>Head</th>
+                    <th>Applied</th>
+                    <th>Lag</th>
+                    <th>Indexes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {collection.shards.map((shard) => (
+                    <tr key={shard.relative}>
+                      <td className="mono">{shard.shard}</td>
+                      <td>
+                        {!shard.replica_present
+                          ? 'missing'
+                          : shard.state === 'active'
+                            ? 'active'
+                            : shard.state}
+                      </td>
+                      <td>{shard.routing_epoch}</td>
+                      <td>{shard.head.toLocaleString()}</td>
+                      <td>{shard.applied.toLocaleString()}</td>
+                      <td className={shard.lag > 0 ? 'danger-text' : ''}>{shard.lag.toLocaleString()}</td>
+                      <td>{shard.index_count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </section>
+      )}
       {status?.role === 'primary' && (
         <section className="panel">
           <div className="panel-title">

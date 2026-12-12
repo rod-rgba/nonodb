@@ -464,6 +464,7 @@ mod tests {
         let app = principal(&["write:orders"]);
         let ok = Request::WriteBatch {
             durability: None,
+            request_id: None,
             ops: vec![WriteOp::Insert {
                 coll: "orders".into(),
                 doc: json!({"x": 1}),
@@ -472,6 +473,7 @@ mod tests {
         assert!(authorize_request(&app, &ok, "default").is_ok());
         let mixed = Request::WriteBatch {
             durability: None,
+            request_id: None,
             ops: vec![
                 WriteOp::Insert {
                     coll: "orders".into(),

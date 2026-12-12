@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "data" / "appendix-b"
-MATRIX = json.loads((ROOT / "docs" / "appendix-b-matrix.json").read_text())
+MATRIX = json.loads((ROOT / "nonodb-daemon" / "tests" / "fixtures" / "appendix-b-matrix.json").read_text())
 FUNCTIONAL = json.loads((BASE / "functional-results-1m.json").read_text())["results"]
 OUT = BASE / "acceptance-results.json"
 GATE_COMPARISON = BASE / "gate-original-baseline-comparison.json"

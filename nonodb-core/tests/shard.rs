@@ -1,6 +1,8 @@
 use std::sync::{Mutex, MutexGuard};
 
-use nonodb_core::shard::{ShardKey, ShardOptions, ShardedCollection};
+use nonodb_core::shard::{
+    add_shard, resume_reshard, rollback_reshard, ShardKey, ShardOptions, ShardedCollection,
+};
 use nonodb_core::{CollectionProfile, Error, FindQuery, IndexSpec, Store};
 use serde_json::{json, Value};
 
@@ -1562,10 +1564,30 @@ fn sharded_insert_many_partial_failure_can_be_retried() {
         .collect();
     batch.push(doc("partial-03", 99));
     let error = docs.insert_many(&batch).unwrap_err();
-    assert!(
-        matches!(&error, Error::DuplicateKey(id) if id == "partial-03"),
-        "{error}"
-    );
+    match &error {
+        Error::PartialCommit {
+            committed_shards,
+            failed_shards,
+            retry_safe,
+            ..
+        } => {
+            assert!(
+                !committed_shards.is_empty(),
+                "partial commit must name committed shards"
+            );
+            assert!(
+                failed_shards
+                    .iter()
+                    .any(|failure| failure.code == "duplicate_key"),
+                "duplicate shard must be reported: {failed_shards:?}"
+            );
+            assert!(
+                !retry_safe,
+                "a write without a request_id is not retry-safe"
+            );
+        }
+        other => panic!("expected a typed partial commit, got {other}"),
+    }
     let after_failure = docs.count(&json!({})).unwrap();
     assert!(
         after_failure > 0,
@@ -2253,4 +2275,245 @@ fn sharded_sql_explain_uses_the_execution_planner_for_targeted_ids() {
     assert_eq!(plan["estimates"]["documents"], 1);
     assert_eq!(plan["estimates"]["basis"], "requested_ids");
     assert_eq!(prepared.execute_sharded(&docs, &[]).unwrap().len(), 1);
+}
+
+fn test_hash(value: &str) -> u64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for byte in value.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn all_ids(collection: &ShardedCollection) -> std::collections::BTreeSet<String> {
+    collection
+        .find(&FindQuery::default())
+        .unwrap()
+        .into_iter()
+        .map(|doc| doc["_id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn sharded_add_shard_moves_only_the_new_route_and_loses_nothing() {
+    let _guard = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let ids: Vec<String> = (0..320)
+        .map(|index| format!("reshard-{index:03}"))
+        .collect();
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+        for (index, id) in ids.iter().enumerate() {
+            docs.insert_one(doc(id, index as i64)).unwrap();
+        }
+        assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+    }
+
+    // Adding the fourth shard uses the new `hash % 4 == 3` boundary only.
+    let expected: std::collections::BTreeSet<String> = ids
+        .iter()
+        .filter(|id| test_hash(id) % 4 == 3)
+        .cloned()
+        .collect();
+    assert!(expected.len() > 20, "test needs a meaningful moved subset");
+
+    let report = add_shard(root.path(), "docs").unwrap();
+    assert_eq!(report.shards_before, 3);
+    assert_eq!(report.shards_after, 4);
+    assert_eq!(report.moved_documents, expected.len() as u64);
+    assert_eq!(report.state, "active");
+    assert_eq!(report.phase, "complete");
+
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    assert_eq!(docs.shard_count(), 4);
+    assert_eq!(docs.catalog().routing_epoch, report.routing_epoch_after);
+    assert_eq!(docs.catalog().routing_steps.len(), 1);
+    assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+    let found = all_ids(&docs);
+    assert_eq!(found.len(), ids.len());
+    for id in &ids {
+        let routed = docs.route_shard(id);
+        let expected_route = if expected.contains(id) {
+            3
+        } else {
+            (test_hash(id) % 3) as usize
+        };
+        assert_eq!(routed, expected_route, "unexpected route for {id}");
+        assert!(docs.find_by_key(id).unwrap().is_some(), "lost {id}");
+    }
+    let moved_on_disk: std::collections::BTreeSet<String> = docs
+        .collection(3)
+        .unwrap()
+        .find(&FindQuery::default())
+        .unwrap()
+        .into_iter()
+        .map(|doc| doc["_id"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(moved_on_disk, expected);
+}
+
+#[test]
+fn sharded_add_shard_handles_boundary_ids_exactly() {
+    let _guard = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    // Boundary ids on both sides of the new 3-way modulo boundary.
+    let mut by_class = std::collections::BTreeMap::<u64, Vec<String>>::new();
+    let mut index = 0usize;
+    while by_class.values().map(Vec::len).sum::<usize>() < 32 {
+        let id = format!("boundary-{index:04}");
+        by_class.entry(test_hash(&id) % 3).or_default().push(id);
+        index += 1;
+    }
+    let ids: Vec<String> = by_class.values().flatten().cloned().collect();
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", options(2)).unwrap();
+        for (row, id) in ids.iter().enumerate() {
+            docs.insert_one(doc(id, row as i64)).unwrap();
+        }
+    }
+    let report = add_shard(root.path(), "docs").unwrap();
+    assert_eq!(
+        report.moved_documents,
+        by_class.get(&2).unwrap().len() as u64
+    );
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+    for (class, class_ids) in by_class {
+        for id in class_ids {
+            let routed = docs.route_shard(&id);
+            if class == 2 {
+                assert_eq!(routed, 2, "boundary id {id} must move to the new shard");
+            } else {
+                assert_eq!(
+                    routed,
+                    (test_hash(&id) % 2) as usize,
+                    "boundary id {id} moved unexpectedly"
+                );
+            }
+            assert!(docs.find_by_key(&id).unwrap().is_some());
+        }
+    }
+}
+
+#[test]
+fn sharded_add_shard_resumes_after_copy_and_delete_interruptions() {
+    let _guard = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let ids: Vec<String> = (0..180).map(|index| format!("resume-{index:03}")).collect();
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", options(2)).unwrap();
+        for (index, id) in ids.iter().enumerate() {
+            docs.insert_one(doc(id, index as i64)).unwrap();
+        }
+    }
+    let expected = ids.iter().filter(|id| test_hash(id) % 3 == 2).count() as u64;
+
+    std::env::set_var("NONODB_RESHARD_STOP_PHASE", "copying");
+    let interrupted = add_shard(root.path(), "docs").unwrap_err();
+    std::env::remove_var("NONODB_RESHARD_STOP_PHASE");
+    assert!(interrupted.to_string().contains("injected"));
+    let busy = ShardedCollection::open(root.path(), "docs").unwrap_err();
+    assert_eq!(busy.code(), "catalog_busy");
+    let report = resume_reshard(root.path(), "docs").unwrap();
+    assert!(report.resumed);
+    assert_eq!(report.moved_documents, expected);
+    assert_eq!(report.shards_after, 3);
+
+    // Now interrupt after the deleting phase, before the publish point.
+    std::env::set_var("NONODB_RESHARD_STOP_PHASE", "deleting");
+    let interrupted = add_shard(root.path(), "docs").unwrap_err();
+    std::env::remove_var("NONODB_RESHARD_STOP_PHASE");
+    assert!(interrupted.to_string().contains("injected"));
+    let report = resume_reshard(root.path(), "docs").unwrap();
+    assert!(report.resumed);
+    assert_eq!(report.shards_after, 4);
+
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+    assert_eq!(all_ids(&docs).len(), ids.len());
+    for id in &ids {
+        assert!(docs.find_by_key(id).unwrap().is_some(), "lost {id}");
+    }
+}
+
+#[test]
+fn sharded_add_shard_rolls_back_to_the_previous_topology() {
+    let _guard = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let ids: Vec<String> = (0..150)
+        .map(|index| format!("rollback-{index:03}"))
+        .collect();
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+        for (index, id) in ids.iter().enumerate() {
+            docs.insert_one(doc(id, index as i64)).unwrap();
+        }
+    }
+    let added = add_shard(root.path(), "docs").unwrap();
+    assert_eq!(added.shards_after, 4);
+    {
+        let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+        assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+        assert!(docs.collection(3).unwrap().count(&json!({})).unwrap() > 0);
+    }
+    let rolled = rollback_reshard(root.path(), "docs").unwrap();
+    assert_eq!(rolled.shards_before, 4);
+    assert_eq!(rolled.shards_after, 3);
+    assert_eq!(rolled.routing_epoch_after, added.routing_epoch_before);
+    assert_eq!(rolled.moved_documents, added.moved_documents);
+
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    assert_eq!(docs.shard_count(), 3);
+    assert_eq!(docs.catalog().routing_steps, Vec::new());
+    assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+    assert_eq!(all_ids(&docs).len(), ids.len());
+    for id in &ids {
+        assert_eq!(docs.route_shard(id), (test_hash(id) % 3) as usize);
+        assert!(docs.find_by_key(id).unwrap().is_some(), "lost {id}");
+    }
+}
+
+#[test]
+fn sharded_rollback_finishes_an_interrupted_copy() {
+    let _guard = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let ids: Vec<String> = (0..90).map(|index| format!("abort-{index:03}")).collect();
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", options(2)).unwrap();
+        for (index, id) in ids.iter().enumerate() {
+            docs.insert_one(doc(id, index as i64)).unwrap();
+        }
+    }
+    std::env::set_var("NONODB_RESHARD_STOP_PHASE", "copying");
+    let interrupted = add_shard(root.path(), "docs").unwrap_err();
+    std::env::remove_var("NONODB_RESHARD_STOP_PHASE");
+    assert!(interrupted.to_string().contains("injected"));
+    let rolled = rollback_reshard(root.path(), "docs").unwrap();
+    assert_eq!(rolled.operation, "rollback");
+    assert_eq!(rolled.shards_after, 2);
+
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    assert_eq!(docs.shard_count(), 2);
+    assert_eq!(docs.count(&json!({})).unwrap(), ids.len());
+    for id in &ids {
+        assert!(docs.find_by_key(id).unwrap().is_some(), "lost {id}");
+    }
+}
+
+#[test]
+fn sharded_add_shard_rejects_suffix_routing_with_a_typed_error() {
+    let _guard = env_lock();
+    let root = tempfile::tempdir().unwrap();
+    let mut shard_options = options(2);
+    shard_options.key = ShardKey::Suffix;
+    {
+        let docs = ShardedCollection::create(root.path(), "docs", shard_options).unwrap();
+        docs.insert_one(doc("suffix-s0", 1)).unwrap();
+    }
+    let error = add_shard(root.path(), "docs").unwrap_err();
+    assert_eq!(error.code(), "unsupported_operation");
+    let docs = ShardedCollection::open(root.path(), "docs").unwrap();
+    assert_eq!(docs.shard_count(), 2);
+    assert!(docs.find_by_key("suffix-s0").unwrap().is_some());
 }

@@ -5,10 +5,12 @@
 //! module deliberately exposes sharding in the type so callers can see when a
 //! query becomes scatter-gather.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use fs2::FileExt;
 
@@ -17,7 +19,7 @@ use serde_json::{json, Map, Value};
 
 use crate::columnar::Settings as ColumnarSettings;
 use crate::cypher::CypherOptions;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, ShardFailure};
 use crate::graph::{
     AllShortestPathsOptions, GraphAlgorithmOptions, GraphDef, GraphMatchOptions, HybridOptions,
     NeighborsOptions, ShortestPathOptions, TraverseOptions,
@@ -46,8 +48,26 @@ const SHARD_DIR_PREFIX: &str = "shard-";
 /// Resume marker for a restarted sharded reindex.
 const REINDEX_PROGRESS_FILE: &str = "reindex-progress.json";
 const REINDEX_PROGRESS_SCHEMA: u32 = 1;
+/// Per-shard idempotency ledger. Records live in the same LMDB transaction as
+/// the documents they describe, so a committed shard write always has a
+/// committed replay record and a rolled-back write always leaves no record.
+const SHARD_OPS_DB: &str = "shard_ops";
+const SHARD_OP_SCHEMA: u32 = 1;
+const DEFAULT_SHARD_OP_TTL_SECS: u64 = 86_400;
+
+#[derive(Debug, Serialize, Deserialize)]
+struct ShardOpRecord {
+    schema: u32,
+    fingerprint: u64,
+    ids: Vec<String>,
+    created_ms: u64,
+}
 
 /// Per-shard reindex checkpoint, persisted after each completed shard.
+///
+/// `catalog_version` is the catalog identity the pass started on. Index
+/// definitions live in the catalog, so a marker written for a different
+/// version describes a different index set and must not be resumed silently.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct ShardReindexProgress {
     schema: u32,
@@ -55,6 +75,9 @@ struct ShardReindexProgress {
     completed: Vec<usize>,
     per_shard: Vec<Value>,
     reindexed: usize,
+    /// Absent on markers written before catalog identity was recorded.
+    #[serde(default)]
+    catalog_version: Option<u64>,
 }
 
 /// Test-only failpoint: stop a sharded reindex after N completed shards.
@@ -72,6 +95,220 @@ fn reindex_stop_after() -> Option<usize> {
     {
         None
     }
+}
+
+/// Test-only failpoint: make exactly one shard's reindex return a real error.
+fn reindex_fail_shard() -> Option<usize> {
+    #[cfg(debug_assertions)]
+    {
+        if let Ok(value) = std::env::var("NONODB_SHARD_REINDEX_FAIL_SHARD") {
+            if let Ok(shard) = value.parse::<usize>() {
+                return Some(shard);
+            }
+        }
+        None
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        None
+    }
+}
+
+/// Test-only failpoint: make one shard of one index fan-out operation fail.
+///
+/// `NONODB_SHARD_INDEX_FAIL_SHARD` selects the shard. The optional
+/// `NONODB_SHARD_INDEX_FAIL_OP` narrows the failure to one operation name so a
+/// test can drop an index while ordinary reads keep working.
+fn index_failpoint(operation: &str) -> Option<usize> {
+    #[cfg(debug_assertions)]
+    {
+        let shard = std::env::var("NONODB_SHARD_INDEX_FAIL_SHARD")
+            .ok()?
+            .parse::<usize>()
+            .ok()?;
+        if let Ok(filter) = std::env::var("NONODB_SHARD_INDEX_FAIL_OP") {
+            if filter != operation {
+                return None;
+            }
+        }
+        Some(shard)
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = operation;
+        None
+    }
+}
+
+/// Test-only failpoint: make one shard of one maintenance fan-out fail.
+///
+/// `NONODB_SHARD_MAINTENANCE_FAIL` uses the form `<operation>:<shard>`, for
+/// example `ttl_sweep:1` or `compact:0`. It is only honoured in debug builds.
+fn shard_maintenance_failpoint(operation: &str, shard: usize) -> Option<Error> {
+    #[cfg(debug_assertions)]
+    {
+        let selected = std::env::var("NONODB_SHARD_MAINTENANCE_FAIL").ok()?;
+        let (wanted, index) = selected.split_once(':')?;
+        if wanted != operation || index.parse::<usize>().ok()? != shard {
+            return None;
+        }
+        Some(Error::Query(format!(
+            "injected {operation} failure on shard {shard} (test failpoint)"
+        )))
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = (operation, shard);
+        None
+    }
+}
+
+fn shard_partial_failure(operation: &str, failures: &[String]) -> Error {
+    Error::ShardedUnsupported {
+        operation: operation.to_string(),
+        reason: format!("partial failure on {}", failures.join("; ")),
+    }
+}
+
+fn index_injected_failure(operation: &str, shard: usize) -> Option<Error> {
+    (index_failpoint(operation) == Some(shard)).then(|| {
+        Error::Query(format!(
+            "injected {operation} failure on shard {shard} (test failpoint)"
+        ))
+    })
+}
+
+/// Test-only failpoint for the two partial-commit phases of a shard batch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShardWriteFailure {
+    BeforeCommit,
+    AfterCommit,
+}
+
+fn shard_write_failpoint(shard: usize) -> Option<ShardWriteFailure> {
+    #[cfg(debug_assertions)]
+    {
+        let selected = std::env::var("NONODB_SHARD_WRITE_FAIL_SHARD")
+            .ok()?
+            .parse::<usize>()
+            .ok()?;
+        if selected != shard {
+            return None;
+        }
+        match std::env::var("NONODB_SHARD_WRITE_FAIL_PHASE")
+            .ok()
+            .as_deref()
+        {
+            Some("after_commit") => Some(ShardWriteFailure::AfterCommit),
+            _ => Some(ShardWriteFailure::BeforeCommit),
+        }
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        let _ = shard;
+        None
+    }
+}
+
+fn shard_op_ttl_ms() -> u64 {
+    std::env::var("NONODB_SHARD_OP_TTL_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(DEFAULT_SHARD_OP_TTL_SECS)
+        .saturating_mul(1_000)
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn validate_request_id(request_id: &str) -> Result<()> {
+    if request_id.is_empty() {
+        return Err(Error::Query("`request_id` must not be empty".into()));
+    }
+    if request_id.len() > 128 {
+        return Err(Error::Query(
+            "`request_id` must be at most 128 bytes".into(),
+        ));
+    }
+    if !request_id
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
+    {
+        return Err(Error::Query(
+            "`request_id` may only contain ASCII letters, digits, `-`, `_`, `.`, and `:`".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn shard_op_key(collection: &str, catalog_version: u64, request_id: &str, shard: usize) -> Vec<u8> {
+    format!(
+        "{SHARD_OP_SCHEMA}\0{collection}\0{catalog_version}\0{request_id}\0{shard}\0insert_many"
+    )
+    .into_bytes()
+}
+
+fn shard_batch_fingerprint(rows: &[Value]) -> u64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for row in rows {
+        let Ok(bytes) = serde_json::to_vec(row) else {
+            continue;
+        };
+        for byte in bytes {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn deterministic_insert_id(request_id: &str, index: usize) -> String {
+    let mut hash = stable_hash(request_id);
+    hash ^= index as u64;
+    hash = hash.wrapping_mul(0x100000001b3);
+    format!("{hash:016x}-{index:08x}")
+}
+
+fn read_shard_op(
+    db: &crate::heed::Database<crate::heed::types::Bytes, crate::heed::types::Bytes>,
+    wtxn: &crate::heed::RwTxn<'_>,
+    key: &[u8],
+) -> Result<Option<ShardOpRecord>> {
+    let Some(raw) = db.get(wtxn, key)? else {
+        return Ok(None);
+    };
+    let record: ShardOpRecord = serde_json::from_slice(raw)?;
+    if record.schema != SHARD_OP_SCHEMA {
+        return Ok(None);
+    }
+    if now_ms().saturating_sub(record.created_ms) > shard_op_ttl_ms() {
+        return Ok(None);
+    }
+    Ok(Some(record))
+}
+
+fn has_search_index(
+    collection: &crate::Collection<'_>,
+    kind: SearchKind,
+    name: &str,
+) -> Result<bool> {
+    Ok(match kind {
+        SearchKind::Text => collection
+            .list_text_indexes()?
+            .iter()
+            .any(|item| item == name),
+        SearchKind::Fuzzy => collection
+            .list_fuzzy_indexes()?
+            .iter()
+            .any(|item| item == name),
+    })
 }
 
 /// How a document `_id` maps to a physical shard.
@@ -230,6 +467,74 @@ impl ShardHealth {
     }
 }
 
+/// Result of comparing a catalog with the shard directories on disk.
+///
+/// `missing_shards` and `failed_shards` are recorded shards that cannot be
+/// used. `extra_shards` are `shard-*` directories below the collection root
+/// that no catalog entry references; they are never silently deleted because
+/// they may hold the only copy of an interrupted publish.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ShardLayoutReport {
+    pub name: String,
+    pub catalog_version: u64,
+    pub shards_recorded: usize,
+    pub shards_present: usize,
+    pub missing_shards: Vec<usize>,
+    pub failed_shards: Vec<usize>,
+    pub extra_shards: Vec<String>,
+}
+
+impl ShardLayoutReport {
+    pub fn is_clean(&self) -> bool {
+        self.missing_shards.is_empty()
+            && self.failed_shards.is_empty()
+            && self.extra_shards.is_empty()
+    }
+
+    pub fn to_value(&self) -> Value {
+        json!({
+            "name": self.name,
+            "catalog_version": self.catalog_version,
+            "shards_recorded": self.shards_recorded,
+            "shards_present": self.shards_present,
+            "missing_shards": self.missing_shards,
+            "failed_shards": self.failed_shards,
+            "extra_shards": self.extra_shards,
+            "clean": self.is_clean(),
+        })
+    }
+}
+
+/// Outcome of an offline catalog/disk repair pass.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ShardRepairReport {
+    pub name: String,
+    pub catalog_version_before: u64,
+    pub catalog_version_after: u64,
+    pub shards_recorded: usize,
+    pub shards_present: usize,
+    pub removed_temp_files: usize,
+    pub cleared_repair_required: bool,
+    pub activated_building: bool,
+    pub repaired: bool,
+}
+
+impl ShardRepairReport {
+    pub fn to_value(&self) -> Value {
+        json!({
+            "name": self.name,
+            "catalog_version_before": self.catalog_version_before,
+            "catalog_version_after": self.catalog_version_after,
+            "shards_recorded": self.shards_recorded,
+            "shards_present": self.shards_present,
+            "removed_temp_files": self.removed_temp_files,
+            "cleared_repair_required": self.cleared_repair_required,
+            "activated_building": self.activated_building,
+            "repaired": self.repaired,
+        })
+    }
+}
+
 /// Options for creating a logical sharded collection.
 #[derive(Debug, Clone)]
 pub struct ShardOptions {
@@ -270,6 +575,75 @@ fn default_map_size() -> usize {
     ShardOptions::default().map_size
 }
 
+/// One immutable routing step added by a completed reshard.
+///
+/// Routing is evaluated from the newest step to the oldest: a document belongs
+/// to `shard` when its hash is congruent to `shard` modulo `shard_count`.
+/// Appending a step therefore moves documents **only onto the new shard**;
+/// every other document keeps its previous physical shard. Legacy catalogs
+/// have no steps and keep the historical `hash % shard_count` routing.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RoutingStep {
+    pub shard_count: usize,
+    pub shard: usize,
+}
+
+/// Durable phase of an interrupted add-shard/rollback operation.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ReshardPhase {
+    /// Copy documents that route to the new shard. Source copies stay intact.
+    Copying,
+    /// Delete the source copies after every moved document was verified.
+    Deleting,
+    /// Copy documents from the added shard back to the previous topology.
+    RollingBack,
+}
+
+impl ReshardPhase {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Copying => "copying",
+            Self::Deleting => "deleting",
+            Self::RollingBack => "rolling_back",
+        }
+    }
+}
+
+/// Journal for one in-flight reshard. It lives in `catalog.json`, so every
+/// progress step is durable and a restart can resume from the recorded phase.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ShardMigration {
+    pub operation: String,
+    pub previous_shards: usize,
+    pub previous_routing_epoch: u64,
+    pub added: ShardEntry,
+    pub phase: ReshardPhase,
+    #[serde(default)]
+    pub copy_done: Vec<usize>,
+    #[serde(default)]
+    pub delete_done: Vec<usize>,
+    #[serde(default)]
+    pub moved_documents: u64,
+    #[serde(default)]
+    pub started_ms: u64,
+}
+
+impl ShardMigration {
+    pub fn phase_label(&self) -> &'static str {
+        self.phase.label()
+    }
+}
+
+/// The last completed add-shard operation, retained so it can be rolled back.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ReshardRecord {
+    pub added_shard: ShardEntry,
+    pub previous_shards: usize,
+    pub previous_routing_epoch: u64,
+    pub completed_version: u64,
+}
+
 /// Versioned on-disk catalog of a logical sharded collection.
 ///
 /// Schema 2 adds lifecycle state, a routing epoch, relative shard paths and
@@ -299,6 +673,18 @@ pub struct ShardCatalog {
     /// a new epoch, so old routing decisions remain interpretable.
     #[serde(default = "default_routing_epoch")]
     pub routing_epoch: u64,
+    /// Immutable routing steps appended by completed add-shard operations.
+    /// Empty means the legacy modulo routing of the initial shard count.
+    #[serde(default)]
+    pub routing_steps: Vec<RoutingStep>,
+    /// In-flight reshard journal. While present the collection is in
+    /// `building` and data operations fail with `catalog_busy` instead of
+    /// reading a half-moved document set.
+    #[serde(default)]
+    pub migration: Option<ShardMigration>,
+    /// Last completed add-shard, retained as the rollback target.
+    #[serde(default)]
+    pub last_reshard: Option<ReshardRecord>,
     #[serde(default)]
     pub state: CatalogState,
     /// Logical TTL retention; shards must converge to it (contract §2.2 TTL).
@@ -386,6 +772,7 @@ impl CatalogInfo {
             "shard_count": self.shard_count,
             "shard_key": self.shard_key.as_str(),
             "catalog_version": self.catalog_version,
+            "routing_epoch": self.routing_epoch,
             "ttl_seconds": self.ttl_seconds,
             "ttl_field": self.ttl_field,
             "ttl_purge_history": self.ttl_purge_history,
@@ -433,6 +820,7 @@ impl ShardCatalog {
         info.insert("shard_count".into(), json!(self.shard_count()));
         info.insert("shard_key".into(), json!(self.key));
         info.insert("catalog_version".into(), json!(self.version));
+        info.insert("routing_epoch".into(), json!(self.routing_epoch));
         info.insert("state".into(), json!(self.state.as_str()));
         info.insert("health".into(), self.normalized_health().to_value());
         info.insert("ttl_seconds".into(), json!(self.ttl_seconds));
@@ -463,6 +851,54 @@ impl ShardCatalog {
     pub fn next_version(&mut self) -> u64 {
         self.version = self.version.saturating_add(1).max(1);
         self.version
+    }
+
+    /// Shard count used by the oldest (pre-reshard) modulo routing.
+    pub fn base_shard_count(&self) -> usize {
+        self.routing_steps
+            .first()
+            .map(|step| step.shard_count.saturating_sub(1))
+            .unwrap_or(self.shards.len())
+            .max(1)
+    }
+
+    /// Hash routing for this catalog. `steps` may include a prospective step
+    /// during migration; pass an empty slice to ignore them.
+    pub fn route_hash_with(&self, id: &str, steps: &[RoutingStep]) -> usize {
+        let hash = stable_hash(id);
+        for step in steps.iter().rev() {
+            if step.shard_count == 0 || step.shard >= step.shard_count {
+                continue;
+            }
+            if hash % step.shard_count as u64 == step.shard as u64 {
+                return step.shard;
+            }
+        }
+        (hash % self.base_shard_count() as u64) as usize
+    }
+
+    /// Current hash routing.
+    pub fn route_hash(&self, id: &str) -> usize {
+        self.route_hash_with(id, &self.routing_steps)
+    }
+
+    /// Returns `catalog_busy` while a reshard journal is present.
+    pub fn ensure_writable_topology(&self) -> Result<()> {
+        if let Some(migration) = &self.migration {
+            return Err(Error::CatalogBusy {
+                name: self.name.clone(),
+                catalog_version: self.version,
+                state: migration.phase_label().to_string(),
+            });
+        }
+        if self.state != CatalogState::Active {
+            return Err(Error::CatalogBusy {
+                name: self.name.clone(),
+                catalog_version: self.version,
+                state: self.state.as_str().to_string(),
+            });
+        }
+        Ok(())
     }
 
     /// Absolute shard directory, resolving relative paths against the
@@ -583,7 +1019,69 @@ impl ShardCatalog {
                 self.version
             )));
         }
+        if let Some(last) = self.routing_steps.last() {
+            if last.shard_count != self.shards.len() || last.shard + 1 != self.shards.len() {
+                return Err(Error::Query(format!(
+                    "sharded collection `{}` has an inconsistent routing topology: {} shards but last routing step targets {} of {} (catalog version {})",
+                    self.name,
+                    self.shards.len(),
+                    last.shard,
+                    last.shard_count,
+                    self.version
+                )));
+            }
+        }
         Ok(())
+    }
+
+    /// Compares the recorded shard set with the `shard-*` directories on disk.
+    /// Metadata only: no shard environment is opened and nothing is deleted.
+    pub fn layout(&self, root: &Path) -> ShardLayoutReport {
+        let collection_root = root.join(&self.name);
+        let mut missing = Vec::new();
+        let mut failed = Vec::new();
+        let mut present = 0usize;
+        let mut referenced = BTreeMap::<PathBuf, usize>::new();
+        for shard in &self.shards {
+            let path = self.shard_path(root, shard);
+            let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            referenced.insert(key, shard.id);
+            if shard.state == ShardState::Failed {
+                failed.push(shard.id);
+            } else if self.shard_present(root, shard) {
+                present += 1;
+            } else {
+                missing.push(shard.id);
+            }
+        }
+        let mut extra = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&collection_root) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if !name.starts_with(SHARD_DIR_PREFIX) {
+                    continue;
+                }
+                if !entry.file_type().is_ok_and(|ty| ty.is_dir()) {
+                    continue;
+                }
+                let path = entry.path();
+                let key = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+                if !referenced.contains_key(&key) {
+                    extra.push(name.into_owned());
+                }
+            }
+        }
+        extra.sort();
+        ShardLayoutReport {
+            name: self.name.clone(),
+            catalog_version: self.version,
+            shards_recorded: self.shards.len(),
+            shards_present: present,
+            missing_shards: missing,
+            failed_shards: failed,
+            extra_shards: extra,
+        }
     }
 
     /// Metadata-only description; never opens a shard environment.
@@ -662,6 +1160,21 @@ impl Drop for CatalogLock {
 pub static INDEX_STATUS_FALLBACK_CALLS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
+/// Documents buffered by the measured full-input sharded aggregation fallback.
+/// Tests reset and read this to prove that streaming stages never materialize
+/// the whole logical collection.
+pub static SHARDED_AGG_MATERIALIZED_DOCS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+/// Number of pipelines that could not use a bounded streaming plan and fell
+/// back to `aggregate_global`.
+pub static SHARDED_AGG_GLOBAL_FALLBACKS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+/// Documents pulled through a bounded sharded streaming cursor.
+pub static SHARDED_AGG_STREAMED_DOCS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
 /// A logical collection backed by independent columnar shards.
 pub struct ShardedCollection {
     /// Directory that owns the logical collection (the database root). Shard
@@ -677,6 +1190,9 @@ pub struct ShardedCollection {
     /// Optional per-shard replication capture.  When present, every document
     /// write appends its change to the same shard LMDB transaction.
     replication: Option<ShardReplicationConfig>,
+    /// Per-shard request counters shared by every handle opened for this
+    /// logical collection inside this process.
+    metrics: Arc<ShardMetrics>,
     _lock: Option<CatalogLock>,
 }
 
@@ -733,6 +1249,118 @@ pub struct ShardedStats {
     pub id_bytes: u64,
     pub open_bytes: u64,
     pub sealed_bytes: u64,
+}
+
+/// One shard's contribution to a TTL sweep.
+#[derive(Debug, Clone, Serialize)]
+pub struct TtlSweepShard {
+    pub id: usize,
+    pub due: usize,
+    pub expired: usize,
+}
+
+/// Result of one per-shard TTL sweep pass.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct TtlSweepReport {
+    pub due: usize,
+    pub expired: usize,
+    pub shards: Vec<TtlSweepShard>,
+}
+
+/// Process-local, per-shard request counters for one logical collection.
+///
+/// Counters are keyed by the physical shard id, never by a process-global
+/// operation name, so two logical collections cannot collide in a dashboard.
+/// The map is intentionally small (one entry per shard plus an overflow guard)
+/// and is reset when the daemon restarts, matching the rest of `/metrics`.
+#[derive(Debug, Default)]
+pub struct ShardMetrics {
+    slow_threshold_ms: u64,
+    counters: Mutex<BTreeMap<usize, ShardMetricCounters>>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ShardMetricCounters {
+    requests: u64,
+    errors: u64,
+    slow: u64,
+    duration_ns: u64,
+    last_ns: u64,
+}
+
+impl ShardMetrics {
+    pub fn new(slow_threshold_ms: u64) -> Self {
+        Self {
+            slow_threshold_ms,
+            counters: Mutex::new(BTreeMap::new()),
+        }
+    }
+
+    fn record(&self, shard: usize, elapsed: std::time::Duration, ok: bool) {
+        let mut counters = self
+            .counters
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let entry = counters.entry(shard).or_default();
+        let ns = elapsed.as_nanos().min(u64::MAX as u128) as u64;
+        entry.requests = entry.requests.saturating_add(1);
+        entry.duration_ns = entry.duration_ns.saturating_add(ns);
+        entry.last_ns = ns;
+        if !ok {
+            entry.errors = entry.errors.saturating_add(1);
+        }
+        if ns >= self.slow_threshold_ms.saturating_mul(1_000_000) {
+            entry.slow = entry.slow.saturating_add(1);
+        }
+    }
+
+    /// Stable per-shard view for `/metrics` and `explain`.
+    pub fn snapshot(&self, shards: usize) -> Value {
+        let counters = self
+            .counters
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let series: Vec<Value> = (0..shards)
+            .map(|shard| {
+                let entry = counters.get(&shard).cloned().unwrap_or_default();
+                json!({
+                    "shard": shard,
+                    "requests_total": entry.requests,
+                    "errors_total": entry.errors,
+                    "slow_queries_total": entry.slow,
+                    "duration_ns_total": entry.duration_ns,
+                    "last_duration_ns": entry.last_ns,
+                })
+            })
+            .collect();
+        json!({
+            "slow_threshold_ms": self.slow_threshold_ms,
+            "shards": series,
+        })
+    }
+}
+
+/// One physical shard's storage and index metadata.
+///
+/// This is a metadata-only view: it reads cached columnar statistics and the
+/// catalog's recorded index lists, never document data.
+#[derive(Debug, Clone, Serialize)]
+pub struct ShardObservation {
+    pub shard: usize,
+    pub rows: u64,
+    pub buckets: u64,
+    pub data_bytes: u64,
+    pub id_bytes: u64,
+    pub open_bytes: u64,
+    pub sealed_bytes: u64,
+    pub indexes: Vec<String>,
+}
+
+fn shard_slow_threshold_ms() -> u64 {
+    std::env::var("NONODB_SHARD_SLOW_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or(100)
 }
 
 fn persistent_collections(stores: &[Store], name: &str) -> Result<Vec<crate::Collection<'static>>> {
@@ -1091,6 +1719,19 @@ impl crate::aggregate::AggregateHost for ShardedAggregateHost<'_> {
     }
 }
 
+fn merge_retain_report(
+    total: &mut crate::timeseries::RetainReport,
+    part: crate::timeseries::RetainReport,
+) {
+    total.dropped_buckets = total.dropped_buckets.saturating_add(part.dropped_buckets);
+    total.tombstoned_buckets = total
+        .tombstoned_buckets
+        .saturating_add(part.tombstoned_buckets);
+    total.dropped_rows = total.dropped_rows.saturating_add(part.dropped_rows);
+    total.remaining_rows = total.remaining_rows.saturating_add(part.remaining_rows);
+    total.reaped.extend(part.reaped);
+}
+
 impl ShardedCollection {
     /// Sets the per-shard replication capture identity.
     pub fn set_replication_context(&mut self, origin: impl Into<String>, epoch: u64) {
@@ -1195,6 +1836,9 @@ impl ShardedCollection {
             map_size: options.map_size,
             key: options.key,
             routing_epoch: 1,
+            routing_steps: Vec::new(),
+            migration: None,
+            last_reshard: None,
             state: CatalogState::Active,
             ttl_seconds: None,
             ttl_field: None,
@@ -1217,6 +1861,7 @@ impl ShardedCollection {
             collections,
             stores,
             replication: None,
+            metrics: Arc::new(ShardMetrics::new(shard_slow_threshold_ms())),
             _lock: Some(lock),
         })
     }
@@ -1273,6 +1918,9 @@ impl ShardedCollection {
             map_size: options.map_size,
             key: options.key,
             routing_epoch: 1,
+            routing_steps: Vec::new(),
+            migration: None,
+            last_reshard: None,
             state: CatalogState::Active,
             ttl_seconds: None,
             ttl_field: None,
@@ -1295,6 +1943,7 @@ impl ShardedCollection {
             collections,
             stores,
             replication: None,
+            metrics: Arc::new(ShardMetrics::new(shard_slow_threshold_ms())),
             _lock: Some(lock),
         })
     }
@@ -1330,6 +1979,17 @@ impl ShardedCollection {
         let root = database_root.join(name);
         let lock = CatalogLock::acquire(&root)?;
         let mut catalog = read_catalog(&root)?;
+        if catalog.migration.is_some() {
+            return Err(Error::CatalogBusy {
+                name: catalog.name.clone(),
+                catalog_version: catalog.version,
+                state: catalog
+                    .migration
+                    .as_ref()
+                    .map(|migration| migration.phase_label().to_string())
+                    .unwrap_or_else(|| "migration".into()),
+            });
+        }
         if catalog.normalize_paths(&database_root) {
             catalog.next_version();
             publish_catalog(&root, &mut catalog)?;
@@ -1364,6 +2024,7 @@ impl ShardedCollection {
             collections,
             stores,
             replication: None,
+            metrics: Arc::new(ShardMetrics::new(shard_slow_threshold_ms())),
             _lock: Some(lock),
         };
         // Legacy catalogs predate the per-shard index field. Migrate once,
@@ -1386,6 +2047,7 @@ impl ShardedCollection {
         let database_root = root.as_ref().to_path_buf();
         let root = database_root.join(name);
         let catalog = read_catalog(&root)?;
+        catalog.ensure_writable_topology()?;
         catalog.validate(&database_root)?;
         let mut stores = Vec::with_capacity(catalog.shards.len());
         for shard in &catalog.shards {
@@ -1407,6 +2069,7 @@ impl ShardedCollection {
             collections,
             stores,
             replication: None,
+            metrics: Arc::new(ShardMetrics::new(shard_slow_threshold_ms())),
             _lock: None,
         })
     }
@@ -1417,6 +2080,7 @@ impl ShardedCollection {
         let database_root = root.as_ref().to_path_buf();
         let root = database_root.join(name);
         let catalog = read_catalog(&root)?;
+        catalog.ensure_writable_topology()?;
         catalog.validate(&database_root)?;
         let mut stores = Vec::with_capacity(catalog.shards.len());
         for shard in &catalog.shards {
@@ -1438,6 +2102,7 @@ impl ShardedCollection {
             collections,
             stores,
             replication: None,
+            metrics: Arc::new(ShardMetrics::new(shard_slow_threshold_ms())),
             _lock: None,
         })
     }
@@ -1452,10 +2117,17 @@ impl ShardedCollection {
         let database_root = root.as_ref().to_path_buf();
         let collection_root = database_root.join(name);
         let before = read_catalog(&collection_root).ok();
-        let collection = Self::open(&database_root, name)?;
-        let repaired = before
+        let resumed_reshard = before
             .as_ref()
-            .is_some_and(|catalog| catalog.state == CatalogState::Building);
+            .is_some_and(|catalog| catalog.migration.is_some());
+        if resumed_reshard {
+            resume_reshard(&database_root, name)?;
+        }
+        let collection = Self::open(&database_root, name)?;
+        let repaired = resumed_reshard
+            || before
+                .as_ref()
+                .is_some_and(|catalog| catalog.state == CatalogState::Building);
         let temporal = collection_root.join(format!("{CATALOG_FILE}.tmp"));
         if temporal.exists() {
             let _ = std::fs::remove_file(&temporal);
@@ -1525,6 +2197,65 @@ impl ShardedCollection {
         Ok(total)
     }
 
+    /// Metadata-only per-shard observation used by explain and collection
+    /// metrics. It never opens a new environment or scans document data.
+    pub fn observe(&self) -> Result<Vec<ShardObservation>> {
+        let catalog_indexes = self.catalog.indexes.clone();
+        let mut out = Vec::with_capacity(self.stores.len());
+        for (shard, store) in self.stores.iter().enumerate() {
+            let stats = store.columnar_stats(&self.catalog.collection)?;
+            let indexes = catalog_indexes
+                .as_ref()
+                .and_then(|all| all.get(shard))
+                .map(|list| list.iter().map(|(field, _)| field.clone()).collect())
+                .unwrap_or_default();
+            out.push(ShardObservation {
+                shard,
+                rows: stats.as_ref().map_or(0, |value| value.rows),
+                buckets: stats.as_ref().map_or(0, |value| value.buckets),
+                data_bytes: stats.as_ref().map_or(0, |value| value.data_bytes),
+                id_bytes: stats.as_ref().map_or(0, |value| value.id_bytes),
+                open_bytes: stats.as_ref().map_or(0, |value| value.open_bytes),
+                sealed_bytes: stats.as_ref().map_or(0, |value| value.sealed_bytes),
+                indexes,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Per-shard request/error/slow counters.
+    pub fn metrics_snapshot(&self) -> Value {
+        self.metrics.snapshot(self.stores.len())
+    }
+
+    /// Stable, typed sharding metadata block shared by `explain` and
+    /// `collection_metrics`.
+    pub fn observation(&self) -> Result<Value> {
+        let health = self.health();
+        Ok(json!({
+            "routing": {
+                "sharded": true,
+                "collection": self.catalog.name,
+                "shard_key": self.catalog.key,
+                "shard_count": self.shard_count(),
+                "catalog_version": self.catalog.version,
+                "routing_epoch": self.catalog.routing_epoch,
+                "state": self.catalog.state,
+                "write_profile": self.catalog.effective_write_profile(),
+                "health": health,
+            },
+            "shards": self.observe()?,
+            "requests": self.metrics_snapshot(),
+        }))
+    }
+
+    fn observe_shard<T>(&self, shard: usize, run: impl FnOnce() -> Result<T>) -> Result<T> {
+        let started = Instant::now();
+        let out = run();
+        self.metrics.record(shard, started.elapsed(), out.is_ok());
+        out
+    }
+
     pub fn resize_map_size(&self, size: usize) -> Result<usize> {
         let mut old = 0usize;
         for store in &self.stores {
@@ -1550,7 +2281,7 @@ impl ShardedCollection {
     pub fn route_shard(&self, id: &str) -> usize {
         let shards = self.catalog.shard_count().max(1) as u64;
         match self.catalog.key {
-            ShardKey::Hash => (stable_hash(id) % shards) as usize,
+            ShardKey::Hash => self.catalog.route_hash(id),
             ShardKey::Suffix => id
                 .rsplit_once("-s")
                 .and_then(|(_, suffix)| suffix.parse::<usize>().ok())
@@ -1570,30 +2301,55 @@ impl ShardedCollection {
     pub fn insert_one(&self, mut doc: Value) -> Result<String> {
         let id = ensure_doc_id(&mut doc)?;
         let shard = self.shard_for(&id);
-        if self.replication.is_none() {
-            return self.collection(shard)?.insert_one(doc);
-        }
-        let store = &self.stores[shard];
-        let mut wtxn = store.write_txn()?;
-        let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
-        let inserted = collection.insert_one_txn(&mut wtxn, doc)?;
-        let after = self.document_after(&collection, &wtxn, &inserted)?;
-        self.append_changes(
-            store,
-            &mut wtxn,
-            vec![crate::shard_replication::document_change(
-                &self.catalog.collection,
-                "insert",
-                &inserted,
-                None,
-                after,
-            )],
-        )?;
-        wtxn.commit()?;
-        Ok(inserted)
+        self.observe_shard(shard, || {
+            if self.replication.is_none() {
+                return self.collection(shard)?.insert_one(doc);
+            }
+            let store = &self.stores[shard];
+            let mut wtxn = store.write_txn()?;
+            let collection = store.collection_in(&mut wtxn, &self.catalog.collection)?;
+            let inserted = collection.insert_one_txn(&mut wtxn, doc)?;
+            let after = self.document_after(&collection, &wtxn, &inserted)?;
+            self.append_changes(
+                store,
+                &mut wtxn,
+                vec![crate::shard_replication::document_change(
+                    &self.catalog.collection,
+                    "insert",
+                    &inserted,
+                    None,
+                    after,
+                )],
+            )?;
+            wtxn.commit()?;
+            Ok(inserted)
+        })
     }
 
     pub fn insert_many(&self, docs: &[Value]) -> Result<Vec<String>> {
+        self.insert_many_with_request(docs, None)
+    }
+
+    /// Idempotent sharded insert. Reusing the same `request_id` with the same
+    /// documents returns the recorded ids instead of inserting duplicates,
+    /// even when the first response was lost after a shard committed.
+    pub fn insert_many_idempotent(&self, docs: &[Value], request_id: &str) -> Result<Vec<String>> {
+        self.insert_many_with_request(docs, Some(request_id))
+    }
+
+    /// Partitions one logical batch by shard and commits each shard in its own
+    /// transaction. A partial commit is returned as a typed `PartialCommit`
+    /// error with per-shard status, never as plain success. With a
+    /// `request_id`, each shard records its committed ids in the same LMDB
+    /// transaction as the documents, so a retry skips committed shards.
+    pub fn insert_many_with_request(
+        &self,
+        docs: &[Value],
+        request_id: Option<&str>,
+    ) -> Result<Vec<String>> {
+        if let Some(request_id) = request_id {
+            validate_request_id(request_id)?;
+        }
         // Reserve the encoded input size before cloning documents into
         // per-shard batches. This keeps a large batch from becoming an
         // unbounded allocation on a constrained host.
@@ -1603,69 +2359,224 @@ impl ShardedCollection {
         })?;
         let _budget = crate::memory::global().reserve("sharded_insert_many", estimated)?;
 
-        let mut by_shard: BTreeMap<usize, Vec<Value>> = BTreeMap::new();
-        for doc in docs {
+        // Keep the original position next to each document so the returned ids
+        // preserve the caller's order even though shards commit concurrently.
+        let mut by_shard: BTreeMap<usize, Vec<(usize, Value)>> = BTreeMap::new();
+        for (index, doc) in docs.iter().enumerate() {
             let mut doc = doc.clone();
-            let id = ensure_doc_id(&mut doc)?;
-            by_shard.entry(self.shard_for(&id)).or_default().push(doc);
+            let id = match doc.get("_id") {
+                Some(Value::String(id)) => id.clone(),
+                Some(_) => return Err(Error::InvalidId),
+                None => {
+                    // A request-scoped retry must route an auto-generated id to
+                    // the same shard. Without a request id keep today's UUID.
+                    let id = match request_id {
+                        Some(request_id) => deterministic_insert_id(request_id, index),
+                        None => uuid::Uuid::new_v4().to_string(),
+                    };
+                    doc.as_object_mut()
+                        .ok_or_else(|| Error::Query("document must be an object".into()))?
+                        .insert("_id".into(), Value::String(id.clone()));
+                    id
+                }
+            };
+            by_shard
+                .entry(self.shard_for(&id))
+                .or_default()
+                .push((index, doc));
         }
-        let mut out = Vec::with_capacity(docs.len());
-        let mut errors = Vec::new();
+
+        let request_id = request_id.map(str::to_string);
+        let mut outcomes: BTreeMap<usize, (Vec<usize>, Result<Vec<String>>)> = BTreeMap::new();
         std::thread::scope(|scope| {
             let mut handles = Vec::with_capacity(by_shard.len());
             for (shard, rows) in by_shard {
                 let store = &self.stores[shard];
                 let collection_name = &self.catalog.collection;
                 let replication = self.replication.clone();
-                handles.push(scope.spawn(move || -> Result<Vec<String>> {
-                    let mut wtxn = store.write_txn()?;
-                    let collection = store.collection_in(&mut wtxn, collection_name)?;
-                    let ids = collection.insert_many_txn(&mut wtxn, &rows)?;
-                    if let Some(config) = replication {
-                        let mut changes = Vec::with_capacity(ids.len());
-                        for id in &ids {
-                            let after = collection.find_one_in(&wtxn, &json!({"_id": id}), None)?;
-                            changes.push(crate::shard_replication::document_change(
-                                collection_name,
-                                "insert",
-                                id,
-                                None,
-                                after,
-                            ));
-                        }
-                        if !changes.is_empty() {
-                            let ops = (0..changes.len())
-                                .map(|change| ReplicationOp::Document { change })
-                                .collect();
-                            store.append_replication_txn_ops_with_epoch_in(
-                                &mut wtxn,
-                                &config.origin,
-                                config.epoch,
-                                changes,
-                                ops,
-                            )?;
-                        }
-                    }
-                    wtxn.commit()?;
-                    Ok(ids)
-                }));
+                let request_id = request_id.clone();
+                let catalog_version = self.catalog.version;
+                handles.push((
+                    shard,
+                    scope.spawn(move || {
+                        let indexes: Vec<usize> = rows.iter().map(|(index, _)| *index).collect();
+                        let docs: Vec<Value> = rows.into_iter().map(|(_, doc)| doc).collect();
+                        let started = Instant::now();
+                        let result = Self::insert_shard_batch(
+                            store,
+                            collection_name,
+                            catalog_version,
+                            shard,
+                            &docs,
+                            request_id.as_deref(),
+                            replication.as_ref(),
+                        );
+                        (indexes, result, started.elapsed())
+                    }),
+                ));
             }
-            for handle in handles {
-                match handle.join() {
-                    Ok(Ok(ids)) => out.extend(ids),
-                    Ok(Err(error)) => errors.push(error),
-                    Err(_) => errors.push(Error::Query("shard writer panicked".into())),
-                }
+            for (shard, handle) in handles {
+                let outcome = match handle.join() {
+                    Ok((indexes, result, elapsed)) => {
+                        self.metrics.record(shard, elapsed, result.is_ok());
+                        (indexes, result)
+                    }
+                    Err(_) => {
+                        self.metrics.record(shard, std::time::Duration::ZERO, false);
+                        (
+                            Vec::new(),
+                            Err(Error::Query("shard writer panicked".into())),
+                        )
+                    }
+                };
+                outcomes.insert(shard, outcome);
             }
         });
-        if let Some(error) = errors.into_iter().next() {
-            return Err(error);
+
+        let mut ids_by_index: Vec<Option<String>> = vec![None; docs.len()];
+        let mut committed_shards = Vec::new();
+        let mut failed_shards = Vec::new();
+        let mut first_error = None;
+        for (shard, (indexes, result)) in outcomes {
+            match result {
+                Ok(ids) => {
+                    committed_shards.push(shard as u32);
+                    for (slot, id) in indexes.into_iter().zip(ids) {
+                        if let Some(value) = ids_by_index.get_mut(slot) {
+                            *value = Some(id);
+                        }
+                    }
+                }
+                Err(error) => {
+                    let code = error.code().to_string();
+                    let message = error.to_string();
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                    failed_shards.push(ShardFailure::new(shard as u32, code, message));
+                }
+            }
         }
-        Ok(out)
+
+        if !failed_shards.is_empty() {
+            // Zero commits keep the original typed error (e.g. duplicate_key).
+            if committed_shards.is_empty() {
+                return Err(first_error.unwrap_or_else(|| {
+                    Error::Query("shard write failed without a committed shard".into())
+                }));
+            }
+            let retry_safe = request_id.is_some();
+            return Err(Error::PartialCommit {
+                operation: "insert_many".into(),
+                catalog_version: self.catalog.version,
+                committed_shards,
+                failed_shards,
+                retry_safe,
+                retry_hint: if retry_safe {
+                    "resend with the same request_id; committed shards are skipped".into()
+                } else {
+                    "retry with a request_id was not supplied; a blind retry can duplicate inserts"
+                        .into()
+                },
+            });
+        }
+
+        ids_by_index
+            .into_iter()
+            .map(|id| id.ok_or_else(|| Error::Query("shard write returned no document id".into())))
+            .collect()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_shard_batch(
+        store: &Store,
+        collection_name: &str,
+        catalog_version: u64,
+        shard: usize,
+        rows: &[Value],
+        request_id: Option<&str>,
+        replication: Option<&ShardReplicationConfig>,
+    ) -> Result<Vec<String>> {
+        let mut wtxn = store.write_txn()?;
+        let collection = store.collection_in(&mut wtxn, collection_name)?;
+        let fingerprint = shard_batch_fingerprint(rows);
+        let marker = if let Some(request_id) = request_id {
+            let db = store
+                .env()
+                .create_database::<crate::heed::types::Bytes, crate::heed::types::Bytes>(
+                    &mut wtxn,
+                    Some(SHARD_OPS_DB),
+                )?;
+            let key = shard_op_key(collection_name, catalog_version, request_id, shard);
+            if let Some(record) = read_shard_op(&db, &wtxn, &key)? {
+                if record.fingerprint != fingerprint {
+                    return Err(Error::Query(format!(
+                        "request_id `{request_id}` was already used with different documents"
+                    )));
+                }
+                return Ok(record.ids);
+            }
+            Some((db, key))
+        } else {
+            None
+        };
+        let ids = collection.insert_many_txn(&mut wtxn, rows)?;
+        if let Some(config) = replication {
+            let mut changes = Vec::with_capacity(ids.len());
+            for id in &ids {
+                let after = collection.find_one_in(&wtxn, &json!({"_id": id}), None)?;
+                changes.push(crate::shard_replication::document_change(
+                    collection_name,
+                    "insert",
+                    id,
+                    None,
+                    after,
+                ));
+            }
+            if !changes.is_empty() {
+                let ops = (0..changes.len())
+                    .map(|change| ReplicationOp::Document { change })
+                    .collect();
+                store.append_replication_txn_ops_with_epoch_in(
+                    &mut wtxn,
+                    &config.origin,
+                    config.epoch,
+                    changes,
+                    ops,
+                )?;
+            }
+        }
+        if shard_write_failpoint(shard) == Some(ShardWriteFailure::BeforeCommit) {
+            // Dropping the transaction rolls back every row in this shard.
+            return Err(Error::Query(format!(
+                "injected write failure before commit on shard {shard} (test failpoint)"
+            )));
+        }
+        if let Some((db, key)) = marker {
+            let record = ShardOpRecord {
+                schema: SHARD_OP_SCHEMA,
+                fingerprint,
+                ids: ids.clone(),
+                created_ms: now_ms(),
+            };
+            let encoded = serde_json::to_vec(&record)?;
+            db.put(&mut wtxn, &key, &encoded)?;
+        }
+        wtxn.commit()?;
+        if shard_write_failpoint(shard) == Some(ShardWriteFailure::AfterCommit) {
+            // Data and idempotency marker are durable, but the caller sees a
+            // failure. A retry with the same request_id returns the recorded
+            // ids without inserting again.
+            return Err(Error::Query(format!(
+                "injected write failure after commit on shard {shard} (test failpoint)"
+            )));
+        }
+        Ok(ids)
     }
 
     pub fn find_by_key(&self, id: &str) -> Result<Option<Value>> {
-        self.collection(self.shard_for(id))?.find_by_key(id)
+        let shard = self.shard_for(id);
+        self.observe_shard(shard, || self.collection(shard)?.find_by_key(id))
     }
 
     /// Ordered point lookup by `_id` or a unique index.
@@ -1754,9 +2665,11 @@ impl ShardedCollection {
         // allocation entirely: one key routes to exactly one shard.
         if values.len() == 1 && by.len() == 1 && by[0] == "_id" {
             if let Some(id) = values[0].as_str() {
-                let (rows, shard_stats) = self
-                    .collection(self.shard_for(id))?
-                    .lookup_fields_report(by, values, projection)?;
+                let shard = self.shard_for(id);
+                let (rows, shard_stats) = self.observe_shard(shard, || {
+                    self.collection(shard)?
+                        .lookup_fields_report(by, values, projection)
+                })?;
                 stats.selected_index = "_id_".into();
                 stats.index_fields = by.to_vec();
                 stats.primary = true;
@@ -1793,9 +2706,10 @@ impl ShardedCollection {
                 }
                 let shard_values: Vec<Value> =
                     jobs.iter().map(|(_, value)| value.clone()).collect();
-                let (rows, shard_stats) =
+                let (rows, shard_stats) = self.observe_shard(shard, || {
                     self.collection(shard)?
-                        .lookup_fields_report(by, &shard_values, projection)?;
+                        .lookup_fields_report(by, &shard_values, projection)
+                })?;
                 for ((position, _), row) in jobs.into_iter().zip(rows) {
                     out[position] = row;
                 }
@@ -1809,9 +2723,10 @@ impl ShardedCollection {
         } else {
             let mut counters = LookupStats::default();
             for shard in 0..self.stores.len() {
-                let (rows, shard_stats) = self
-                    .collection(shard)?
-                    .lookup_fields_report(by, values, projection)?;
+                let (rows, shard_stats) = self.observe_shard(shard, || {
+                    self.collection(shard)?
+                        .lookup_fields_report(by, values, projection)
+                })?;
                 for (position, row) in rows.into_iter().enumerate() {
                     if out[position].is_none() {
                         out[position] = row;
@@ -2235,17 +3150,75 @@ impl ShardedCollection {
         Ok((total, pages))
     }
 
+    /// Runs one maintenance action serially on every shard and merges the
+    /// per-shard results.
+    ///
+    /// A shard failure never hides work that already committed: the caller
+    /// gets a typed `PartialCommit` naming the committed and failed shards.
+    /// When no shard committed, the original typed error is returned so
+    /// callers do not lose the root cause (for example a corrupt shard).
+    fn fan_out_maintenance<T: Default>(
+        &self,
+        operation: &str,
+        retry_hint: &str,
+        mut action: impl FnMut(usize) -> Result<T>,
+        mut merge: impl FnMut(&mut T, T),
+    ) -> Result<T> {
+        let mut total = T::default();
+        let mut committed = Vec::new();
+        let mut failed = Vec::new();
+        let mut first_error = None;
+        for shard in 0..self.stores.len() {
+            let _scope = crate::progress::shard_scope(shard);
+            let outcome = match shard_maintenance_failpoint(operation, shard) {
+                Some(error) => Err(error),
+                None => action(shard),
+            };
+            match outcome {
+                Ok(value) => {
+                    merge(&mut total, value);
+                    committed.push(shard as u32);
+                }
+                Err(error) => {
+                    let code = error.code().to_string();
+                    let message = error.to_string();
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                    failed.push(ShardFailure::new(shard as u32, code, message));
+                }
+            }
+        }
+        if failed.is_empty() {
+            return Ok(total);
+        }
+        if committed.is_empty() {
+            return Err(first_error
+                .unwrap_or_else(|| Error::Query(format!("{operation} failed on every shard"))));
+        }
+        Err(Error::PartialCommit {
+            operation: operation.to_string(),
+            catalog_version: self.catalog.version,
+            committed_shards: committed,
+            failed_shards: failed,
+            retry_safe: true,
+            retry_hint: retry_hint.to_string(),
+        })
+    }
+
     /// Runs time-series retention on every shard with one shared cutoff.
     ///
     /// Shards of a logical collection are generic columnar stores, so a
     /// time-series cut is a normal delete by the configured time field. The
     /// same filter and cutoff is sent to every shard; the report aggregates
-    /// the shard results in shard-id order.
+    /// the shard results in shard-id order. Deletes are idempotent, so a
+    /// partial failure can be retried safely.
     pub fn retain_timeseries(&self, before_ms: i64) -> Result<crate::timeseries::RetainReport> {
+        self.validate()?;
+        let name = &self.catalog.collection;
         let settings = self.catalog.timeseries.as_ref().ok_or_else(|| {
             Error::Query(format!(
-                "collection `{}` is not a time-series collection",
-                self.catalog.collection
+                "collection `{name}` is not a time-series collection"
             ))
         })?;
         // Event times use Unix milliseconds. A non-positive cutoff is before
@@ -2253,53 +3226,163 @@ impl ShardedCollection {
         // collection scan for the common "retain everything older than 1970"
         // probe while still reporting the exact remaining count.
         if before_ms <= 0 {
-            let mut total = crate::timeseries::RetainReport::default();
-            for store in &self.stores {
-                total.remaining_rows = total.remaining_rows.saturating_add(
-                    store
-                        .collection(&self.catalog.collection)?
-                        .count(&json!({}))? as u64,
-                );
-            }
-            return Ok(total);
+            return self.fan_out_maintenance(
+                "retain_timeseries",
+                "safe to retry: retention deletes are idempotent",
+                |shard| {
+                    let rows = self.stores[shard].collection(name)?.count(&json!({}))? as u64;
+                    Ok(crate::timeseries::RetainReport {
+                        remaining_rows: rows,
+                        ..Default::default()
+                    })
+                },
+                merge_retain_report,
+            );
         }
         let field = settings.time_field.clone();
         let cutoff = crate::date::canonical(before_ms);
         let date_filter = json!({ field.clone(): { "$lt": cutoff } });
         let numeric_filter = json!({ field: { "$lt": before_ms } });
-        let mut total = crate::timeseries::RetainReport::default();
-        for store in &self.stores {
-            let collection = store.collection(&self.catalog.collection)?;
-            let date_rows = collection.delete(&date_filter, true)? as u64;
-            let numeric_rows = collection.delete(&numeric_filter, true)? as u64;
-            total.dropped_rows = total
-                .dropped_rows
-                .saturating_add(date_rows)
-                .saturating_add(numeric_rows);
-            total.remaining_rows = total
-                .remaining_rows
-                .saturating_add(collection.count(&json!({}))? as u64);
+        self.fan_out_maintenance(
+            "retain_timeseries",
+            "safe to retry: retention deletes are idempotent",
+            |shard| {
+                let store = &self.stores[shard];
+                let mut wtxn = store.write_txn()?;
+                let collection = store.collection_in(&mut wtxn, name)?;
+                let date_rows = collection.delete_txn(&mut wtxn, &date_filter, true)? as u64;
+                let numeric_rows = collection.delete_txn(&mut wtxn, &numeric_filter, true)? as u64;
+                let remaining_rows = collection.count_in(&wtxn, &json!({}))? as u64;
+                wtxn.commit()?;
+                Ok(crate::timeseries::RetainReport {
+                    dropped_rows: date_rows.saturating_add(numeric_rows),
+                    remaining_rows,
+                    ..Default::default()
+                })
+            },
+            merge_retain_report,
+        )
+    }
+
+    /// Deletes up to `limit` due TTL documents from each shard.
+    ///
+    /// Reads use the same per-shard TTL metadata as the standard path, so a
+    /// document hidden by a strict read is exactly the document this pass
+    /// removes. Each shard commits independently; a failure after another
+    /// shard committed returns a typed `PartialCommit`.
+    pub fn sweep_ttl(&self, now_ms: u64, limit: usize) -> Result<TtlSweepReport> {
+        self.validate()?;
+        let name = &self.catalog.collection;
+        self.fan_out_maintenance(
+            "ttl_sweep",
+            "safe to retry: expiry rechecks the expected TTL before deleting",
+            |shard| self.sweep_ttl_shard(shard, name, now_ms, limit),
+            |total: &mut TtlSweepReport, part| {
+                total.due = total.due.saturating_add(part.due);
+                total.expired = total.expired.saturating_add(part.expired);
+                total.shards.extend(part.shards);
+            },
+        )
+    }
+
+    fn sweep_ttl_shard(
+        &self,
+        shard: usize,
+        name: &str,
+        now_ms: u64,
+        limit: usize,
+    ) -> Result<TtlSweepReport> {
+        let store = &self.stores[shard];
+        let due = store.ttl_due(now_ms, limit)?;
+        let due = due
+            .into_iter()
+            .filter(|entry| entry.coll == name)
+            .collect::<Vec<_>>();
+        if due.is_empty() {
+            return Ok(TtlSweepReport {
+                shards: vec![TtlSweepShard {
+                    id: shard,
+                    due: 0,
+                    expired: 0,
+                }],
+                ..Default::default()
+            });
         }
-        Ok(total)
+        let mut wtxn = store.write_txn()?;
+        let mut expired = 0usize;
+        for entry in &due {
+            if store.collection_profile_in_rw(&wtxn, name)?.is_none() {
+                // Orphaned TTL metadata from a dropped collection: remove it
+                // instead of leaving a permanent due backlog.
+                store.ttl_remove_in(&mut wtxn, name, &entry.id)?;
+                continue;
+            }
+            let collection = store.collection_in(&mut wtxn, name)?;
+            let Some(before) =
+                collection.expire_txn_with_doc(&mut wtxn, &entry.id, entry.expire_at)?
+            else {
+                // A concurrent update refreshed the TTL, or the document is
+                // already gone. Either way this entry is no longer due.
+                continue;
+            };
+            self.append_changes(
+                store,
+                &mut wtxn,
+                vec![crate::shard_replication::document_change(
+                    name,
+                    "delete",
+                    &entry.id,
+                    Some(before),
+                    None,
+                )],
+            )?;
+            expired += 1;
+        }
+        wtxn.commit()?;
+        Ok(TtlSweepReport {
+            due: due.len(),
+            expired,
+            shards: vec![TtlSweepShard {
+                id: shard,
+                due: due.len(),
+                expired,
+            }],
+        })
     }
 
     /// Seals open buckets on every shard.
+    ///
+    /// Refuses when the catalog and disk disagree so sealing a degraded
+    /// collection cannot make the missing shard look intentionally sealed.
+    /// Sealing is idempotent; a shard failure after another shard committed is
+    /// returned as a typed `PartialCommit`.
     pub fn seal(&self) -> Result<usize> {
-        let mut total = 0usize;
-        for store in &self.stores {
-            total = total.saturating_add(store.seal_columnar(&self.catalog.collection)?);
-        }
-        Ok(total)
+        self.validate()?;
+        let name = &self.catalog.collection;
+        self.fan_out_maintenance(
+            "seal",
+            "safe to retry: sealing an already sealed shard is a no-op",
+            |shard| self.stores[shard].seal_columnar(name),
+            |total: &mut usize, count| *total = total.saturating_add(count),
+        )
     }
 
     /// Compacts every shard serially. The global memory budget in each
     /// compact prevents a multi-shard OOM.
+    ///
+    /// Compaction is refused when a recorded shard has disappeared: compacting
+    /// the survivors and bumping no catalog version would hide the gap.
+    /// Compaction is idempotent and leaves the catalog version unchanged; a
+    /// failure after another shard committed is a typed `PartialCommit`.
     pub fn compact(&self) -> Result<usize> {
-        let mut total = 0usize;
-        for store in &self.stores {
-            total = total.saturating_add(store.compact_columnar(&self.catalog.collection)?);
-        }
-        Ok(total)
+        self.validate()?;
+        let name = &self.catalog.collection;
+        self.fan_out_maintenance(
+            "compact",
+            "safe to retry: compaction is idempotent and leaves the catalog version unchanged",
+            |shard| self.stores[shard].compact_columnar(name),
+            |total: &mut usize, count| *total = total.saturating_add(count),
+        )
     }
 
     pub fn count(&self, filter: &Value) -> Result<usize> {
@@ -2313,7 +3396,7 @@ impl ShardedCollection {
     /// Per-shard document counts in shard-id order.
     pub fn count_by_shard(&self, filter: &Value) -> Result<Vec<usize>> {
         (0..self.stores.len())
-            .map(|shard| self.collection(shard)?.count(filter))
+            .map(|shard| self.observe_shard(shard, || self.collection(shard)?.count(filter)))
             .collect()
     }
 
@@ -2331,10 +3414,23 @@ impl ShardedCollection {
     /// The shard definitions are the source of truth. A partially present
     /// index is rejected instead of being silently mixed with a missing one.
     /// If a later shard fails, indexes created by this call are dropped from
-    /// the shards that already succeeded on a best-effort basis.
+    /// the shards that already succeeded on a best-effort basis; an index that
+    /// existed before the call is never rolled back.
+    ///
+    /// A shard-local unique index is not a global one, so `unique` is rejected
+    /// for every field except `_id` (whose routing makes it globally unique).
     pub fn create_index(&self, spec: &IndexSpec) -> Result<()> {
         if spec.fields.is_empty() {
             return Err(Error::Query("index requires at least one field".into()));
+        }
+        if spec.unique && spec.fields.as_slice() != ["_id".to_string()] {
+            return Err(Error::ShardedUnsupported {
+                operation: "create_index".into(),
+                reason: format!(
+                    "global_unique: a unique index on `{}` would only be enforced per shard; only `_id` is globally unique",
+                    spec.fields.join("+")
+                ),
+            });
         }
         let name = if spec.name.is_empty() {
             spec.fields.join("+")
@@ -2342,9 +3438,23 @@ impl ShardedCollection {
             spec.name.clone()
         };
         let mut present = Vec::with_capacity(self.stores.len());
+        let mut unique_mismatch = Vec::new();
         for shard in 0..self.stores.len() {
             let indexes = self.collection(shard)?.list_indexes()?;
-            present.push(indexes.iter().any(|(existing, _)| existing == &name));
+            match indexes.iter().find(|(existing, _)| existing == &name) {
+                Some((_, unique)) => {
+                    if *unique != spec.unique {
+                        unique_mismatch.push(shard);
+                    }
+                    present.push(true);
+                }
+                None => present.push(false),
+            }
+        }
+        if !unique_mismatch.is_empty() {
+            return Err(Error::Query(format!(
+                "index `{name}` exists with a different `unique` setting on shard(s) {unique_mismatch:?}; drop it before recreating it"
+            )));
         }
         if present.iter().any(|exists| *exists) && !present.iter().all(|exists| *exists) {
             return Err(Error::Query(format!(
@@ -2357,18 +3467,39 @@ impl ShardedCollection {
                 continue;
             }
             let _scope = crate::progress::shard_scope(shard);
-            match self
-                .collection(shard)?
-                .create_indexes(std::slice::from_ref(spec))
-            {
+            let outcome = match index_injected_failure("create_index", shard) {
+                Some(error) => Err(error),
+                None => self
+                    .collection(shard)?
+                    .create_indexes(std::slice::from_ref(spec)),
+            };
+            match outcome {
                 Ok(()) => created.push(shard),
                 Err(error) => {
-                    for rollback in created {
-                        if let Ok(collection) = self.collection(rollback) {
-                            let _ = collection.drop_index(&name);
+                    let mut rollback_failures = Vec::new();
+                    for &rollback in &created {
+                        let _scope = crate::progress::shard_scope(rollback);
+                        if let Err(rollback_error) = self.collection(rollback)?.drop_index(&name) {
+                            rollback_failures.push(format!("shard {rollback}: {rollback_error}"));
                         }
                     }
-                    return Err(error);
+                    let mut reason = format!("partial failure on shard {shard}: {error}");
+                    if !created.is_empty() {
+                        if rollback_failures.is_empty() {
+                            reason.push_str(&format!(
+                                "; rolled back copies created by this call on shard(s) {created:?}"
+                            ));
+                        } else {
+                            reason.push_str(&format!(
+                                "; rollback failed on {}",
+                                rollback_failures.join("; ")
+                            ));
+                        }
+                    }
+                    return Err(Error::ShardedUnsupported {
+                        operation: "create_index".into(),
+                        reason,
+                    });
                 }
             }
         }
@@ -2377,13 +3508,35 @@ impl ShardedCollection {
     }
 
     /// Drops an index from every shard. Returns whether it existed anywhere.
+    ///
+    /// A failed shard never turns into a plain success: the remaining shards
+    /// are still processed (a drop cannot be rolled back) and the error names
+    /// the failed shards so the operator can rerun the drop.
     pub fn drop_index(&self, name: &str) -> Result<bool> {
         let mut dropped = false;
+        let mut failures = Vec::new();
         for shard in 0..self.stores.len() {
-            dropped |= self.collection(shard)?.drop_index(name)?;
+            let _scope = crate::progress::shard_scope(shard);
+            if let Some(error) = index_injected_failure("drop_index", shard) {
+                failures.push(format!("shard {shard}: {error}"));
+                continue;
+            }
+            match self.collection(shard)?.drop_index(name) {
+                Ok(existed) => dropped |= existed,
+                Err(error) => failures.push(format!("shard {shard}: {error}")),
+            }
         }
         if dropped {
             self.record_indexes()?;
+        }
+        if !failures.is_empty() {
+            return Err(Error::ShardedUnsupported {
+                operation: "drop_index".into(),
+                reason: format!(
+                    "partial failure on {}; rerun drop_index to finish",
+                    failures.join("; ")
+                ),
+            });
         }
         Ok(dropped)
     }
@@ -2413,19 +3566,97 @@ impl ShardedCollection {
 
     /// Per-shard search index inventory, including indexes that exist on only
     /// some shards. This is the observability surface for partial fan-out.
+    ///
+    /// `missing` and `in_sync` are computed against the union of the index
+    /// names across shards, so a failed create/drop is visible instead of being
+    /// hidden by the shard that happens to answer first.
     pub fn search_index_status(&self) -> Result<Vec<Value>> {
-        let mut out = Vec::with_capacity(self.collections.len());
-        for (shard, collection) in self.collections.iter().enumerate() {
+        let mut inventory = Vec::with_capacity(self.collections.len());
+        for collection in &self.collections {
             let vector = collection
                 .list_vector_indexes()?
                 .into_iter()
-                .map(|def| json!({"field": def.field, "dims": def.dims, "metric": def.metric.as_str()}))
+                .map(|def| {
+                    json!({"field": def.field, "dims": def.dims, "metric": def.metric.as_str()})
+                })
                 .collect::<Vec<_>>();
-            out.push(json!({
-                "shard": shard,
+            inventory.push(json!({
                 "text": collection.list_text_indexes()?,
                 "fuzzy": collection.list_fuzzy_indexes()?,
                 "vector": vector,
+            }));
+        }
+        let union_names = |key: &str| -> Vec<String> {
+            let mut names: Vec<String> = Vec::new();
+            for shard in &inventory {
+                if key == "vector" {
+                    for row in shard[key].as_array().into_iter().flatten() {
+                        let name = row["field"].as_str().unwrap_or_default().to_string();
+                        if !names.contains(&name) {
+                            names.push(name);
+                        }
+                    }
+                } else {
+                    for row in shard[key].as_array().into_iter().flatten() {
+                        let name = row.as_str().unwrap_or_default().to_string();
+                        if !names.contains(&name) {
+                            names.push(name);
+                        }
+                    }
+                }
+            }
+            names.sort();
+            names
+        };
+        let vector_name = |row: &Value| row["field"].as_str().unwrap_or_default().to_string();
+        let text_union = union_names("text");
+        let fuzzy_union = union_names("fuzzy");
+        let vector_union = union_names("vector");
+        let mut out = Vec::with_capacity(self.collections.len());
+        for (shard, indexes) in inventory.into_iter().enumerate() {
+            let text_present: Vec<String> = indexes["text"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|row| row.as_str().unwrap_or_default().to_string())
+                .collect();
+            let fuzzy_present: Vec<String> = indexes["fuzzy"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|row| row.as_str().unwrap_or_default().to_string())
+                .collect();
+            let vector_present: Vec<String> = indexes["vector"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(vector_name)
+                .collect();
+            let text_missing: Vec<&String> = text_union
+                .iter()
+                .filter(|name| !text_present.contains(name))
+                .collect();
+            let fuzzy_missing: Vec<&String> = fuzzy_union
+                .iter()
+                .filter(|name| !fuzzy_present.contains(name))
+                .collect();
+            let vector_missing: Vec<&String> = vector_union
+                .iter()
+                .filter(|name| !vector_present.contains(name))
+                .collect();
+            out.push(json!({
+                "shard": shard,
+                "text": indexes["text"],
+                "fuzzy": indexes["fuzzy"],
+                "vector": indexes["vector"],
+                "missing": {
+                    "text": text_missing,
+                    "fuzzy": fuzzy_missing,
+                    "vector": vector_missing,
+                },
+                "in_sync": text_missing.is_empty()
+                    && fuzzy_missing.is_empty()
+                    && vector_missing.is_empty(),
             }));
         }
         Ok(out)
@@ -2453,7 +3684,8 @@ impl ShardedCollection {
 
     pub fn find(&self, query: &FindQuery) -> Result<Vec<Value>> {
         if let Some(id) = direct_id(&query.filter) {
-            return self.collection(self.shard_for(&id))?.find(query);
+            let shard = self.shard_for(&id);
+            return self.observe_shard(shard, || self.collection(shard)?.find(query));
         }
         // `skip` is global. Each shard must return a prefix of its own local
         // ordering, never apply the global skip itself. Otherwise the offset
@@ -2506,7 +3738,8 @@ impl ShardedCollection {
             let mut local = query.clone();
             local.skip = 0;
             local.limit = per_shard_limit;
-            rows.extend(self.collection(shard)?.find(&local)?);
+            let part = self.observe_shard(shard, || self.collection(shard)?.find(&local))?;
+            rows.extend(part);
             crate::memory::check_estimate(
                 "sharded_find",
                 (rows.len() as u64).saturating_mul(4096),
@@ -2820,8 +4053,18 @@ impl ShardedCollection {
                 return Ok(vec![json!({field: count})]);
             }
         }
-        if pipeline_requires_global_plan(pipeline) {
-            return self.aggregate_global(pipeline);
+        if pipeline_requires_stream_plan(pipeline) {
+            // The six blocking stages in T40 (`$bucket`, `$bucketAuto`,
+            // `$facet`, `$sample`, `$setWindowFields`, `$unwind`) have bounded
+            // streaming plans. Stages that still need global reordering or an
+            // external collection (`$densify`, `$fill`, `$timeBucketGapfill`,
+            // `$marketSession`, `$lookup`, `$unionWith`, `$graphLookup`) return
+            // `None` from the streaming driver and take this measured bounded
+            // fallback instead of a silent full scan.
+            return match self.aggregate_stream(pipeline)? {
+                Some(rows) => Ok(rows),
+                None => self.aggregate_global(pipeline),
+            };
         }
         let mut filter = json!({});
         let mut projection = None;
@@ -3185,24 +4428,75 @@ impl ShardedCollection {
         result
     }
 
+    /// Bounded k-way `_id` merge over per-shard keyset pages.
+    /// This preserves the global `_id` order that `aggregate_global` obtains
+    /// by sorting the full vector, but keeps at most one page per shard in
+    /// memory instead of every input document.
+    fn aggregate_stream(&self, pipeline: &[Value]) -> Result<Option<Vec<Value>>> {
+        // Leading `$match` stages are routing/filter predicates: evaluating
+        // them at the shard cursor is equivalent and avoids re-reading fields
+        // that a terminal `$facet` projection may drop.
+        let mut matches = Vec::new();
+        let mut start = 0usize;
+        while let Some(matched) = pipeline.get(start).and_then(|stage| stage.get("$match")) {
+            matches.push(matched.clone());
+            start += 1;
+        }
+        let filter = match matches.len() {
+            0 => json!({}),
+            1 => matches.pop().expect("one filter"),
+            _ => json!({"$and": matches}),
+        };
+        let stream_pipeline = &pipeline[start..];
+        // The local planner projects the input of a *terminal* `$facet` to the
+        // fields its branches reference. That projection is observable in
+        // branch output (a raw branch row only contains the projected fields),
+        // so mirror it for exact parity. Other pushdown projections only feed
+        // accumulators and do not change the result rows.
+        let projection = if stream_pipeline.len() == 1 {
+            stream_pipeline[0]
+                .get("$facet")
+                .and_then(crate::aggregate::referenced_fields_projection)
+        } else {
+            None
+        };
+        let mut factory = || -> Result<Box<dyn crate::aggregate::RowCursor + '_>> {
+            Ok(Box::new(ShardPageCursor::new(
+                self,
+                filter.clone(),
+                projection.clone(),
+            )?))
+        };
+        let host = ShardedAggregateHost { collection: self };
+        crate::aggregate::run_stream_pipeline(
+            &mut factory,
+            stream_pipeline,
+            crate::aggregate::max_docs(),
+            Some(&host),
+        )
+    }
+
+    /// Explicit full-input fallback for stages without a bounded streaming
+    /// plan. It is instrumented (`SHARDED_AGG_GLOBAL_FALLBACKS` and
+    /// `SHARDED_AGG_MATERIALIZED_DOCS`) and checks the memory budget
+    /// incrementally, so callers can prove the streaming stages never reach
+    /// it instead of guessing from wall-clock or RSS.
     fn aggregate_global(&self, pipeline: &[Value]) -> Result<Vec<Value>> {
+        SHARDED_AGG_GLOBAL_FALLBACKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut docs = Vec::new();
         for collection in &self.collections {
             collection.find_stream(&FindQuery::default(), |doc| {
                 docs.push(doc);
-                if docs.len() % 4096 == 0 {
+                if docs.len() % 256 == 0 {
                     crate::memory::check_estimate(
                         "sharded_aggregate_global",
-                        (docs.len() as u64).saturating_mul(4096),
+                        (256u64).saturating_mul(4096),
                     )?;
                 }
                 Ok(())
             })?;
         }
-        crate::memory::check_estimate(
-            "sharded_aggregate_global",
-            (docs.len() as u64).saturating_mul(4096),
-        )?;
+        SHARDED_AGG_MATERIALIZED_DOCS.fetch_add(docs.len(), std::sync::atomic::Ordering::Relaxed);
         // The local key-value collection exposes documents in _id order.
         // Sorting here gives the global fallback the same deterministic input
         // order, so random-free stages compare byte-for-byte with the local
@@ -3816,8 +5110,68 @@ impl ShardedCollection {
             });
         }
         let mut total = 0usize;
-        for collection in &self.collections {
-            total = total.saturating_add(collection.update(filter, update, true)?);
+        let mut committed_shards = Vec::new();
+        let mut failed_shards = Vec::new();
+        let mut first_error = None;
+        for (shard, collection) in self.collections.iter().enumerate() {
+            if shard_write_failpoint(shard) == Some(ShardWriteFailure::BeforeCommit) {
+                let error = Error::Query(format!(
+                    "injected update failure before commit on shard {shard} (test failpoint)"
+                ));
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+                failed_shards.push(ShardFailure::new(
+                    shard as u32,
+                    "invalid_query",
+                    "injected update failure before commit (test failpoint)",
+                ));
+                continue;
+            }
+            match collection.update(filter, update, true) {
+                Ok(changed) => {
+                    if shard_write_failpoint(shard) == Some(ShardWriteFailure::AfterCommit) {
+                        if first_error.is_none() {
+                            first_error = Some(Error::Query(format!(
+                                "injected update failure after commit on shard {shard} (test failpoint)"
+                            )));
+                        }
+                        failed_shards.push(ShardFailure::new(
+                            shard as u32,
+                            "invalid_query",
+                            "injected update failure after commit (test failpoint)",
+                        ));
+                        continue;
+                    }
+                    total = total.saturating_add(changed);
+                    committed_shards.push(shard as u32);
+                }
+                Err(error) => {
+                    let code = error.code().to_string();
+                    let message = error.to_string();
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                    failed_shards.push(ShardFailure::new(shard as u32, code, message));
+                }
+            }
+        }
+        if !failed_shards.is_empty() {
+            if committed_shards.is_empty() {
+                return Err(first_error.unwrap_or_else(|| {
+                    Error::Query("shard update failed without a committed shard".into())
+                }));
+            }
+            return Err(Error::PartialCommit {
+                operation: "update".into(),
+                catalog_version: self.catalog.version,
+                committed_shards,
+                failed_shards,
+                retry_safe: false,
+                retry_hint:
+                    "retry is not idempotent for a non-$set update; inspect committed shards first"
+                        .into(),
+            });
         }
         Ok(total)
     }
@@ -3856,8 +5210,66 @@ impl ShardedCollection {
             });
         }
         let mut total = 0usize;
-        for collection in &self.collections {
-            total = total.saturating_add(collection.delete(filter, true)?);
+        let mut committed_shards = Vec::new();
+        let mut failed_shards = Vec::new();
+        let mut first_error = None;
+        for (shard, collection) in self.collections.iter().enumerate() {
+            if shard_write_failpoint(shard) == Some(ShardWriteFailure::BeforeCommit) {
+                let error = Error::Query(format!(
+                    "injected delete failure before commit on shard {shard} (test failpoint)"
+                ));
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+                failed_shards.push(ShardFailure::new(
+                    shard as u32,
+                    "invalid_query",
+                    "injected delete failure before commit (test failpoint)",
+                ));
+                continue;
+            }
+            match collection.delete(filter, true) {
+                Ok(deleted) => {
+                    if shard_write_failpoint(shard) == Some(ShardWriteFailure::AfterCommit) {
+                        if first_error.is_none() {
+                            first_error = Some(Error::Query(format!(
+                                "injected delete failure after commit on shard {shard} (test failpoint)"
+                            )));
+                        }
+                        failed_shards.push(ShardFailure::new(
+                            shard as u32,
+                            "invalid_query",
+                            "injected delete failure after commit (test failpoint)",
+                        ));
+                        continue;
+                    }
+                    total = total.saturating_add(deleted);
+                    committed_shards.push(shard as u32);
+                }
+                Err(error) => {
+                    let code = error.code().to_string();
+                    let message = error.to_string();
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                    failed_shards.push(ShardFailure::new(shard as u32, code, message));
+                }
+            }
+        }
+        if !failed_shards.is_empty() {
+            if committed_shards.is_empty() {
+                return Err(first_error.unwrap_or_else(|| {
+                    Error::Query("shard delete failed without a committed shard".into())
+                }));
+            }
+            return Err(Error::PartialCommit {
+                operation: "delete".into(),
+                catalog_version: self.catalog.version,
+                committed_shards,
+                failed_shards,
+                retry_safe: true,
+                retry_hint: "safe to retry: committed shards no longer match the filter".into(),
+            });
         }
         Ok(total)
     }
@@ -3874,25 +5286,105 @@ impl ShardedCollection {
         let mut failures = Vec::new();
         for (shard, collection) in self.collections.iter().enumerate() {
             let _scope = crate::progress::shard_scope(shard);
+            if let Some(error) = index_injected_failure(operation, shard) {
+                failures.push(format!("shard {shard}: {error}"));
+                continue;
+            }
             match action(collection) {
                 Ok(value) => values.push(value),
                 Err(error) => failures.push(format!("shard {shard}: {error}")),
             }
         }
         if !failures.is_empty() {
-            return Err(Error::ShardedUnsupported {
-                operation: operation.to_string(),
-                reason: format!("partial failure on {}", failures.join("; ")),
-            });
+            return Err(shard_partial_failure(operation, &failures));
         }
         Ok(values)
     }
 
-    pub fn create_text_index(&self, field: &str) -> Result<()> {
-        self.fan_out_index("create_text_index", |collection| {
-            collection.create_text_index(field)
-        })?;
+    /// Creates one index kind on every shard that does not already have it.
+    ///
+    /// Shards that already carried the index before this call are never rolled
+    /// back. If a later shard fails, copies created by this call are removed
+    /// with `rollback`; a rollback failure is reported instead of pretending
+    /// the shards are consistent again.
+    fn fan_out_index_create(
+        &self,
+        operation: &str,
+        present: impl Fn(&crate::Collection<'static>) -> Result<bool>,
+        create: impl Fn(&crate::Collection<'static>) -> Result<()>,
+        rollback: impl Fn(&crate::Collection<'static>) -> Result<bool>,
+    ) -> Result<()> {
+        let mut already = Vec::with_capacity(self.collections.len());
+        for (shard, collection) in self.collections.iter().enumerate() {
+            let _scope = crate::progress::shard_scope(shard);
+            match present(collection) {
+                Ok(exists) => already.push(exists),
+                Err(error) => {
+                    return Err(shard_partial_failure(
+                        operation,
+                        &[format!("shard {shard}: {error}")],
+                    ))
+                }
+            }
+        }
+        let mut created = Vec::new();
+        for (shard, exists) in already.iter().enumerate() {
+            if *exists {
+                continue;
+            }
+            let _scope = crate::progress::shard_scope(shard);
+            let outcome = match index_injected_failure(operation, shard) {
+                Some(error) => Err(error),
+                None => create(&self.collections[shard]),
+            };
+            match outcome {
+                Ok(()) => created.push(shard),
+                Err(error) => {
+                    let mut rollback_failures = Vec::new();
+                    for &done in &created {
+                        let _scope = crate::progress::shard_scope(done);
+                        match rollback(&self.collections[done]) {
+                            Ok(_) => {}
+                            Err(rollback_error) => {
+                                rollback_failures.push(format!("shard {done}: {rollback_error}"))
+                            }
+                        }
+                    }
+                    let mut reason = format!("partial failure on shard {shard}: {error}");
+                    if !created.is_empty() {
+                        if rollback_failures.is_empty() {
+                            reason.push_str(&format!(
+                                "; rolled back copies created by this call on shard(s) {created:?}"
+                            ));
+                        } else {
+                            reason.push_str(&format!(
+                                "; rollback failed on {}",
+                                rollback_failures.join("; ")
+                            ));
+                        }
+                    }
+                    return Err(Error::ShardedUnsupported {
+                        operation: operation.into(),
+                        reason,
+                    });
+                }
+            }
+        }
         Ok(())
+    }
+
+    pub fn create_text_index(&self, field: &str) -> Result<()> {
+        self.fan_out_index_create(
+            "create_text_index",
+            |collection| {
+                Ok(collection
+                    .list_text_indexes()?
+                    .iter()
+                    .any(|name| name == field))
+            },
+            |collection| collection.create_text_index(field),
+            |collection| collection.drop_text_index(field),
+        )
     }
 
     pub fn drop_text_index(&self, field: &str) -> Result<bool> {
@@ -3916,10 +5408,17 @@ impl ShardedCollection {
     }
 
     pub fn create_fuzzy_index(&self, field: &str) -> Result<()> {
-        self.fan_out_index("create_fuzzy_index", |collection| {
-            collection.create_fuzzy_index(field)
-        })?;
-        Ok(())
+        self.fan_out_index_create(
+            "create_fuzzy_index",
+            |collection| {
+                Ok(collection
+                    .list_fuzzy_indexes()?
+                    .iter()
+                    .any(|name| name == field))
+            },
+            |collection| collection.create_fuzzy_index(field),
+            |collection| collection.drop_fuzzy_index(field),
+        )
     }
 
     pub fn drop_fuzzy_index(&self, field: &str) -> Result<bool> {
@@ -3948,10 +5447,17 @@ impl ShardedCollection {
         dims: usize,
         metric: VectorMetric,
     ) -> Result<()> {
-        self.fan_out_index("create_vector_index", |collection| {
-            collection.create_vector_index(field, dims, metric)
-        })?;
-        Ok(())
+        self.fan_out_index_create(
+            "create_vector_index",
+            |collection| {
+                Ok(collection
+                    .list_vector_indexes()?
+                    .iter()
+                    .any(|def| def.field == field))
+            },
+            |collection| collection.create_vector_index(field, dims, metric),
+            |collection| collection.drop_vector_index(field),
+        )
     }
 
     pub fn drop_vector_index(&self, field: &str) -> Result<bool> {
@@ -3975,18 +5481,24 @@ impl ShardedCollection {
     }
 
     pub fn create_search_index(&self, def: &SearchIndexDef) -> Result<()> {
-        for collection in &self.collections {
-            collection.create_search_index(def)?;
-        }
-        Ok(())
+        let kind = def.kind;
+        let name = def.name.clone();
+        self.fan_out_index_create(
+            "create_search_index",
+            |collection| has_search_index(collection, kind, &name),
+            |collection| collection.create_search_index(def),
+            |collection| collection.drop_search_index(kind, &name),
+        )
     }
 
+    /// Drops one search index from every shard. A shard failure is reported
+    /// with the failed shard ids; the drop already applied on other shards is
+    /// left in place and a rerun finishes the job.
     pub fn drop_search_index(&self, kind: SearchKind, name: &str) -> Result<bool> {
-        let mut dropped = false;
-        for collection in &self.collections {
-            dropped |= collection.drop_search_index(kind, name)?;
-        }
-        Ok(dropped)
+        let dropped = self.fan_out_index("drop_search_index", |collection| {
+            collection.drop_search_index(kind, name)
+        })?;
+        Ok(dropped.into_iter().any(|value| value))
     }
 
     pub fn search(
@@ -4000,6 +5512,7 @@ impl ShardedCollection {
         let take = limit.map(|value| skip.saturating_add(value));
         let mut rows = Vec::new();
         for page in self.fan_out_index("search", |collection| {
+            let take = shard_fetch_depth(collection, take)?;
             collection.search(field, query, filter, 0, take)
         })? {
             rows.extend(page);
@@ -4042,6 +5555,7 @@ impl ShardedCollection {
     ) -> Result<Vec<Value>> {
         let mut rows = Vec::new();
         for page in self.fan_out_index("fuzzy_search", |collection| {
+            let limit = shard_fetch_depth(collection, limit)?;
             collection.fuzzy_search(field, query, max_distance, filter, limit)
         })? {
             rows.extend(page);
@@ -4089,6 +5603,7 @@ impl ShardedCollection {
         let take = limit.map(|value| skip.saturating_add(value));
         let mut rows = Vec::new();
         for page in self.fan_out_index("vector_search", |collection| {
+            let take = shard_fetch_depth(collection, take)?;
             collection.vector_search(field, query, filter, 0, take)
         })? {
             rows.extend(page);
@@ -4193,6 +5708,8 @@ impl ShardedCollection {
         let mut rrf_k = 0usize;
         for out in self.fan_out_index("search_all", |collection| {
             let rtxn = collection.env().read_txn()?;
+            let mut per_shard = per_shard.clone();
+            per_shard.limit = shard_fetch_depth(collection, per_shard.limit)?;
             let out = collection.search_all_in(&rtxn, &per_shard)?;
             rtxn.commit()?;
             Ok(out)
@@ -4252,9 +5769,12 @@ impl ShardedCollection {
     ///
     /// Progress is written after each shard, so a crash or a typed shard
     /// failure leaves a resumable marker instead of starting over. The marker
-    /// is removed only when the last shard completes.
+    /// is removed only when the last shard completes. A marker written for a
+    /// different catalog version (or shard count) is rejected instead of being
+    /// resumed against a changed index definition.
     pub fn reindex(&self) -> Result<Value> {
         let shard_count = self.collections.len();
+        let catalog_version = self.catalog.version;
         let mut progress = self
             .read_reindex_progress()?
             .unwrap_or_else(|| ShardReindexProgress {
@@ -4263,6 +5783,7 @@ impl ShardedCollection {
                 completed: Vec::new(),
                 per_shard: Vec::new(),
                 reindexed: 0,
+                catalog_version: None,
             });
         if progress.shards != shard_count {
             return Err(Error::ShardedUnsupported {
@@ -4274,8 +5795,23 @@ impl ShardedCollection {
                 ),
             });
         }
-        let resumed = !progress.completed.is_empty();
+        match progress.catalog_version {
+            Some(marker_version) if marker_version != catalog_version => {
+                return Err(Error::ShardedUnsupported {
+                    operation: "reindex".into(),
+                    reason: format!(
+                        "stale resume marker: written for catalog version {marker_version} but the catalog is now {catalog_version}; index definitions may have changed, clear {} to rebuild",
+                        self.reindex_progress_path().display()
+                    ),
+                });
+            }
+            None => progress.catalog_version = Some(catalog_version),
+            Some(_) => {}
+        }
+        let completed_before_start = progress.completed.len();
+        let resumed = completed_before_start > 0;
         let stop_after = reindex_stop_after();
+        let fail_shard = reindex_fail_shard();
         let mut completed_this_run = 0usize;
         for (shard, collection) in self.collections.iter().enumerate() {
             if progress.completed.contains(&shard) {
@@ -4283,7 +5819,16 @@ impl ShardedCollection {
             }
             let _scope = crate::progress::shard_scope(shard);
             let started = std::time::Instant::now();
-            let report = match collection.reindex() {
+            let outcome = self.observe_shard(shard, || {
+                if fail_shard == Some(shard) {
+                    Err(Error::Query(format!(
+                        "injected reindex failure on shard {shard} (test failpoint)"
+                    )))
+                } else {
+                    collection.reindex()
+                }
+            });
+            let report = match outcome {
                 Ok(report) => report,
                 Err(error) => {
                     // Persist what already finished so the next call resumes.
@@ -4307,6 +5852,10 @@ impl ShardedCollection {
                 "shard": shard,
                 "status": "done",
                 "reindexed": reindexed,
+                "secondary": report.secondary,
+                "text": report.text,
+                "fuzzy": report.fuzzy,
+                "vector": report.vector,
                 "duration_ms": started.elapsed().as_millis() as u64,
             }));
             self.write_reindex_progress(&progress)?;
@@ -4321,8 +5870,9 @@ impl ShardedCollection {
         Ok(json!({
             "reindexed": progress.reindexed,
             "shards": shard_count,
+            "catalog_version": catalog_version,
             "resumed": resumed,
-            "completed_before_start": progress.completed.len(),
+            "completed_before_start": completed_before_start,
             "per_shard": progress.per_shard,
         }))
     }
@@ -4373,14 +5923,35 @@ impl ShardedCollection {
             let mut per_shard = progress.per_shard.clone();
             for shard in 0..progress.shards {
                 if !progress.completed.contains(&shard) {
-                    per_shard.push(json!({"shard": shard, "status": "pending"}));
+                    per_shard.push(json!({
+                        "shard": shard,
+                        "status": "pending",
+                        "reindexed": 0,
+                        "secondary": [],
+                        "text": [],
+                        "fuzzy": [],
+                        "vector": [],
+                    }));
                 }
             }
             per_shard.sort_by_key(|row| row.get("shard").and_then(Value::as_u64).unwrap_or(0));
+            let sums = |key: &str| -> usize {
+                per_shard
+                    .iter()
+                    .map(|row| row[key].as_array().map(|values| values.len()).unwrap_or(0))
+                    .sum()
+            };
             json!({
                 "shards": progress.shards,
                 "completed": progress.completed.len(),
                 "reindexed": progress.reindexed,
+                "catalog_version": progress.catalog_version,
+                "per_index": {
+                    "secondary": sums("secondary"),
+                    "text": sums("text"),
+                    "fuzzy": sums("fuzzy"),
+                    "vector": sums("vector"),
+                },
                 "per_shard": per_shard,
             })
         }))
@@ -4537,6 +6108,22 @@ fn ensure_doc_id(doc: &mut Value) -> Result<String> {
     Ok(id)
 }
 
+/// Clamps a per-shard fetch depth to the rows that shard can actually hold.
+///
+/// A global page may ask for `skip + limit` rows, but a shard can never return
+/// more documents than it stores; clamping keeps the per-shard page inside the
+/// search page budget without changing the merged result.
+fn shard_fetch_depth(
+    collection: &crate::Collection<'_>,
+    requested: Option<usize>,
+) -> Result<Option<usize>> {
+    let Some(requested) = requested else {
+        return Ok(None);
+    };
+    let documents = collection.count(&Value::Object(Map::new()))?;
+    Ok(Some(requested.min(documents)))
+}
+
 /// Rows the tail of a leading `$search` pipeline needs from the fan-out.
 ///
 /// A leading `$skip`/`$limit` is the only way a `$search` pipeline paginates,
@@ -4655,7 +6242,125 @@ fn merge_filter(doc: &Value, on: &[String]) -> Result<Value> {
     Ok(Value::Object(filter))
 }
 
-fn pipeline_requires_global_plan(pipeline: &[Value]) -> bool {
+/// Deterministic k-way merge cursor over per-shard `_id` keyset pages.
+///
+/// Each shard keeps at most one page in memory. The cursor yields the same
+/// global `_id` order as sorting the full materialized vector, but never holds
+/// the full logical collection.
+struct ShardPageCursor<'a> {
+    sharded: &'a ShardedCollection,
+    filter: Value,
+    projection: Option<Value>,
+    cursors: Vec<ShardPageCursorState>,
+}
+
+struct ShardPageCursorState {
+    shard: usize,
+    after: Option<Value>,
+    rows: VecDeque<Value>,
+    done: bool,
+}
+
+const SHARD_STREAM_PAGE: usize = 65536;
+
+impl<'a> ShardPageCursor<'a> {
+    fn new(
+        sharded: &'a ShardedCollection,
+        filter: Value,
+        projection: Option<Value>,
+    ) -> Result<Self> {
+        let mut cursors = Vec::with_capacity(sharded.stores.len());
+        for shard in 0..sharded.stores.len() {
+            let rows = sharded.find_id_page(
+                shard,
+                &filter,
+                None,
+                SHARD_STREAM_PAGE,
+                projection.as_ref(),
+            )?;
+            let done = rows.is_empty();
+            cursors.push(ShardPageCursorState {
+                shard,
+                after: None,
+                rows: VecDeque::from(rows),
+                done,
+            });
+        }
+        Ok(Self {
+            sharded,
+            filter,
+            projection,
+            cursors,
+        })
+    }
+
+    fn advance(&mut self, index: usize) -> Result<()> {
+        if self.cursors[index].done || !self.cursors[index].rows.is_empty() {
+            return Ok(());
+        }
+        let shard = self.cursors[index].shard;
+        let after = self.cursors[index].after.clone();
+        let page = self.sharded.find_id_page(
+            shard,
+            &self.filter,
+            after.as_ref(),
+            SHARD_STREAM_PAGE,
+            self.projection.as_ref(),
+        )?;
+        let state = &mut self.cursors[index];
+        if page.is_empty() {
+            state.done = true;
+        } else {
+            state.rows = VecDeque::from(page);
+        }
+        Ok(())
+    }
+}
+
+impl crate::aggregate::RowCursor for ShardPageCursor<'_> {
+    fn next_row(&mut self) -> Result<Option<Value>> {
+        for index in 0..self.cursors.len() {
+            self.advance(index)?;
+        }
+        let mut best: Option<usize> = None;
+        for index in 0..self.cursors.len() {
+            let Some(doc) = self.cursors[index].rows.front() else {
+                continue;
+            };
+            if best.is_none_or(|current| {
+                compare_id_values(
+                    doc.get("_id"),
+                    self.cursors[current]
+                        .rows
+                        .front()
+                        .and_then(|row| row.get("_id")),
+                )
+                .is_lt()
+            }) {
+                best = Some(index);
+            }
+        }
+        let Some(index) = best else { return Ok(None) };
+        let doc = self.cursors[index]
+            .rows
+            .pop_front()
+            .expect("selected cursor is non-empty");
+        self.cursors[index].after = doc.get("_id").cloned();
+        SHARDED_AGG_STREAMED_DOCS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if self
+            .cursors
+            .iter()
+            .map(|cursor| cursor.rows.len())
+            .sum::<usize>()
+            .is_multiple_of(4096)
+        {
+            crate::memory::check("sharded_aggregate_stream")?;
+        }
+        Ok(Some(doc))
+    }
+}
+
+fn pipeline_requires_stream_plan(pipeline: &[Value]) -> bool {
     let mut group_seen = false;
     let mut match_count = 0usize;
     let mut project_count = 0usize;
@@ -4676,8 +6381,8 @@ fn pipeline_requires_global_plan(pipeline: &[Value]) -> bool {
     }
     // A projection before `$group` changes the group key/inputs. The
     // mergeable group path only receives filter/group/sort/skip/limit, so it
-    // must not silently ignore the projection: use the exact local global
-    // fallback instead.
+    // must not silently ignore the projection: route it through the streaming
+    // plan, which applies the real prefix before grouping.
     group_seen && project_count > 0
 }
 
@@ -5203,6 +6908,630 @@ fn merge_sorted_shards(
     Ok(out)
 }
 
+/// Bounded row batch used by the reshard scanner. The scanner never
+/// materializes a whole shard: it walks `_id` keysets of this size.
+const RESHARD_BATCH: usize = 512;
+
+/// Outcome of an add-shard, resume or rollback operation.
+#[derive(Debug, Clone, Serialize)]
+pub struct ReshardReport {
+    pub name: String,
+    pub operation: String,
+    pub resumed: bool,
+    pub catalog_version_before: u64,
+    pub catalog_version_after: u64,
+    pub routing_epoch_before: u64,
+    pub routing_epoch_after: u64,
+    pub shards_before: usize,
+    pub shards_after: usize,
+    pub moved_documents: u64,
+    pub phase: String,
+    pub state: String,
+}
+
+impl ReshardReport {
+    pub fn to_value(&self) -> Value {
+        json!({
+            "name": self.name,
+            "operation": self.operation,
+            "resumed": self.resumed,
+            "catalog_version_before": self.catalog_version_before,
+            "catalog_version_after": self.catalog_version_after,
+            "routing_epoch_before": self.routing_epoch_before,
+            "routing_epoch_after": self.routing_epoch_after,
+            "shards_before": self.shards_before,
+            "shards_after": self.shards_after,
+            "moved_documents": self.moved_documents,
+            "phase": self.phase,
+            "state": self.state,
+        })
+    }
+}
+
+fn reshard_busy(catalog: &ShardCatalog, state: &str) -> Error {
+    Error::CatalogBusy {
+        name: catalog.name.clone(),
+        catalog_version: catalog.version,
+        state: state.to_string(),
+    }
+}
+
+/// Test-only interruption point. The journal is already durable when this
+/// returns an error, so the next `resume_reshard` exercises the real recovery.
+fn reshard_stop_phase() -> Option<String> {
+    std::env::var("NONODB_RESHARD_STOP_PHASE")
+        .ok()
+        .filter(|phase| !phase.is_empty())
+}
+
+fn stop_reshard_at(phase: &str, name: &str) -> Result<()> {
+    if reshard_stop_phase().as_deref() == Some(phase) {
+        return Err(Error::Query(format!(
+            "injected reshard interruption after phase `{phase}` for `{name}` (test failpoint)"
+        )));
+    }
+    Ok(())
+}
+
+/// Walks one shard in bounded `_id` keysets. `each` sees at most
+/// [`RESHARD_BATCH`] documents and must not depend on the read transaction
+/// staying open after it returns.
+fn scan_shard_batches(
+    collection: &crate::Collection<'_>,
+    mut each: impl FnMut(&[Value]) -> Result<()>,
+) -> Result<()> {
+    let mut last: Option<String> = None;
+    loop {
+        let filter = match &last {
+            Some(id) => json!({"_id": {"$gt": id}}),
+            None => json!({}),
+        };
+        let rows = collection.find(&FindQuery {
+            filter,
+            sort: vec![("_id".to_string(), 1)],
+            limit: Some(RESHARD_BATCH),
+            ..Default::default()
+        })?;
+        if rows.is_empty() {
+            break;
+        }
+        let mut next = last.clone();
+        for doc in &rows {
+            let id = doc
+                .get("_id")
+                .and_then(Value::as_str)
+                .ok_or(Error::InvalidId)?;
+            next = Some(id.to_string());
+        }
+        each(&rows)?;
+        last = next;
+        if rows.len() < RESHARD_BATCH {
+            break;
+        }
+        crate::memory::check("shard_reshard_scan")?;
+    }
+    Ok(())
+}
+
+fn copy_shard_indexes(
+    source: &crate::Collection<'_>,
+    target: &crate::Collection<'_>,
+) -> Result<()> {
+    let existing: HashSet<String> = target
+        .list_index_defs()?
+        .into_iter()
+        .map(|def| def.name())
+        .collect();
+    let specs: Vec<IndexSpec> = source
+        .list_index_defs()?
+        .into_iter()
+        .filter(|def| !existing.contains(&def.name()))
+        .map(|def| IndexSpec {
+            fields: def.effective_fields(),
+            name: def.name(),
+            directions: def.directions(),
+            unique: def.unique,
+            sparse: def.sparse,
+            partial_filter_expression: def.partial_filter_expression.clone(),
+            include: def.include.clone(),
+            geo: def.geo,
+        })
+        .collect();
+    if !specs.is_empty() {
+        target.create_indexes(&specs)?;
+    }
+
+    let rtxn = source.read_txn()?;
+    let search_defs = source.search_index_defs_in(&rtxn)?;
+    let vector_defs = source.list_vector_indexes_in(&rtxn)?;
+    rtxn.commit()?;
+    let text: HashSet<String> = target.list_text_indexes()?.into_iter().collect();
+    let fuzzy: HashSet<String> = target.list_fuzzy_indexes()?.into_iter().collect();
+    for def in search_defs {
+        let present = match def.kind {
+            SearchKind::Text => text.contains(&def.name),
+            SearchKind::Fuzzy => fuzzy.contains(&def.name),
+        };
+        if !present {
+            target.create_search_index(&def)?;
+        }
+    }
+    let vectors: HashSet<String> = target
+        .list_vector_indexes()?
+        .into_iter()
+        .map(|def| def.field)
+        .collect();
+    for def in vector_defs {
+        if !vectors.contains(&def.field) {
+            target.create_vector_index(&def.field, def.dims, def.metric)?;
+        }
+    }
+    Ok(())
+}
+
+fn ensure_new_shard(
+    database_root: &Path,
+    catalog: &ShardCatalog,
+    migration: &ShardMigration,
+    source_collection: Option<&crate::Collection<'_>>,
+) -> Result<Store> {
+    let path = catalog.shard_path(database_root, &migration.added);
+    std::fs::create_dir_all(&path)?;
+    let store = Store::open_with_map_size(&path, catalog.map_size)?;
+    let fresh = store.columnar_settings(&catalog.collection)?.is_none();
+    if fresh {
+        store.create_columnar_collection(&catalog.collection, &catalog.settings)?;
+    }
+    store.ensure_columnar_count(&catalog.collection)?;
+    ShardedCollection::apply_metadata(std::slice::from_ref(&store), catalog)?;
+    if let Some(source) = source_collection {
+        let target = store.collection(&catalog.collection)?;
+        copy_shard_indexes(source, &target)?;
+    }
+    Ok(store)
+}
+
+fn add_reshard_step(catalog: &ShardCatalog, added: &ShardEntry) -> Vec<RoutingStep> {
+    let mut steps = catalog.routing_steps.clone();
+    steps.push(RoutingStep {
+        shard_count: added.id + 1,
+        shard: added.id,
+    });
+    steps
+}
+
+/// Starts an add-shard operation, or resumes it when a journal already exists.
+///
+/// The operation only copies documents that the new routing step assigns to
+/// the new shard (roughly `1/(N+1)` of the collection). Source copies are kept
+/// until every moved document is durable on the new shard, then removed before
+/// the single catalog publish. A crash at any point leaves a durable journal
+/// that [`resume_reshard`] can finish; no reader ever sees a document twice or
+/// loses it because the half-moved topology is `building` and rejects data
+/// operations with `catalog_busy`.
+pub fn add_shard(root: impl AsRef<Path>, name: &str) -> Result<ReshardReport> {
+    let database_root = root.as_ref();
+    let collection_root = database_root.join(name);
+    let _lock = CatalogLock::acquire(&collection_root)?;
+    let mut catalog = read_catalog(&collection_root)?;
+    if let Some(migration) = catalog.migration.clone() {
+        return resume_with_lock(database_root, name, catalog, migration, true);
+    }
+    catalog.ensure_writable_topology()?;
+    if catalog.key != ShardKey::Hash {
+        return Err(Error::ShardedUnsupported {
+            operation: "add_shard".into(),
+            reason: "resharding requires `shard_key: hash`; suffix routing is a test/import helper"
+                .into(),
+        });
+    }
+    let before = catalog.clone();
+    let id = catalog.shards.len();
+    let path = collection_root.join(format!("{SHARD_DIR_PREFIX}{id:04}"));
+    if path.exists() {
+        return Err(Error::Query(format!(
+            "cannot add shard {id}: {} already exists; run shard-repair",
+            path.display()
+        )));
+    }
+    let added = ShardEntry {
+        id,
+        path: ShardCatalog::relative_shard_path(database_root, &path),
+        rows: 0,
+        state: ShardState::Building,
+    };
+    catalog.migration = Some(ShardMigration {
+        operation: "add_shard".into(),
+        previous_shards: id,
+        previous_routing_epoch: catalog.routing_epoch,
+        added: added.clone(),
+        phase: ReshardPhase::Copying,
+        copy_done: Vec::new(),
+        delete_done: Vec::new(),
+        moved_documents: 0,
+        started_ms: now_ms(),
+    });
+    catalog.state = CatalogState::Building;
+    publish_catalog(&collection_root, &mut catalog)?;
+    let migration = catalog.migration.clone().expect("migration was just set");
+    let report = resume_with_lock(database_root, name, catalog, migration, false)?;
+    Ok(ReshardReport {
+        catalog_version_before: before.version,
+        routing_epoch_before: before.routing_epoch,
+        shards_before: before.shards.len(),
+        ..report
+    })
+}
+
+/// Resumes an interrupted add-shard or rollback journal.
+pub fn resume_reshard(root: impl AsRef<Path>, name: &str) -> Result<ReshardReport> {
+    let database_root = root.as_ref();
+    let collection_root = database_root.join(name);
+    let _lock = CatalogLock::acquire(&collection_root)?;
+    let catalog = read_catalog(&collection_root)?;
+    let Some(migration) = catalog.migration.clone() else {
+        return Err(Error::Query(format!(
+            "collection `{name}` has no interrupted reshard to resume"
+        )));
+    };
+    resume_with_lock(database_root, name, catalog, migration, true)
+}
+
+fn resume_with_lock(
+    database_root: &Path,
+    name: &str,
+    mut catalog: ShardCatalog,
+    migration: ShardMigration,
+    resumed: bool,
+) -> Result<ReshardReport> {
+    let collection_root = database_root.join(name);
+    let version_before = catalog.version;
+    let epoch_before = catalog.routing_epoch;
+    let shards_before = catalog.shards.len();
+    let source_paths: Vec<PathBuf> = catalog
+        .shards
+        .iter()
+        .map(|shard| catalog.shard_path(database_root, shard))
+        .collect();
+    let mut source_stores = Vec::with_capacity(source_paths.len());
+    for path in &source_paths {
+        source_stores.push(Store::open_with_map_size(path, catalog.map_size)?);
+    }
+    let source_collections = persistent_collections(&source_stores, &catalog.collection)?;
+    let source_first = source_collections.first();
+
+    if migration.operation == "rollback" {
+        return finish_rollback(
+            database_root,
+            name,
+            collection_root,
+            catalog,
+            migration,
+            source_stores,
+            source_collections,
+            version_before,
+            epoch_before,
+            shards_before,
+            resumed,
+        );
+    }
+
+    let new_store = ensure_new_shard(
+        database_root,
+        &catalog,
+        &migration,
+        source_first.map(|collection| collection as &crate::Collection<'_>),
+    )?;
+    let new_collection = new_store.collection(&catalog.collection)?;
+    let steps = add_reshard_step(&catalog, &migration.added);
+
+    if migration.phase == ReshardPhase::Copying {
+        for (shard, collection) in source_collections.iter().enumerate() {
+            if migration.copy_done.contains(&shard) {
+                continue;
+            }
+            let mut moved_here = 0u64;
+            scan_shard_batches(collection, |rows| {
+                for doc in rows {
+                    let id = doc
+                        .get("_id")
+                        .and_then(Value::as_str)
+                        .ok_or(Error::InvalidId)?;
+                    if catalog.route_hash_with(id, &steps) != migration.added.id {
+                        continue;
+                    }
+                    if new_collection.find_by_key(id)?.is_none() {
+                        new_collection.insert_one(doc.clone())?;
+                        moved_here = moved_here.saturating_add(1);
+                    }
+                }
+                Ok(())
+            })?;
+            let migration_mut = catalog.migration.as_mut().expect("journal present");
+            migration_mut.copy_done.push(shard);
+            migration_mut.moved_documents =
+                migration_mut.moved_documents.saturating_add(moved_here);
+            publish_catalog(&collection_root, &mut catalog)?;
+        }
+        let migration_mut = catalog.migration.as_mut().expect("journal present");
+        migration_mut.phase = ReshardPhase::Deleting;
+        publish_catalog(&collection_root, &mut catalog)?;
+        stop_reshard_at("copying", name)?;
+    }
+
+    // Every copied document is durable. Remove the stale source copies before
+    // publishing; if this is interrupted, the journal still points at the old
+    // topology and resume deletes the remaining copies first.
+    let phase = catalog
+        .migration
+        .as_ref()
+        .map(|migration| migration.phase)
+        .unwrap_or(ReshardPhase::Deleting);
+    if phase == ReshardPhase::Deleting {
+        let copy_done = catalog
+            .migration
+            .as_ref()
+            .map(|migration| migration.copy_done.clone())
+            .unwrap_or_default();
+        if copy_done.len() != source_collections.len() {
+            return Err(Error::Query(format!(
+                "reshard journal for `{name}` is corrupt: copy phase incomplete at delete phase"
+            )));
+        }
+        for (shard, collection) in source_collections.iter().enumerate() {
+            let done = catalog
+                .migration
+                .as_ref()
+                .map(|migration| migration.delete_done.contains(&shard))
+                .unwrap_or(false);
+            if done {
+                continue;
+            }
+            scan_shard_batches(collection, |rows| {
+                for doc in rows {
+                    let id = doc
+                        .get("_id")
+                        .and_then(Value::as_str)
+                        .ok_or(Error::InvalidId)?;
+                    if catalog.route_hash_with(id, &steps) == migration.added.id {
+                        collection.delete(&json!({"_id": id}), false)?;
+                    }
+                }
+                Ok(())
+            })?;
+            let migration_mut = catalog.migration.as_mut().expect("journal present");
+            migration_mut.delete_done.push(shard);
+            publish_catalog(&collection_root, &mut catalog)?;
+        }
+        stop_reshard_at("deleting", name)?;
+    }
+
+    // Publish point: shard list, routing step, epoch and state change together
+    // in one durable catalog write. Before this line the old topology is
+    // authoritative; after it the new topology is.
+    let mut added = catalog
+        .migration
+        .as_ref()
+        .map(|migration| migration.added.clone())
+        .ok_or_else(|| Error::Query("reshard journal disappeared before publish".into()))?;
+    added.state = ShardState::Active;
+    added.rows = new_store
+        .columnar_stats(&catalog.collection)?
+        .map_or(0, |stats| stats.rows);
+    let moved = catalog
+        .migration
+        .as_ref()
+        .map(|migration| migration.moved_documents)
+        .unwrap_or(0);
+    let previous_routing_epoch = catalog
+        .migration
+        .as_ref()
+        .map(|migration| migration.previous_routing_epoch)
+        .unwrap_or(catalog.routing_epoch);
+    catalog.shards.push(added.clone());
+    catalog.routing_steps.push(RoutingStep {
+        shard_count: added.id + 1,
+        shard: added.id,
+    });
+    catalog.routing_epoch = catalog.routing_epoch.saturating_add(1).max(1);
+    catalog.state = CatalogState::Active;
+    catalog.migration = None;
+    match catalog.indexes.as_mut() {
+        Some(indexes) => indexes.push(
+            source_first
+                .map(|collection| collection.list_indexes())
+                .transpose()?
+                .unwrap_or_default(),
+        ),
+        None => {
+            catalog.indexes = Some(
+                source_collections
+                    .iter()
+                    .map(|collection| collection.list_indexes())
+                    .collect::<Result<Vec<_>>>()?
+                    .into_iter()
+                    .chain(std::iter::once(Vec::new()))
+                    .collect(),
+            );
+        }
+    }
+    catalog.last_reshard = Some(ReshardRecord {
+        added_shard: added,
+        previous_shards: shards_before,
+        previous_routing_epoch,
+        completed_version: catalog.version.saturating_add(1),
+    });
+    let version_after = publish_catalog(&collection_root, &mut catalog)?;
+    Ok(ReshardReport {
+        name: name.to_string(),
+        operation: "add_shard".into(),
+        resumed,
+        catalog_version_before: version_before,
+        catalog_version_after: version_after,
+        routing_epoch_before: epoch_before,
+        routing_epoch_after: catalog.routing_epoch,
+        shards_before,
+        shards_after: catalog.shards.len(),
+        moved_documents: moved,
+        phase: "complete".into(),
+        state: catalog.state.as_str().into(),
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_rollback(
+    database_root: &Path,
+    name: &str,
+    collection_root: PathBuf,
+    mut catalog: ShardCatalog,
+    migration: ShardMigration,
+    source_stores: Vec<Store>,
+    source_collections: Vec<crate::Collection<'static>>,
+    version_before: u64,
+    epoch_before: u64,
+    shards_before: usize,
+    resumed: bool,
+) -> Result<ReshardReport> {
+    let old_steps: Vec<RoutingStep> = catalog
+        .routing_steps
+        .iter()
+        .filter(|step| step.shard != migration.added.id)
+        .cloned()
+        .collect();
+    let path = catalog.shard_path(database_root, &migration.added);
+    let new_store = Store::open_with_map_size(&path, catalog.map_size)?;
+    let new_collection = new_store.collection(&catalog.collection)?;
+    let mut restored = 0u64;
+    scan_shard_batches(&new_collection, |rows| {
+        for doc in rows {
+            let id = doc
+                .get("_id")
+                .and_then(Value::as_str)
+                .ok_or(Error::InvalidId)?;
+            let target = catalog.route_hash_with(id, &old_steps);
+            if target >= source_collections.len() {
+                return Err(Error::Query(format!(
+                    "rollback route {target} for `{id}` is outside {} shards",
+                    source_collections.len()
+                )));
+            }
+            // A rollback may resurrect an `_id` deleted by the add phase. The
+            // columnar upsert path is the only writer that can restore a
+            // tombstoned id safely; a plain insert would report duplicate_key.
+            let exists = source_collections[target].find_by_key(id)?.is_some();
+            source_collections[target].update_opts(&json!({"_id": id}), doc, false, true)?;
+            if !exists {
+                restored = restored.saturating_add(1);
+            }
+        }
+        Ok(())
+    })?;
+
+    catalog
+        .shards
+        .retain(|shard| shard.id != migration.added.id);
+    catalog.routing_steps = old_steps;
+    catalog.routing_epoch = migration.previous_routing_epoch;
+    catalog.state = CatalogState::Active;
+    catalog.migration = None;
+    catalog.last_reshard = None;
+    if let Some(indexes) = catalog.indexes.as_mut() {
+        if indexes.len() > catalog.shards.len() {
+            indexes.truncate(catalog.shards.len());
+        }
+    }
+    let version_after = publish_catalog(&collection_root, &mut catalog)?;
+    drop(new_store);
+    if path.exists() {
+        std::fs::remove_dir_all(&path)?;
+    }
+    let _ = source_stores;
+    Ok(ReshardReport {
+        name: name.to_string(),
+        operation: "rollback".into(),
+        resumed,
+        catalog_version_before: version_before,
+        catalog_version_after: version_after,
+        routing_epoch_before: epoch_before,
+        routing_epoch_after: catalog.routing_epoch,
+        shards_before,
+        shards_after: catalog.shards.len(),
+        moved_documents: restored,
+        phase: "complete".into(),
+        state: catalog.state.as_str().into(),
+    })
+}
+
+/// Rolls back the most recent completed add-shard, or an in-flight one.
+///
+/// Documents that live on the added shard are copied back to the previous
+/// routing before the catalog forgets that shard; a crash resumes the copy.
+pub fn rollback_reshard(root: impl AsRef<Path>, name: &str) -> Result<ReshardReport> {
+    let database_root = root.as_ref();
+    let collection_root = database_root.join(name);
+    let _lock = CatalogLock::acquire(&collection_root)?;
+    let mut catalog = read_catalog(&collection_root)?;
+    match catalog.migration.clone() {
+        Some(migration) if migration.operation == "rollback" => {}
+        Some(migration) if migration.operation == "add_shard" => {
+            // Roll back an in-flight add from whatever phase it stopped in.
+            // The new shard holds every copied document; the copy/delete phases
+            // are idempotent, so restoring from it is safe in either phase.
+            catalog.migration = Some(ShardMigration {
+                operation: "rollback".into(),
+                previous_shards: migration.previous_shards,
+                previous_routing_epoch: migration.previous_routing_epoch,
+                added: migration.added,
+                phase: ReshardPhase::RollingBack,
+                copy_done: Vec::new(),
+                delete_done: Vec::new(),
+                moved_documents: migration.moved_documents,
+                started_ms: now_ms(),
+            });
+            catalog.state = CatalogState::Building;
+            publish_catalog(&collection_root, &mut catalog)?;
+        }
+        Some(migration) => {
+            return Err(reshard_busy(&catalog, migration.phase_label()));
+        }
+        None => {
+            let record = catalog.last_reshard.clone().ok_or_else(|| {
+                Error::Query(format!(
+                    "collection `{name}` has no completed add-shard to roll back"
+                ))
+            })?;
+            let active = catalog
+                .shards
+                .iter()
+                .any(|shard| shard.id == record.added_shard.id);
+            if !active {
+                return Err(Error::Query(format!(
+                    "collection `{name}` rollback target shard {} is not in the catalog",
+                    record.added_shard.id
+                )));
+            }
+            catalog.migration = Some(ShardMigration {
+                operation: "rollback".into(),
+                previous_shards: record.previous_shards,
+                previous_routing_epoch: record.previous_routing_epoch,
+                added: record.added_shard,
+                phase: ReshardPhase::RollingBack,
+                copy_done: Vec::new(),
+                delete_done: Vec::new(),
+                moved_documents: 0,
+                started_ms: now_ms(),
+            });
+            catalog.state = CatalogState::Building;
+            publish_catalog(&collection_root, &mut catalog)?;
+        }
+    }
+    let migration = catalog
+        .migration
+        .clone()
+        .ok_or_else(|| Error::Query("rollback journal disappeared".into()))?;
+    resume_with_lock(database_root, name, catalog, migration, true)
+}
+
 /// Persists the catalog atomically and durably: write to `catalog.json.tmp`,
 /// fsync the file, rename, then fsync the parent directory.
 pub fn write_catalog(root: &Path, catalog: &ShardCatalog) -> Result<()> {
@@ -5271,6 +7600,88 @@ pub fn health(root: impl AsRef<Path>, name: &str) -> Result<ShardHealth> {
     Ok(catalog_info(root, name)?.health)
 }
 
+/// Compares `<database_root>/<name>/catalog.json` with the on-disk shard set.
+/// Does not open any shard and never deletes or rewrites files.
+pub fn layout(root: impl AsRef<Path>, name: &str) -> Result<ShardLayoutReport> {
+    let database_root = root.as_ref();
+    let catalog = read_catalog(&database_root.join(name))?;
+    Ok(catalog.layout(database_root))
+}
+
+/// Offline repair of a catalog/disk mismatch.
+///
+/// Missing, failed, or unreferenced `shard-*` directories are reported as
+/// typed errors (`missing_shard`, `failed_shard`, `extra_shard`) and nothing is
+/// changed, because deleting an unreferenced shard or fabricating a missing one
+/// can destroy the only copy of data. When the shard set matches, recoverable
+/// catalog state is repaired: stale `catalog.json.tmp` files are removed, a
+/// completed `building` publish is activated, and a stale `repair_required`
+/// flag is cleared with a durable version bump.
+pub fn repair_catalog_layout(root: impl AsRef<Path>, name: &str) -> Result<ShardRepairReport> {
+    let database_root = root.as_ref();
+    let collection_root = database_root.join(name);
+    let catalog = read_catalog(&collection_root)?;
+    if let Some(migration) = &catalog.migration {
+        return Err(Error::CatalogBusy {
+            name: catalog.name.clone(),
+            catalog_version: catalog.version,
+            state: migration.phase_label().to_string(),
+        });
+    }
+    let before_version = catalog.version;
+    let layout = catalog.layout(database_root);
+    if !layout.missing_shards.is_empty() {
+        return Err(Error::Query(format!(
+            "missing_shard name={name} shards={:?} catalog_version={}",
+            layout.missing_shards, before_version
+        )));
+    }
+    if !layout.failed_shards.is_empty() {
+        return Err(Error::Query(format!(
+            "failed_shard name={name} shards={:?} catalog_version={}",
+            layout.failed_shards, before_version
+        )));
+    }
+    if !layout.extra_shards.is_empty() {
+        return Err(Error::Query(format!(
+            "extra_shard name={name} shards={:?} catalog_version={}",
+            layout.extra_shards, before_version
+        )));
+    }
+
+    let mut catalog = catalog;
+    let temporary = collection_root.join(format!("{CATALOG_FILE}.tmp"));
+    let removed_temp_files = if temporary.exists() {
+        std::fs::remove_file(&temporary)?;
+        1
+    } else {
+        0
+    };
+    let cleared_repair_required = catalog.repair_required;
+    catalog.repair_required = false;
+    let activated_building = catalog.state == CatalogState::Building;
+    if activated_building {
+        catalog.state = CatalogState::Active;
+    }
+    let repaired = removed_temp_files > 0 || cleared_repair_required || activated_building;
+    let after_version = if repaired {
+        publish_catalog(&collection_root, &mut catalog)?
+    } else {
+        before_version
+    };
+    Ok(ShardRepairReport {
+        name: name.to_string(),
+        catalog_version_before: before_version,
+        catalog_version_after: after_version,
+        shards_recorded: layout.shards_recorded,
+        shards_present: layout.shards_present,
+        removed_temp_files,
+        cleared_repair_required,
+        activated_building,
+        repaired,
+    })
+}
+
 /// Verifies that every shard recorded in `<database_root>/<name>/catalog.json`
 /// is present on disk. Does not open any shard.
 pub fn validate(root: impl AsRef<Path>, name: &str) -> Result<()> {
@@ -5302,6 +7713,52 @@ mod tests {
             map_size: 64 * 1024 * 1024,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn per_shard_metrics_and_observation_are_keyed_by_physical_shard() {
+        let root = tempfile::tempdir().unwrap();
+        let docs = ShardedCollection::create(root.path(), "docs", options(3)).unwrap();
+        let mut ids = vec![None; 3];
+        for index in 0..10_000 {
+            let id = format!("t46-core-{index:04}");
+            let shard = docs.route_shard(&id);
+            ids[shard].get_or_insert(id);
+            if ids.iter().all(Option::is_some) {
+                break;
+            }
+        }
+        let ids: Vec<String> = ids.into_iter().flatten().collect();
+        for id in &ids {
+            docs.insert_one(json!({"_id": id, "n": 1})).unwrap();
+        }
+        let counts = docs.count_by_shard(&json!({})).unwrap();
+        assert_eq!(counts, vec![1, 1, 1]);
+
+        let observation = docs.observation().unwrap();
+        assert_eq!(observation["routing"]["shard_count"], 3);
+        let shards = observation["shards"].as_array().unwrap();
+        assert_eq!(shards.len(), 3);
+        assert_eq!(
+            shards
+                .iter()
+                .map(|row| row["rows"].as_u64().unwrap())
+                .sum::<u64>(),
+            3
+        );
+        let requests = observation["requests"]["shards"].as_array().unwrap();
+        assert_eq!(requests.len(), 3);
+        assert_eq!(
+            requests
+                .iter()
+                .map(|row| row["requests_total"].as_u64().unwrap())
+                .sum::<u64>(),
+            // Three routed inserts plus three count_by_shard reads.
+            6
+        );
+        assert!(requests
+            .iter()
+            .all(|row| row["errors_total"].as_u64().unwrap() == 0));
     }
 
     #[test]

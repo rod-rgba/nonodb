@@ -772,6 +772,13 @@ When enabled:
   exposes cursor pagination; the GUI does not change the single-collection
   path.
 
+The **Replication** page also renders the sharded block returned by
+`/v1/replication/status`: catalog version and routing epoch per collection,
+per-shard head/applied/lag, missing or failed shards, and per-index coverage
+(`shards_present` / `shard_total`). A missing shard is shown as `missing` and
+marks the collection and reload status degraded; it is never hidden as
+"caught up". `/readyz` exposes the same missing/failed counters.
+
 `list_collections` metadata uses the flat `sharded: true` +
 `shard_count`/`shard_key`/`catalog_version`/`health` shape defined in the
 [sharding design contract](sharding-backend-contract.md).

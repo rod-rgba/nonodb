@@ -204,6 +204,21 @@ pub fn unsupported_for_op(op: &str) -> Option<UnsupportedSpec> {
     Some(spec)
 }
 
+/// Stable message for a rejected shard-local unique index.
+pub(crate) const LOCAL_UNIQUE_MESSAGE: &str =
+    "sharded: unique index is only supported on `_id`; other fields would be local per shard";
+
+/// The single global-uniqueness decision shared by the HTTP handlers and the
+/// MongoDB wire path. `_id` routing makes a unique `_id` index globally unique;
+/// every other field would only be unique inside one shard, which must be
+/// rejected instead of silently documented as something it is not.
+pub(crate) fn ensure_global_unique(fields: &[String], unique: bool) -> Result<(), ApiError> {
+    if unique && (fields.len() != 1 || fields[0] != "_id") {
+        return Err(ApiError::new("unsupported_operation", LOCAL_UNIQUE_MESSAGE));
+    }
+    Ok(())
+}
+
 /// Builds the stable `unsupported_operation` error including contract details.
 pub fn unsupported_error(req: &Request, catalog: &ShardCatalog) -> ApiError {
     unsupported_op_error(req.op_name(), catalog)
@@ -233,21 +248,31 @@ pub fn unsupported_op_error(op: &str, catalog: &ShardCatalog) -> ApiError {
 /// that operation has no P0 implementation. Standard collections are untouched.
 pub fn preflight_request(store: &Store, req: &Request) -> Result<(), ApiError> {
     if let Request::WriteBatch { ops, .. } = req {
-        if ops.len() != 1 {
+        let supported_single = matches!(
+            ops.as_slice(),
+            [crate::protocol::WriteOp::Insert { .. }]
+                | [crate::protocol::WriteOp::InsertMany { .. }]
+        );
+        if ops.len() != 1 || !supported_single {
             let mut collections = req.collections();
             if collections.is_empty() {
                 collections = store.sharded_names().unwrap_or_default();
             }
             for coll in collections {
                 if let Ok(Some(catalog)) = store.sharded_catalog(&coll) {
+                    let reason = if ops.len() != 1 {
+                        "cross_shard_atomicity_not_wired"
+                    } else {
+                        "single_op_write_batch_not_wired"
+                    };
                     return Err(ApiError::new(
                         "unsupported_operation",
-                        "sharded: write_batch not supported (cross_shard_atomicity_not_wired)",
+                        format!("sharded: write_batch not supported ({reason})"),
                     )
                     .with_details(json!({
                         "operation": "write_batch",
                         "group": "multi_write",
-                        "reason": "cross_shard_atomicity_not_wired",
+                        "reason": reason,
                         "alternatives": [],
                         "catalog_version": catalog.version,
                         "shard_count": catalog.shard_count(),
@@ -354,6 +379,13 @@ fn invalidate_sharded(root: &Path, coll: &str) {
     }
 }
 
+/// Drops cached shard handles for one logical collection.  Replication installs
+/// catalogs and shard files outside the request path, so it must invalidate the
+/// daemon cache instead of leaving readers on an old routing map.
+pub(crate) fn invalidate_cached(root: &Path, coll: &str) {
+    invalidate_sharded(root, coll);
+}
+
 /// Drops cached shard handles, runs one catalog-authoritative mutation, and
 /// invalidates again so the next request observes the new metadata.
 fn mutate_sharded<T>(
@@ -445,12 +477,26 @@ pub fn create_sharded(
 pub fn collection_metrics(store: &Store, database: &str, coll: &str) -> Result<Value, ApiError> {
     let collection = cached_sharded(store.env().path(), coll)?;
     let stats = collection.stats()?;
+    let observation = collection.observation()?;
     let mut value = crate::metrics::collection_snapshot(database, coll);
     value["sharded"] = json!(true);
     value["shards"] = json!(collection.shard_count());
     value["catalog_version"] = json!(collection.catalog_version());
     value["write_profile"] = json!(collection.catalog().effective_write_profile());
     value["storage"] = serde_json::to_value(stats).map_err(nonodb_core::Error::from)?;
+    // Stable typed block shared with `explain`: routing, per-shard storage,
+    // per-shard request/error/slow counters and the current reindex marker.
+    value["routing"] = observation["routing"].clone();
+    value["shard_details"] = observation["shards"].clone();
+    value["requests"] = observation["requests"].clone();
+    value["reindex"] = collection.reindex_progress()?.unwrap_or(Value::Null);
+    value["index_builds"] = json!(nonodb_core::progress::snapshot()
+        .into_iter()
+        .filter(|build| {
+            build.collection == coll || build.collection == collection.catalog().collection
+        })
+        .collect::<Vec<_>>());
+    value["guards"] = crate::metrics::snapshot()["memory"].clone();
     Ok(value)
 }
 
@@ -494,7 +540,10 @@ fn stamp_stream_seq(store: &Store, coll: &str, doc: &mut Value) -> Result<(), Ap
 }
 
 pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiError> {
-    if let Request::WriteBatch { ops, .. } = req {
+    if let Request::WriteBatch {
+        ops, request_id, ..
+    } = req
+    {
         if ops.len() != 1 {
             return Ok(None);
         }
@@ -510,6 +559,48 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                     object.insert("_id".into(), json!(id));
                 }
                 Ok(Some(json!({"results": [{"inserted_id": id}]})))
+            }
+            crate::protocol::WriteOp::InsertMany { coll, docs } => {
+                let Some(catalog) = store.sharded_catalog(coll)? else {
+                    return Ok(None);
+                };
+                let collection = cached_sharded(store.env().path(), coll)?;
+                let mut shards = std::collections::BTreeSet::new();
+                for doc in docs {
+                    let Some(id) = doc.get("_id").and_then(Value::as_str) else {
+                        return Err(unsupported_op_error("write_batch", &catalog).with_details(
+                            json!({
+                                "operation": "write_batch",
+                                "group": "multi_write",
+                                "reason": "insert_many_requires_explicit_id",
+                                "alternatives": ["send insert_many outside write_batch"],
+                                "catalog_version": catalog.version,
+                                "shard_count": catalog.shard_count(),
+                                "shard_key": catalog.key,
+                            }),
+                        ));
+                    };
+                    shards.insert(collection.shard_for(id));
+                }
+                if shards.len() > 1 {
+                    return Err(unsupported_op_error("write_batch", &catalog).with_details(
+                        json!({
+                            "operation": "write_batch",
+                            "group": "multi_write",
+                            "reason": "atomic_across_shards",
+                            "alternatives": ["send insert_many outside write_batch with a request_id"],
+                            "catalog_version": catalog.version,
+                            "shard_count": catalog.shard_count(),
+                            "shard_key": catalog.key,
+                        }),
+                    ));
+                }
+                let ids = collection.insert_many_with_request(docs, request_id.as_deref())?;
+                Ok(Some(json!({
+                    "results": [{
+                        "inserted_ids": ids.into_iter().map(Value::String).collect::<Vec<_>>()
+                    }]
+                })))
             }
             _ => Ok(None),
         };
@@ -949,12 +1040,14 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             let id = collection.insert_one(doc)?;
             json!({ "inserted_id": requested_id.unwrap_or(Value::String(id)) })
         }
-        Request::InsertMany { docs, .. } => {
+        Request::InsertMany {
+            docs, request_id, ..
+        } => {
             let mut docs = docs.clone();
             for doc in &mut docs {
                 stamp_stream_seq(store, coll, doc)?;
             }
-            let ids = collection.insert_many(&docs)?;
+            let ids = collection.insert_many_with_request(&docs, request_id.as_deref())?;
             json!({
                 "inserted_ids": ids.into_iter().map(Value::String).collect::<Vec<_>>()
             })
@@ -1027,11 +1120,8 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                 .ok_or_else(|| {
                     ApiError::new("invalid_query", "create_index requires `field` or `fields`")
                 })?;
-            if *unique && fields.as_slice() != ["_id".to_string()] {
-                return Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: unique index is only supported on `_id`; other fields would be local per shard",
-                ));
+            if *unique {
+                ensure_global_unique(&fields, true)?;
             }
             let spec = IndexSpec {
                 fields: fields.clone(),
@@ -1046,24 +1136,15 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             collection.create_index(&spec)?;
             json!({
                 "created": fields,
-                "warning": unique.then_some("sharded: unique index is local per shard"),
+                "warning": unique.then_some(
+                    "sharded: a unique index on `_id` is global because `_id` routing is deterministic"
+                ),
             })
         }
         Request::CreateIndexes { indexes, .. } => {
-            if indexes.iter().any(|index| {
-                index.unique
-                    && index
-                        .fields
-                        .clone()
-                        .or_else(|| index.field.clone().map(|field| vec![field]))
-                        .is_some_and(|fields| fields.as_slice() != ["_id".to_string()])
-            }) {
-                return Err(ApiError::new(
-                    "unsupported_operation",
-                    "sharded: unique index is only supported on `_id`; other fields would be local per shard",
-                ));
-            }
-            let mut created = Vec::with_capacity(indexes.len());
+            // Validate every specification before mutating any shard, so a
+            // rejected unique index cannot leave earlier indexes created.
+            let mut parsed = Vec::with_capacity(indexes.len());
             let mut unique = false;
             for index in indexes {
                 let fields = index
@@ -1073,17 +1154,26 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                     .ok_or_else(|| {
                         ApiError::new("invalid_query", "create_index requires `field` or `fields`")
                     })?;
-                let spec = IndexSpec {
-                    fields: fields.clone(),
-                    name: index.name.clone(),
-                    directions: index.directions.clone(),
-                    unique: index.unique,
-                    sparse: index.sparse,
-                    partial_filter_expression: index.partial_filter_expression.clone(),
-                    include: index.include.clone(),
-                    geo: index.geo,
-                };
+                if index.unique {
+                    ensure_global_unique(&fields, true)?;
+                }
                 unique |= index.unique;
+                parsed.push((
+                    IndexSpec {
+                        fields: fields.clone(),
+                        name: index.name.clone(),
+                        directions: index.directions.clone(),
+                        unique: index.unique,
+                        sparse: index.sparse,
+                        partial_filter_expression: index.partial_filter_expression.clone(),
+                        include: index.include.clone(),
+                        geo: index.geo,
+                    },
+                    fields,
+                ));
+            }
+            let mut created = Vec::with_capacity(parsed.len());
+            for (spec, fields) in parsed {
                 collection.create_index(&spec)?;
                 created.push(Value::Array(
                     fields.into_iter().map(Value::String).collect(),
@@ -1091,7 +1181,9 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             }
             json!({
                 "created": created,
-                "warning": unique.then_some("sharded: unique index is local per shard"),
+                "warning": unique.then_some(
+                    "sharded: a unique index on `_id` is global because `_id` routing is deterministic"
+                ),
             })
         }
         Request::DropIndex { field, .. } => {
@@ -1193,7 +1285,11 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
             ..
         } => {
             if let Some(pipeline) = pipeline {
-                return Ok(Some(collection.explain_aggregate(pipeline)?));
+                let mut out = collection.explain_aggregate(pipeline)?;
+                if let Some(object) = out.as_object_mut() {
+                    object.insert("sharding_metadata".into(), collection.observation()?);
+                }
+                return Ok(Some(out));
             }
             let catalog = collection.catalog();
             if let Some(id) = filter.get("_id").and_then(Value::as_str) {
@@ -1243,6 +1339,7 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                             "max_find_docs": nonodb_core::collection::max_find_docs(),
                         }),
                     );
+                    object.insert("sharding_metadata".into(), collection.observation()?);
                 }
                 out
             } else {
@@ -1273,6 +1370,7 @@ pub fn try_execute(store: &Store, req: &Request) -> Result<Option<Value>, ApiErr
                         "max_docs": nonodb_core::aggregate::max_docs(),
                         "max_find_docs": nonodb_core::collection::max_find_docs(),
                     },
+                    "sharding_metadata": collection.observation()?,
                 })
             }
         }
@@ -1401,6 +1499,10 @@ mod tests {
         assert_eq!(out["merge"], "global-sort-merge");
         assert_eq!(out["estimates"]["basis"], "collection_rows_upper_bound");
         assert!(out["limits"]["max_docs"].as_u64().unwrap() > 0);
+        let metadata = &out["sharding_metadata"];
+        assert_eq!(metadata["routing"]["shard_count"], 4);
+        assert_eq!(metadata["shards"].as_array().unwrap().len(), 4);
+        assert_eq!(metadata["requests"]["shards"].as_array().unwrap().len(), 4);
 
         let lookup: Request = serde_json::from_value(json!({
             "op": "lookup",
@@ -1943,6 +2045,64 @@ mod tests {
     }
 
     #[test]
+    fn sharded_unique_index_outside_id_is_rejected_on_every_surface() {
+        // The same helper backs `create_index`, `create_indexes`, and the
+        // MongoDB wire path, so all three decisions are identical.
+        let error = ensure_global_unique(&["email".to_string()], true).unwrap_err();
+        assert_eq!(error.code, "unsupported_operation");
+        assert_eq!(error.message, LOCAL_UNIQUE_MESSAGE);
+        assert!(ensure_global_unique(&["_id".to_string()], true).is_ok());
+        assert!(ensure_global_unique(&["email".to_string()], false).is_ok());
+        assert!(ensure_global_unique(&["_id".to_string(), "n".to_string()], true).is_err());
+
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let plan = ValidatedShardedCreate {
+            shards: 3,
+            shard_key: ShardKey::Hash,
+            map_size: 16 * 1024 * 1024,
+            profile: CollectionProfile::Columnar,
+        };
+        create_sharded(&store, "docs", &plan, Default::default()).unwrap();
+
+        let create: Request = serde_json::from_value(json!({
+            "op": "create_index", "coll": "docs", "field": "email", "unique": true
+        }))
+        .unwrap();
+        let error = try_execute(&store, &create).unwrap_err();
+        assert_eq!(error.code, "unsupported_operation");
+        assert!(error.message.contains("local per shard"));
+
+        let create_many: Request = serde_json::from_value(json!({
+            "op": "create_indexes", "coll": "docs",
+            "indexes": [
+                {"field": "n"},
+                {"field": "email", "unique": true}
+            ]
+        }))
+        .unwrap();
+        let error = try_execute(&store, &create_many).unwrap_err();
+        assert_eq!(error.code, "unsupported_operation");
+        let list: Request = serde_json::from_value(json!({
+            "op": "list_indexes", "coll": "docs"
+        }))
+        .unwrap();
+        let out = try_execute(&store, &list).unwrap().unwrap();
+        assert_eq!(
+            out["indexes"],
+            json!([]),
+            "validation must run before any shard mutation"
+        );
+
+        let create_id: Request = serde_json::from_value(json!({
+            "op": "create_index", "coll": "docs", "field": "_id", "unique": true
+        }))
+        .unwrap();
+        let out = try_execute(&store, &create_id).unwrap().unwrap();
+        assert_eq!(out["created"], json!(["_id"]));
+    }
+
+    #[test]
     fn sharded_create_rejects_unknown_shard_key() {
         let options = ShardedOptions {
             shard_key: Some("field:tenant".into()),
@@ -2282,5 +2442,166 @@ mod sharded_cursor_tests {
         assert!(registry.close(id, "alice"));
         assert!(registry.close(id, "alice"));
         assert!(registry.begin(id, "alice").is_err());
+    }
+    #[test]
+    fn sharded_observability_counts_are_per_logical_collection_and_shard() {
+        let dir = tempfile::tempdir().unwrap();
+        let sharded = ShardedCollection::create(
+            dir.path(),
+            "docs",
+            nonodb_core::shard::ShardOptions {
+                shards: 3,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut ids: Vec<Option<String>> = vec![None; 3];
+        for index in 0..10_000 {
+            let id = format!("t46-observability-{index:04}");
+            let shard = sharded.route_shard(&id);
+            ids[shard].get_or_insert(id);
+            if ids.iter().all(Option::is_some) {
+                break;
+            }
+        }
+        let ids: Vec<String> = ids.into_iter().flatten().collect();
+        let store = Store::open(dir.path()).unwrap();
+        store.register_sharded("docs", sharded.catalog()).unwrap();
+        drop(sharded);
+
+        // One document per shard through the daemon's cached handle, so the
+        // counters observed below belong to the same handle the plan uses.
+        // Single inserts avoid the global `insert_many` failpoint that other
+        // tests toggle while this test runs in parallel.
+        for id in &ids {
+            let insert: Request = serde_json::from_value(json!({
+                "op": "insert",
+                "coll": "docs",
+                "doc": {"_id": id},
+            }))
+            .unwrap();
+            let out = try_execute(&store, &insert).unwrap().unwrap();
+            assert_eq!(out["inserted_id"], id.as_str());
+        }
+
+        let explain: Request = serde_json::from_value(json!({
+            "op": "explain",
+            "coll": "docs",
+            "filter": {"n": {"$gte": 0}}
+        }))
+        .unwrap();
+        let out = try_execute(&store, &explain).unwrap().unwrap();
+        assert_eq!(out["sharded"], true);
+        let metadata = &out["sharding_metadata"];
+        assert_eq!(metadata["routing"]["shard_count"], 3);
+        assert_eq!(metadata["routing"]["shard_key"], "hash");
+        assert_eq!(metadata["routing"]["catalog_version"], 1);
+        let shards = metadata["shards"].as_array().unwrap();
+        assert_eq!(shards.len(), 3);
+        assert_eq!(
+            shards
+                .iter()
+                .map(|row| row["rows"].as_u64().unwrap())
+                .sum::<u64>(),
+            3
+        );
+        let requests = metadata["requests"]["shards"].as_array().unwrap();
+        assert_eq!(requests.len(), 3);
+        assert_eq!(
+            requests
+                .iter()
+                .map(|row| row["requests_total"].as_u64().unwrap())
+                .sum::<u64>(),
+            3
+        );
+
+        let metrics = collection_metrics(&store, "default", "docs").unwrap();
+        assert_eq!(metrics["sharded"], true);
+        assert_eq!(metrics["routing"]["shard_count"], 3);
+        assert_eq!(metrics["shard_details"].as_array().unwrap().len(), 3);
+        assert_eq!(metrics["storage"]["rows"], 3);
+        assert!(metrics["guards"]["pressure"].is_number());
+        assert!(metrics["index_builds"].is_array());
+        assert!(metrics["reindex"].is_null());
+
+        // A typed per-shard failure must leave the observability surface
+        // intact and increment that shard's error counter.
+        let duplicate: Request = serde_json::from_value(json!({
+            "op": "insert",
+            "coll": "docs",
+            "doc": {"_id": ids[0]},
+        }))
+        .unwrap();
+        let error = try_execute(&store, &duplicate).unwrap_err();
+        assert_eq!(error.code, "duplicate_key");
+        let metrics = collection_metrics(&store, "default", "docs").unwrap();
+        assert_eq!(metrics["shard_details"].as_array().unwrap().len(), 3);
+        let requests = metrics["requests"]["shards"].as_array().unwrap();
+        assert_eq!(
+            requests
+                .iter()
+                .map(|row| row["errors_total"].as_u64().unwrap())
+                .sum::<u64>(),
+            1
+        );
+    }
+
+    #[test]
+    fn sharded_insert_many_partial_commit_is_a_typed_error_not_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let sharded = ShardedCollection::create(
+            dir.path(),
+            "docs",
+            nonodb_core::shard::ShardOptions {
+                shards: 3,
+                map_size: 16 * 1024 * 1024,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        // One explicit id per shard so the request really spans shards.
+        let mut ids: Vec<Option<String>> = vec![None; 3];
+        for index in 0..10_000 {
+            let id = format!("t43-daemon-{index:04}");
+            let shard = sharded.route_shard(&id);
+            ids[shard].get_or_insert(id);
+            if ids.iter().all(Option::is_some) {
+                break;
+            }
+        }
+        let ids: Vec<String> = ids.into_iter().flatten().collect();
+        let store = Store::open(dir.path()).unwrap();
+        store.register_sharded("docs", sharded.catalog()).unwrap();
+        let failed_shard = sharded.route_shard(&ids[1]);
+        drop(sharded);
+
+        let request: Request = serde_json::from_value(json!({
+            "op": "insert_many",
+            "coll": "docs",
+            "request_id": "daemon-partial-1",
+            "docs": ids.iter().map(|id| json!({"_id": id})).collect::<Vec<_>>(),
+        }))
+        .unwrap();
+        std::env::set_var("NONODB_SHARD_WRITE_FAIL_SHARD", failed_shard.to_string());
+        std::env::set_var("NONODB_SHARD_WRITE_FAIL_PHASE", "before_commit");
+        let error = try_execute(&store, &request).unwrap_err();
+        std::env::remove_var("NONODB_SHARD_WRITE_FAIL_SHARD");
+        std::env::remove_var("NONODB_SHARD_WRITE_FAIL_PHASE");
+
+        assert_eq!(error.code, "partial_commit");
+        let details = error.details.as_ref().expect("partial commit details");
+        assert_eq!(details["retry_safe"], json!(true));
+        assert_eq!(
+            details["failed_shards"][0]["shard"],
+            json!(failed_shard as u32)
+        );
+        assert_eq!(details["committed_shards"].as_array().unwrap().len(), 2);
+
+        // The same request id completes the missing shard without duplicates.
+        let value = try_execute(&store, &request).unwrap().unwrap();
+        assert_eq!(value["inserted_ids"].as_array().unwrap().len(), 3);
+        let collection = cached_sharded(store.env().path(), "docs").unwrap();
+        assert_eq!(collection.count(&json!({})).unwrap(), 3);
     }
 }

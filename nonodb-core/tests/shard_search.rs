@@ -345,14 +345,35 @@ fn sharded_search_deep_pagination_replays_without_truncation() {
     let deep_replay = s.search_all(&req(2_000)).unwrap();
     assert_eq!(ids(&deep.results), ids(&deep_replay.results));
 
-    // Above the page budget the call fails loudly instead of short-paging.
-    let over = s
+    // A page past the end is empty, not a silently short page.
+    assert!(
+        s.search("body", "rust", &json!({}), total + 100, Some(page))
+            .unwrap()
+            .is_empty(),
+        "past-the-end page is empty"
+    );
+
+    // Above the page budget a single page fails loudly. (The sharded fan-out
+    // clamps each shard to its own row count, so the budget is enforced by the
+    // collection page API itself.)
+    let store_dir = tempfile::tempdir().unwrap();
+    let store = Store::open(store_dir.path()).unwrap();
+    let local = store
+        .create_collection("docs", CollectionProfile::Columnar)
+        .unwrap();
+    for i in 0..3 {
+        local
+            .insert_one(json!({"_id": format!("l{i}"), "body": "rust engine"}))
+            .unwrap();
+    }
+    local.create_text_index("body").unwrap();
+    let over = local
         .search(
             "body",
             "rust",
             &json!({}),
-            nonodb_core::MAX_SEARCH_PAGE,
-            Some(10),
+            0,
+            Some(nonodb_core::MAX_SEARCH_PAGE + 1),
         )
         .unwrap_err();
     assert!(

@@ -635,9 +635,26 @@ pub fn max_search_page() -> usize {
         .unwrap_or(MAX_SEARCH_PAGE)
 }
 
-/// Validates a `skip + limit` search page and returns the effective limit.
-fn search_page_limit(skip: usize, limit: Option<usize>, what: &str) -> Result<usize> {
+/// Validates a search page size and returns the effective limit.
+///
+/// Only the page itself must fit the budget: an unfiltered index scan resolves
+/// `skip` from the ranked hit list without materializing the prefix, so a deep
+/// page costs one page of rows. Paths that do materialize `skip + limit`
+/// (the TTL overlay) use [`search_page_window`] instead.
+fn search_page_limit(limit: Option<usize>, what: &str) -> Result<usize> {
     let limit = limit.unwrap_or(10);
+    if limit > max_search_page() {
+        return Err(Error::Query(format!(
+            "{what} page limit {limit} exceeds the {} row search page budget; narrow the page",
+            max_search_page()
+        )));
+    }
+    Ok(limit)
+}
+
+/// Validates a page that materializes `skip + limit` rows (TTL overlay).
+fn search_page_window(skip: usize, limit: Option<usize>, what: &str) -> Result<usize> {
+    let limit = search_page_limit(limit, what)?;
     let end = skip.saturating_add(limit);
     if end > max_search_page() {
         return Err(Error::Query(format!(
@@ -4523,10 +4540,10 @@ impl<'e> Collection<'e> {
         limit: Option<usize>,
     ) -> Result<Vec<Value>> {
         if !self.ttl_filter_active(rtxn)? {
-            let limit = search_page_limit(skip, limit, "vector_search")?;
+            let limit = search_page_limit(limit, "vector_search")?;
             return self.vector_search_in_unfiltered(rtxn, field, query, filter, skip, Some(limit));
         }
-        let take = search_page_limit(skip, limit, "vector_search")?;
+        let take = search_page_window(skip, limit, "vector_search")?;
         let target = skip.saturating_add(take);
         if target == 0 {
             return Ok(Vec::new());
@@ -6529,7 +6546,7 @@ impl<'e> Collection<'e> {
         mode: TextQueryMode,
     ) -> Result<Vec<Value>> {
         if !self.ttl_filter_active(rtxn)? {
-            let take = search_page_limit(skip, limit, "search")?;
+            let take = search_page_limit(limit, "search")?;
             return self.search_text_index_in_unfiltered(
                 rtxn,
                 name,
@@ -6540,7 +6557,7 @@ impl<'e> Collection<'e> {
                 mode,
             );
         }
-        let take = search_page_limit(skip, limit, "search")?;
+        let take = search_page_window(skip, limit, "search")?;
         let target = skip.saturating_add(take);
         if target == 0 {
             return Ok(Vec::new());
@@ -6743,7 +6760,10 @@ impl<'e> Collection<'e> {
             Ok(Some(0.0))
         };
         let verify: Option<&DocVerifier<'_>> = (needs_filter || needs_negative).then_some(&verify);
-        let max = limit.unwrap_or(10).min(max_search_page());
+        // Hit-only scans (exact count, facet ids) are allowed past the page
+        // budget up to the match-scan ceiling; page limits for document
+        // searches are enforced by `search_text_index_in` first.
+        let max = limit.unwrap_or(10).min(MAX_SEARCH_MATCH_SCAN);
         if max == 0 {
             return Ok(Vec::new());
         }

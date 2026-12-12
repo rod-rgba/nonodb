@@ -241,3 +241,137 @@ fn restores_whole_root_all_or_nothing() {
         .unwrap();
     assert_eq!(sharded_entry["shards"].as_array().unwrap().len(), 10);
 }
+
+fn build_sharded_image(root: &Path, image: &Path, shards: usize) {
+    let collection = ShardedCollection::create(
+        root,
+        "lookup",
+        ShardOptions {
+            shards,
+            map_size: 32 * 1024 * 1024,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for index in 0..(shards * 5) {
+        collection
+            .insert_one(json!({"_id": format!("doc-{index:04}"), "v": index}))
+            .unwrap();
+    }
+    drop(collection);
+    let backup = Command::new(env!("CARGO_BIN_EXE_nonodb-cli"))
+        .arg("backup")
+        .arg(root)
+        .arg(image)
+        .output()
+        .unwrap();
+    assert!(
+        backup.status.success(),
+        "backup failed: {}",
+        String::from_utf8_lossy(&backup.stderr)
+    );
+}
+
+fn expected_image(image: &Path) -> BTreeMap<PathBuf, String> {
+    let mut expected = fingerprint(image);
+    expected.remove(Path::new("manifest.json"));
+    expected.remove(Path::new("backup-report.json"));
+    expected
+}
+
+#[test]
+fn restore_rejects_mismatched_catalog_version_and_shard_set() {
+    let root = tempfile::tempdir().unwrap();
+    let image = tempfile::tempdir().unwrap();
+    let bad = tempfile::tempdir().unwrap();
+    build_sharded_image(root.path(), image.path(), 3);
+
+    let bad_version = bad.path().join("bad-version");
+    copy_tree(image.path(), &bad_version);
+    let manifest_path = bad_version.join("manifest.json");
+    let mut manifest: Value =
+        serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
+    let entry = manifest["entries"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|entry| entry["name"] == "lookup")
+        .unwrap();
+    entry["catalog_version"] = json!(99);
+    entry["catalog"]["version"] = json!(99);
+    for shard in entry["shards"].as_array_mut().unwrap() {
+        shard["catalog_version"] = json!(99);
+    }
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+
+    let target = bad.path().join("target");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::write(target.join("sentinel.txt"), b"do not touch").unwrap();
+    let before = fingerprint(&target);
+    let result = run_restore(&bad_version, &target, &[]);
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("catalog_mismatch"), "{stderr}");
+    assert!(stderr.contains("entry=lookup"), "{stderr}");
+    assert!(stderr.contains("field=version"), "{stderr}");
+    assert!(stderr.contains("expected=99"), "{stderr}");
+    assert_untouched(&target, &before, "catalog version mismatch");
+
+    let bad_set = bad.path().join("bad-shard-set");
+    copy_tree(image.path(), &bad_set);
+    let manifest_path = bad_set.join("manifest.json");
+    let mut manifest: Value =
+        serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
+    let entry = manifest["entries"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|entry| entry["name"] == "lookup")
+        .unwrap();
+    entry["shards"].as_array_mut().unwrap().pop();
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+
+    let result = run_restore(&bad_set, &target, &[]);
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("shard_set_mismatch"), "{stderr}");
+    assert!(stderr.contains("entry=lookup"), "{stderr}");
+    assert!(stderr.contains("field=shards"), "{stderr}");
+    assert_untouched(&target, &before, "shard set mismatch");
+}
+
+#[test]
+fn restore_cleans_and_recovers_interrupted_staging() {
+    let root = tempfile::tempdir().unwrap();
+    let image = tempfile::tempdir().unwrap();
+    let target = tempfile::tempdir().unwrap();
+    build_sharded_image(root.path(), image.path(), 2);
+
+    // Simulate a crash after the old entry was moved aside but before the
+    // staged copy was renamed into place.
+    let stale = target.path().join(".restore-staging-999999-1234");
+    let old = stale.join("old-lookup");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("partial.txt"), b"interrupted").unwrap();
+    std::fs::create_dir_all(stale.join("lookup/shard-0000")).unwrap();
+    std::fs::write(stale.join("lookup/shard-0000/data.mdb"), b"half staged").unwrap();
+
+    let result = run_restore(image.path(), target.path(), &["--force"]);
+    assert!(
+        result.status.success(),
+        "restore failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(fingerprint(target.path()), expected_image(image.path()));
+    assert!(!stale.exists(), "stale staging directory was not removed");
+    let restored = ShardedCollection::open(target.path(), "lookup").unwrap();
+    assert_eq!(restored.count(&json!({})).unwrap(), 10);
+}

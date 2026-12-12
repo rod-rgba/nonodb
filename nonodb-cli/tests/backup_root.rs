@@ -154,6 +154,8 @@ fn backup_walks_mixed_root_with_readers_and_hashes_every_shard() {
         sharded.count(&json!({})).unwrap()
     );
     assert_eq!(sharded_entry["catalog_version"], 1);
+    assert_eq!(sharded_entry["catalog"]["version"], 1);
+    assert_eq!(sharded_entry["catalog"]["shard_count"], 10);
     let copied_catalog = nonodb_core::shard::read_catalog(&out.path().join("lookup")).unwrap();
     assert_eq!(copied_catalog.version, 1);
     assert_eq!(copied_catalog.shards.len(), 10);
@@ -179,6 +181,7 @@ fn backup_walks_mixed_root_with_readers_and_hashes_every_shard() {
             .collect::<Vec<_>>()
     );
     for shard in shards {
+        assert_eq!(shard["catalog_version"], 1);
         let path = out
             .path()
             .join("lookup")

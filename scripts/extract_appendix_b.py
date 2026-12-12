@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "sharding-todo.md"
-OUT = ROOT / "docs" / "appendix-b-matrix.json"
+OUT = ROOT / "nonodb-daemon" / "tests" / "fixtures" / "appendix-b-matrix.json"
 
 # Operations without a collection-scoped sharded implementation. Everything
 # else in sections 1-10 and 13-17 has a sharded path; section 11/12/14 are

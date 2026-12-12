@@ -1993,6 +1993,16 @@ pub fn start(
                         cycle_failed = true;
                         tracing::warn!(database, error = %error, "replication pull failed");
                     }
+                    // Sharded collections keep one replication log per shard.
+                    // They are pulled only after the standard database log so
+                    // catalog/control-plane changes still land first.
+                    if let Err(error) =
+                        pull_sharded_database(&client, &config, &data_root, &databases, database)
+                            .await
+                    {
+                        cycle_failed = true;
+                        tracing::warn!(database, error = %error, "sharded replication pull failed");
+                    }
                 }
                 if cycle_failed {
                     consecutive_failures = consecutive_failures.saturating_add(1);
@@ -2287,6 +2297,345 @@ async fn pull_database(
     Err("replication catch-up exceeded 100 batches".into())
 }
 
+async fn get_bytes(
+    client: &reqwest::Client,
+    config: &Config,
+    database: &str,
+    action: &str,
+    query: &[(&str, String)],
+    accept: &str,
+) -> Result<Vec<u8>, String> {
+    let path = if database == DEFAULT_DATABASE {
+        format!("/v1/replication/{action}")
+    } else {
+        format!("/{database}/v1/replication/{action}")
+    };
+    let mut url = format!("{}{}", config.source, path);
+    if !query.is_empty() {
+        url.push('?');
+        for (index, (key, value)) in query.iter().enumerate() {
+            if index > 0 {
+                url.push('&');
+            }
+            url.push_str(key);
+            url.push('=');
+            url.push_str(value);
+        }
+    }
+    let mut request = client.get(url).header(reqwest::header::ACCEPT, accept);
+    if let Some(token) = &config.token {
+        request = request.bearer_auth(token);
+    }
+    let response = request.send().await.map_err(|error| {
+        metrics::inc(&metrics::REPLICATION_TRANSPORT_ERRORS);
+        let message = format!("request {path}: {error}");
+        record_transport_error(&message);
+        message
+    })?;
+    let status = response.status();
+    let body = response.bytes().await.map_err(|error| {
+        metrics::inc(&metrics::REPLICATION_TRANSPORT_ERRORS);
+        let message = format!("read {path} response: {error}");
+        record_transport_error(&message);
+        message
+    })?;
+    if !status.is_success() {
+        metrics::inc(&metrics::REPLICATION_TRANSPORT_ERRORS);
+        let message = format!(
+            "{path} -> HTTP {}: {}",
+            status.as_u16(),
+            String::from_utf8_lossy(&body)
+        );
+        record_transport_error(&message);
+        return Err(message);
+    }
+    Ok(body.to_vec())
+}
+
+fn shard_error(context: &str, error: nonodb_core::shard_replication::SyncError) -> String {
+    metrics::inc(&metrics::REPLICATION_APPLY_ERRORS);
+    let message = format!("{context}: {}", error.to_json());
+    record_apply_error(&message);
+    message
+}
+
+fn local_shard_applied(
+    path: &std::path::Path,
+    map_size: usize,
+    origin: &str,
+) -> Result<(u64, u64), String> {
+    let store = nonodb_core::Store::open_with_map_size(path, map_size)
+        .map_err(|error| error.to_string())?;
+    let applied = store
+        .replication_applied(origin)
+        .map_err(|error| error.to_string())?;
+    let epoch = store
+        .replication_applied_epoch(origin)
+        .map_err(|error| error.to_string())?;
+    Ok((applied, epoch))
+}
+
+fn set_local_shard_state(
+    path: &std::path::Path,
+    map_size: usize,
+    origin: &str,
+    applied: u64,
+    head: u64,
+    epoch: u64,
+) -> Result<(), String> {
+    let store = nonodb_core::Store::open_with_map_size(path, map_size)
+        .map_err(|error| error.to_string())?;
+    let current_epoch = store.replication_applied_epoch(origin).unwrap_or(0);
+    store
+        .set_replication_state(origin, applied, head, epoch.max(current_epoch))
+        .map_err(|error| error.to_string())
+}
+
+/// Pulls shard catalogs and per-shard logs for one database.  Catalog versions
+/// and routing epochs are installed before data, each shard is applied
+/// idempotently from its persisted cursor, and any gap/mismatch/partial apply
+/// is returned as a typed error instead of being reported as caught up.
+async fn pull_sharded_database(
+    client: &reqwest::Client,
+    config: &Config,
+    data_root: &std::path::Path,
+    databases: &Databases,
+    database: &str,
+) -> Result<(), String> {
+    pull_sharded_database_inner(
+        client,
+        config,
+        data_root,
+        databases,
+        database,
+        role_is_primary(),
+    )
+    .await
+}
+
+async fn pull_sharded_database_inner(
+    client: &reqwest::Client,
+    config: &Config,
+    data_root: &std::path::Path,
+    databases: &Databases,
+    database: &str,
+    primary: bool,
+) -> Result<(), String> {
+    let listing = get_json(client, config, database, "shards", &[]).await?;
+    let origin = listing
+        .get("origin")
+        .and_then(Value::as_str)
+        .filter(|origin| !origin.is_empty())
+        .map(str::to_string);
+    let Some(origin) = origin else {
+        return Ok(());
+    };
+    let collections = listing
+        .get("collections")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if collections.is_empty() {
+        return Ok(());
+    }
+    let root = databases.root().to_path_buf();
+    let mut sharded_caught_up = true;
+    for collection in collections {
+        if primary {
+            return Ok(());
+        }
+        let collection_root = collection
+            .get("collection_root")
+            .and_then(Value::as_str)
+            .ok_or("shard listing is missing collection_root")?
+            .to_string();
+        let map_size = collection
+            .get("map_size")
+            .and_then(Value::as_u64)
+            .unwrap_or(nonodb_core::store::MAP_SIZE as u64) as usize;
+        let raw = get_bytes(
+            client,
+            config,
+            database,
+            "shards/catalog",
+            &[("path", collection_root.clone())],
+            "application/json",
+        )
+        .await?;
+        let catalog_progress = nonodb_core::shard_replication::apply_catalog_bytes(
+            &root,
+            database,
+            &collection_root,
+            &raw,
+        )
+        .map_err(|error| shard_error("apply shard catalog", error))?;
+        if catalog_progress.applied {
+            crate::sharding::invalidate_cached(&root, &catalog_progress.collection);
+        }
+        let shards = collection
+            .get("shards")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for shard in shards {
+            if primary {
+                return Ok(());
+            }
+            let relative = shard
+                .get("relative")
+                .and_then(Value::as_str)
+                .ok_or("shard listing is missing relative path")?;
+            let Some(safe) = nonodb_core::shard_replication::safe_relative_path(relative) else {
+                return Err(format!("invalid shard path `{relative}` in listing"));
+            };
+            let shard_path = root.join(&safe);
+            let marker = shard_path.join(".bootstrap-incomplete");
+            if marker.is_file() {
+                // A previous bootstrap was interrupted after copying only some
+                // files.  Redo the whole shard instead of resuming a partial
+                // environment.
+                std::fs::remove_dir_all(&shard_path).map_err(|error| error.to_string())?;
+            }
+            let head = shard.get("head").and_then(Value::as_u64).unwrap_or(0);
+            let epoch = shard.get("epoch").and_then(Value::as_u64).unwrap_or(0);
+            if !shard_path.join("data.mdb").is_file() {
+                let snapshot = get_bytes(
+                    client,
+                    config,
+                    database,
+                    "shards/snapshot",
+                    &[("path", relative.to_string())],
+                    "application/octet-stream",
+                )
+                .await?;
+                std::fs::create_dir_all(&shard_path).map_err(|error| error.to_string())?;
+                std::fs::write(&marker, b"copying").map_err(|error| error.to_string())?;
+                let temporary = shard_path.join("data.mdb.tmp");
+                std::fs::write(&temporary, &snapshot).map_err(|error| error.to_string())?;
+                std::fs::rename(&temporary, shard_path.join("data.mdb"))
+                    .map_err(|error| error.to_string())?;
+                // Indexes, segments and other sidecars are part of the shard
+                // state. Copy them as well so a bootstrap is complete.
+                let sidecars = get_json(
+                    client,
+                    config,
+                    database,
+                    "shards/sidecars",
+                    &[("path", relative.to_string())],
+                )
+                .await?;
+                for file in sidecars
+                    .get("files")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                {
+                    let Some(file) = file.as_str() else {
+                        continue;
+                    };
+                    let Some(safe_file) = nonodb_core::shard_replication::safe_relative_path(file)
+                    else {
+                        return Err(format!("invalid shard sidecar path `{file}`"));
+                    };
+                    let bytes = get_bytes(
+                        client,
+                        config,
+                        database,
+                        "shards/sidecar",
+                        &[("path", relative.to_string()), ("file", file.to_string())],
+                        "application/octet-stream",
+                    )
+                    .await?;
+                    let target = shard_path.join(&safe_file);
+                    if let Some(parent) = target.parent() {
+                        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+                    }
+                    let temporary = target.with_file_name(format!(
+                        ".{}.tmp",
+                        target
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .unwrap_or("sidecar")
+                    ));
+                    std::fs::write(&temporary, &bytes).map_err(|error| error.to_string())?;
+                    std::fs::rename(&temporary, &target).map_err(|error| error.to_string())?;
+                }
+                set_local_shard_state(&shard_path, map_size, &origin, head, head, epoch)?;
+                std::fs::remove_file(&marker).map_err(|error| error.to_string())?;
+                metrics::inc(&metrics::REPLICATION_APPLIED_TOTAL);
+                continue;
+            }
+            let (mut applied, _) = local_shard_applied(&shard_path, map_size, &origin)?;
+            if applied > head {
+                return Err(format!(
+                    "replica_ahead: shard `{relative}` applied {applied} is ahead of source head {head}"
+                ));
+            }
+            if applied < head {
+                sharded_caught_up = false;
+            }
+            while applied < head {
+                let changes = get_json(
+                    client,
+                    config,
+                    database,
+                    "shards/changes",
+                    &[
+                        ("path", relative.to_string()),
+                        ("after", applied.to_string()),
+                        ("limit", config.limit.to_string()),
+                    ],
+                )
+                .await?;
+                let batch = changes
+                    .get("changes")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .ok_or("shard changes response is missing `changes`")?;
+                if batch.is_empty() {
+                    return Err(format!(
+                        "replication_gap: shard `{relative}` has no changes after {applied}, source head {head}"
+                    ));
+                }
+                let txns = batch
+                    .iter()
+                    .map(|value| {
+                        serde_json::from_value::<ReplicationTxn>(value.clone())
+                            .map_err(|error| format!("decode shard transaction: {error}"))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                let path = shard_path.clone();
+                let origin = origin.clone();
+                let count = tokio::task::spawn_blocking(move || {
+                    nonodb_core::shard_replication::apply_shard_txns_with_map_size(
+                        &path, &origin, epoch, &txns, map_size,
+                    )
+                })
+                .await
+                .map_err(|error| format!("join shard apply: {error}"))?
+                .map_err(|error| shard_error("apply shard transactions", error))?;
+                if count == 0 {
+                    return Err(format!(
+                        "replication_gap: shard `{relative}` made no progress after {applied}"
+                    ));
+                }
+                applied += count;
+                metrics::add(&metrics::REPLICATION_APPLIED_TOTAL, count);
+            }
+            set_local_shard_state(&shard_path, map_size, &origin, applied, head, epoch)?;
+            metrics::set(&metrics::REPLICATION_LAST_SUCCESS_UNIX, unix_now());
+            record_success();
+        }
+    }
+    if !sharded_caught_up {
+        // The standard log may be caught up while a shard is not.  Auto
+        // failover must wait for the sharded data as well.
+        PROMOTION_READY.store(false, Ordering::Relaxed);
+    }
+    let _ = data_root;
+    Ok(())
+}
+
 fn maybe_restart_for_gap(config: &Config, error: &str, shutdown_tx: &watch::Sender<bool>) {
     if !config.restart_on_gap
         || !(error.contains("replication gap")
@@ -2510,5 +2859,305 @@ mod advertise_tests {
             inferred_advertise_url_for("http://127.0.0.1:7902", "0.0.0.0:7912", false),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod sharded_pull_tests {
+    use super::*;
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+
+    use axum::{
+        extract::{Query, State},
+        http::{header, StatusCode},
+        response::{IntoResponse, Response},
+        routing::get,
+        Json, Router,
+    };
+    use nonodb_core::replication::ReplicationOp;
+    use nonodb_core::shard::{ShardKey, ShardOptions, ShardedCollection};
+    use nonodb_core::shard_replication::{
+        discover_shards, document_change, sharded_status, ShardLocation,
+    };
+
+    const ORIGIN: &str = "node-a";
+
+    #[derive(Clone)]
+    struct Mock {
+        primary: PathBuf,
+    }
+
+    fn location(primary: &Path, relative: &str) -> ShardLocation {
+        discover_shards(primary)
+            .unwrap()
+            .into_iter()
+            .find(|location| location.relative == relative)
+            .unwrap()
+    }
+
+    async fn listing(State(mock): State<Mock>) -> Json<Value> {
+        let collections = sharded_status(&mock.primary, true, Some(ORIGIN)).unwrap();
+        Json(serde_json::json!({
+            "ok": true,
+            "result": {
+                "database": DEFAULT_DATABASE,
+                "sharded": !collections.is_empty(),
+                "origin": ORIGIN,
+                "role": "primary",
+                "collections": collections,
+            }
+        }))
+    }
+
+    async fn catalog(
+        State(mock): State<Mock>,
+        Query(query): Query<HashMap<String, String>>,
+    ) -> Response {
+        let path = mock
+            .primary
+            .join(query["path"].as_str())
+            .join("catalog.json");
+        match std::fs::read(path) {
+            Ok(raw) => (
+                StatusCode::OK,
+                [(header::CONTENT_TYPE, "application/json")],
+                raw,
+            )
+                .into_response(),
+            Err(error) => (StatusCode::NOT_FOUND, error.to_string()).into_response(),
+        }
+    }
+
+    async fn changes(
+        State(mock): State<Mock>,
+        Query(query): Query<HashMap<String, String>>,
+    ) -> Json<Value> {
+        let location = location(&mock.primary, &query["path"]);
+        let store = Store::open_with_map_size(&location.path, 32 * 1024 * 1024).unwrap();
+        let after = query["after"].parse().unwrap();
+        let limit = query["limit"].parse().unwrap();
+        let head = store.replication_head().unwrap();
+        let changes = store.replication_after(after, limit).unwrap();
+        Json(serde_json::json!({
+            "ok": true,
+            "result": {
+                "path": location.relative,
+                "head": head,
+                "after": after,
+                "changes": changes,
+            }
+        }))
+    }
+
+    async fn snapshot(
+        State(mock): State<Mock>,
+        Query(query): Query<HashMap<String, String>>,
+    ) -> Response {
+        let location = location(&mock.primary, &query["path"]);
+        match std::fs::read(location.path.join("data.mdb")) {
+            Ok(raw) => (
+                StatusCode::OK,
+                [(header::CONTENT_TYPE, "application/octet-stream")],
+                raw,
+            )
+                .into_response(),
+            Err(error) => (StatusCode::NOT_FOUND, error.to_string()).into_response(),
+        }
+    }
+
+    fn walk(root: &Path, relative: &str, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(root).unwrap().flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name == "data.mdb"
+                || name == "lock.mdb"
+                || name == ".node"
+                || name == ".bootstrap-incomplete"
+            {
+                continue;
+            }
+            let child = if relative.is_empty() {
+                name.clone()
+            } else {
+                format!("{relative}/{name}")
+            };
+            if entry.file_type().unwrap().is_dir() {
+                walk(&entry.path(), &child, out);
+            } else {
+                out.push(child);
+            }
+        }
+    }
+
+    async fn sidecars(
+        State(mock): State<Mock>,
+        Query(query): Query<HashMap<String, String>>,
+    ) -> Json<Value> {
+        let location = location(&mock.primary, &query["path"]);
+        let mut files = Vec::new();
+        walk(&location.path, "", &mut files);
+        files.sort();
+        Json(serde_json::json!({
+            "ok": true,
+            "result": {"path": location.relative, "files": files},
+        }))
+    }
+
+    async fn sidecar(
+        State(mock): State<Mock>,
+        Query(query): Query<HashMap<String, String>>,
+    ) -> Response {
+        let location = location(&mock.primary, &query["path"]);
+        let path = location.path.join(&query["file"]);
+        match std::fs::read(path) {
+            Ok(raw) => (
+                StatusCode::OK,
+                [(header::CONTENT_TYPE, "application/octet-stream")],
+                raw,
+            )
+                .into_response(),
+            Err(error) => (StatusCode::NOT_FOUND, error.to_string()).into_response(),
+        }
+    }
+
+    fn append(primary: &Path, shard: usize, round: u64) {
+        let location = discover_shards(primary)
+            .unwrap()
+            .into_iter()
+            .find(|location| location.shard == shard)
+            .unwrap();
+        let store = Store::open_with_map_size(&location.path, 32 * 1024 * 1024).unwrap();
+        let id = format!("s{shard}-r{round}");
+        let mut wtxn = store.write_txn().unwrap();
+        store
+            .append_replication_txn_ops_with_epoch_in(
+                &mut wtxn,
+                ORIGIN,
+                1,
+                vec![document_change(
+                    "docs",
+                    "insert",
+                    &id,
+                    None,
+                    Some(serde_json::json!({"_id": id})),
+                )],
+                vec![ReplicationOp::Document { change: 0 }],
+            )
+            .unwrap();
+        wtxn.commit().unwrap();
+    }
+
+    #[tokio::test]
+    async fn pulls_full_and_incremental_shard_state_over_http() {
+        let dir = tempfile::tempdir().unwrap();
+        let primary = dir.path().join("primary");
+        let replica = dir.path().join("replica");
+        std::fs::create_dir_all(&primary).unwrap();
+        {
+            let collection = ShardedCollection::create(
+                &primary,
+                "docs",
+                ShardOptions {
+                    shards: 2,
+                    map_size: 32 * 1024 * 1024,
+                    settings: Default::default(),
+                    key: ShardKey::Hash,
+                },
+            )
+            .unwrap();
+            collection.close();
+        }
+        append(&primary, 0, 0);
+        append(&primary, 1, 0);
+        let first_path = discover_shards(&primary)
+            .unwrap()
+            .into_iter()
+            .find(|location| location.shard == 0)
+            .unwrap()
+            .path;
+        std::fs::write(first_path.join("colproj-test.bin"), b"sidecar").unwrap();
+
+        let app = Router::new()
+            .route("/v1/replication/shards", get(listing))
+            .route("/v1/replication/shards/catalog", get(catalog))
+            .route("/v1/replication/shards/changes", get(changes))
+            .route("/v1/replication/shards/snapshot", get(snapshot))
+            .route("/v1/replication/shards/sidecars", get(sidecars))
+            .route("/v1/replication/shards/sidecar", get(sidecar))
+            .with_state(Mock {
+                primary: primary.clone(),
+            });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let databases = Databases::open(&replica).unwrap();
+        let config = Config {
+            source: format!("http://{address}"),
+            token: None,
+            databases: vec![DEFAULT_DATABASE.to_string()],
+            interval: Duration::from_secs(1),
+            limit: 100,
+            ca_file: None,
+            cert_file: None,
+            key_file: None,
+            bootstrap: "auto".into(),
+            restart_on_gap: false,
+        };
+        let client = config.client().unwrap();
+        pull_sharded_database_inner(
+            &client,
+            &config,
+            &replica,
+            &databases,
+            DEFAULT_DATABASE,
+            false,
+        )
+        .await
+        .unwrap();
+
+        let replicated = discover_shards(&replica).unwrap();
+        assert_eq!(replicated.len(), 2);
+        let source_catalog = nonodb_core::shard::read_catalog(&primary.join("docs")).unwrap();
+        let replica_catalog = nonodb_core::shard::read_catalog(&replica.join("docs")).unwrap();
+        assert_eq!(source_catalog.version, replica_catalog.version);
+        assert_eq!(source_catalog.routing_epoch, replica_catalog.routing_epoch);
+        for location in &replicated {
+            assert!(location.path.join("colproj-test.bin").is_file() || location.shard == 1);
+            let store = Store::open_with_map_size(&location.path, 32 * 1024 * 1024).unwrap();
+            assert_eq!(store.replication_applied(ORIGIN).unwrap(), 1);
+            assert_eq!(store.replication_source_head(ORIGIN).unwrap(), 1);
+        }
+
+        // Incremental pull and idempotent replay.
+        append(&primary, 0, 1);
+        append(&primary, 1, 1);
+        pull_sharded_database_inner(
+            &client,
+            &config,
+            &replica,
+            &databases,
+            DEFAULT_DATABASE,
+            false,
+        )
+        .await
+        .unwrap();
+        pull_sharded_database_inner(
+            &client,
+            &config,
+            &replica,
+            &databases,
+            DEFAULT_DATABASE,
+            false,
+        )
+        .await
+        .unwrap();
+        for location in discover_shards(&replica).unwrap() {
+            let store = Store::open_with_map_size(&location.path, 32 * 1024 * 1024).unwrap();
+            assert_eq!(store.replication_applied(ORIGIN).unwrap(), 2);
+            assert_eq!(store.replication_head().unwrap(), 2);
+        }
     }
 }

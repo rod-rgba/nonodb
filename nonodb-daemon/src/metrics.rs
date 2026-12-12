@@ -729,6 +729,16 @@ pub fn snapshot() -> Value {
     let (event_emitted, event_suppressed) = nonodb_core::events::stats();
     let latency = latency_json();
     let lookup_latency = lookup_latency_json();
+    let memory = nonodb_core::memory::global();
+    let memory_json = json!({
+        "disabled": memory.config.disabled,
+        "pressure": memory.pressure(),
+        "used_bytes": memory.used_bytes(),
+        "reserved_bytes": memory.reserved_bytes(),
+        "limit_bytes": memory.config.limit_bytes,
+        "soft_limit_bytes": memory.config.soft_limit(),
+        "hard_limit_bytes": memory.config.hard_limit(),
+    });
     json!({
         "requests_total": REQUESTS.load(Relaxed),
         "errors_total": ERRORS.load(Relaxed),
@@ -830,6 +840,7 @@ pub fn snapshot() -> Value {
         "certificates": certificates_json(),
         "disk": disk_json(),
         "index_builds": nonodb_core::progress::snapshot(),
+        "memory": memory_json,
         "avg_batch_size": write_ops as f64 / batches as f64,
         "avg_commit_us": commit_ns as f64 / batches as f64 / 1000.0,
     })
@@ -1074,6 +1085,121 @@ pub fn append_replication_metrics(
 /// One `(database, stream, group, committed, head, lag, inflight, dead)` row.
 /// One consumer group's stream state as gathered for the metrics endpoint.
 #[derive(Debug, Clone)]
+/// One physical shard row for Prometheus output. Gathered by the HTTP handler
+/// from each database runtime so two databases with same-named collections
+/// never share a series.
+pub struct ShardMetricRow {
+    pub database: String,
+    pub collection: String,
+    pub shard: u64,
+    pub catalog_version: u64,
+    pub rows: u64,
+    pub buckets: u64,
+    pub data_bytes: u64,
+    pub id_bytes: u64,
+    pub open_bytes: u64,
+    pub sealed_bytes: u64,
+    pub indexes: u64,
+    pub requests: u64,
+    pub errors: u64,
+    pub slow: u64,
+    pub duration_ns: u64,
+}
+
+/// Appends per-logical-collection/per-physical-shard metrics. Every series has
+/// `database`, `collection` and `shard` labels.
+pub fn append_shard_metrics(out: &mut String, rows: &[ShardMetricRow]) {
+    if rows.is_empty() {
+        return;
+    }
+    for (metric, help) in [
+        (
+            "nonodb_shard_catalog_version",
+            "Published shard catalog version.",
+        ),
+        ("nonodb_shard_rows", "Rows stored in one physical shard."),
+        (
+            "nonodb_shard_buckets",
+            "Columnar buckets in one physical shard.",
+        ),
+        (
+            "nonodb_shard_data_bytes",
+            "Data bytes in one physical shard.",
+        ),
+        (
+            "nonodb_shard_id_bytes",
+            "Primary-key bytes in one physical shard.",
+        ),
+        (
+            "nonodb_shard_open_bytes",
+            "Open segment bytes in one physical shard.",
+        ),
+        (
+            "nonodb_shard_sealed_bytes",
+            "Sealed segment bytes in one physical shard.",
+        ),
+        (
+            "nonodb_shard_indexes",
+            "Indexes recorded on one physical shard.",
+        ),
+        (
+            "nonodb_shard_requests_total",
+            "Routed requests executed on one shard.",
+        ),
+        (
+            "nonodb_shard_errors_total",
+            "Failed routed requests on one shard.",
+        ),
+        (
+            "nonodb_shard_slow_queries_total",
+            "Routed requests above the slow threshold.",
+        ),
+        (
+            "nonodb_shard_duration_ns_total",
+            "Total routed request time on one shard.",
+        ),
+    ] {
+        prom_header(
+            out,
+            metric,
+            if metric.ends_with("_total") {
+                "counter"
+            } else {
+                "gauge"
+            },
+            help,
+        );
+        for row in rows {
+            let value = match metric {
+                "nonodb_shard_catalog_version" => row.catalog_version,
+                "nonodb_shard_rows" => row.rows,
+                "nonodb_shard_buckets" => row.buckets,
+                "nonodb_shard_data_bytes" => row.data_bytes,
+                "nonodb_shard_id_bytes" => row.id_bytes,
+                "nonodb_shard_open_bytes" => row.open_bytes,
+                "nonodb_shard_sealed_bytes" => row.sealed_bytes,
+                "nonodb_shard_indexes" => row.indexes,
+                "nonodb_shard_requests_total" => row.requests,
+                "nonodb_shard_errors_total" => row.errors,
+                "nonodb_shard_slow_queries_total" => row.slow,
+                "nonodb_shard_duration_ns_total" => row.duration_ns,
+                _ => 0,
+            };
+            let shard = row.shard.to_string();
+            prom_sample(
+                out,
+                metric,
+                &[
+                    ("database", &row.database),
+                    ("collection", &row.collection),
+                    ("shard", &shard),
+                ],
+                &Value::from(value),
+            );
+        }
+    }
+}
+
 pub struct StreamMetricRow {
     pub database: String,
     pub stream: String,
@@ -1688,10 +1814,38 @@ pub fn prometheus() -> String {
             "avg_commit_us",
             "Average commit time in microseconds.",
         ),
+        (
+            "nonodb_memory_pressure",
+            "memory_pressure",
+            "Memory pressure level: 0 normal, 1 soft, 2 hard.",
+        ),
+        (
+            "nonodb_memory_used_bytes",
+            "memory_used_bytes",
+            "Anonymous RSS attributed to the process memory budget.",
+        ),
+        (
+            "nonodb_memory_reserved_bytes",
+            "memory_reserved_bytes",
+            "Bytes reserved by in-flight operations.",
+        ),
+        (
+            "nonodb_memory_limit_bytes",
+            "memory_limit_bytes",
+            "Configured memory budget.",
+        ),
     ];
     for (name, key, help) in GAUGES {
         prom_header(&mut out, name, "gauge", help);
-        prom_sample(&mut out, name, &[], &snapshot[key]);
+        let value = if key.starts_with("memory_") {
+            snapshot["memory"]
+                .get(key)
+                .cloned()
+                .unwrap_or(Value::from(0))
+        } else {
+            snapshot[key].clone()
+        };
+        prom_sample(&mut out, name, &[], &value);
     }
 
     if let Some(rows) = snapshot["certificates"].as_array() {
@@ -2216,6 +2370,47 @@ mod tests {
         assert!(text.contains(&format!("collection=\"{collection}\"")));
         assert!(text.contains("nonodb_snapshot_success_total{database=\""));
         assert!(text.contains("nonodb_snapshot_age_seconds{database=\""));
+        assert!(text.contains("# TYPE nonodb_memory_pressure gauge"));
+        assert!(text.contains("# TYPE nonodb_memory_used_bytes gauge"));
+        assert!(text.contains("nonodb_memory_limit_bytes "));
+        let snapshot = snapshot();
+        assert!(snapshot["memory"]["pressure"].is_number());
+        assert!(snapshot["memory"]["hard_limit_bytes"].as_u64().unwrap() > 0);
+    }
+
+    #[test]
+    fn shard_metrics_are_keyed_by_database_collection_and_shard() {
+        let mut out = String::new();
+        append_shard_metrics(
+            &mut out,
+            &[ShardMetricRow {
+                database: "alpha".into(),
+                collection: "docs".into(),
+                shard: 2,
+                catalog_version: 7,
+                rows: 11,
+                buckets: 3,
+                data_bytes: 4096,
+                id_bytes: 128,
+                open_bytes: 1024,
+                sealed_bytes: 3072,
+                indexes: 2,
+                requests: 5,
+                errors: 1,
+                slow: 1,
+                duration_ns: 900,
+            }],
+        );
+        assert!(out
+            .contains("nonodb_shard_rows{database=\"alpha\",collection=\"docs\",shard=\"2\"} 11"));
+        assert!(out.contains(
+            "nonodb_shard_requests_total{database=\"alpha\",collection=\"docs\",shard=\"2\"} 5"
+        ));
+        assert!(out.contains(
+            "nonodb_shard_slow_queries_total{database=\"alpha\",collection=\"docs\",shard=\"2\"} 1"
+        ));
+        assert!(out.contains("# TYPE nonodb_shard_rows gauge"));
+        assert!(out.contains("# TYPE nonodb_shard_requests_total counter"));
     }
 
     #[test]

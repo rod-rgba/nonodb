@@ -10,6 +10,7 @@ use axum::{
     Extension, Json,
 };
 use serde::Deserialize;
+use serde_json::json;
 use tokio_util::io::ReaderStream;
 
 use crate::{
@@ -182,6 +183,41 @@ pub async fn status(
                 started,
                 None,
             );
+            let root = state.databases.root().to_path_buf();
+            let sharded_origin = origin.clone();
+            let role_primary = crate::replicator::role_is_primary();
+            let sharded = tokio::task::spawn_blocking(move || {
+                nonodb_core::shard_replication::sharded_status(
+                    &root,
+                    role_primary,
+                    sharded_origin.as_deref(),
+                )
+            })
+            .await;
+            let sharded = sharded.ok().and_then(Result::ok).unwrap_or_default();
+            let shards = sharded
+                .iter()
+                .flat_map(|collection| collection.shards.clone())
+                .collect::<Vec<_>>();
+            let max_shard_lag = sharded
+                .iter()
+                .map(|collection| collection.max_lag)
+                .max()
+                .unwrap_or(0);
+            let missing_shards: usize = sharded
+                .iter()
+                .map(|collection| collection.missing_shards)
+                .sum();
+            let catalog_version = sharded
+                .iter()
+                .map(|collection| collection.catalog_version)
+                .max()
+                .unwrap_or(0);
+            let routing_epoch = sharded
+                .iter()
+                .map(|collection| collection.routing_epoch)
+                .max()
+                .unwrap_or(0);
             ok(serde_json::json!({
                 "database": database,
                 "enabled": origin.is_some(),
@@ -196,6 +232,17 @@ pub async fn status(
                 "applied": applied,
                 "acks": acks,
                 "min_ack": min_ack,
+                "catalog_version": catalog_version,
+                "routing_epoch": routing_epoch,
+                "shards": shards,
+                "sharded": {
+                    "enabled": !sharded.is_empty(),
+                    "collections": sharded,
+                    "max_lag": max_shard_lag,
+                    "missing_shards": missing_shards,
+                    "caught_up": max_shard_lag == 0 && missing_shards == 0,
+                    "degraded": max_shard_lag > 0 || missing_shards > 0,
+                },
                 "replication": crate::replicator::status_json(),
             }))
         }
@@ -521,6 +568,38 @@ pub async fn promote(
             Ok(value) => value,
             Err(response) => return response,
         };
+    if !body.force {
+        // A replica may be caught up on the standard log while one shard still
+        // lags or is missing.  Promotion must not hide that gap.
+        let root = state.databases.root().to_path_buf();
+        let origin = crate::writer::replication_origin();
+        let sharded = tokio::task::spawn_blocking(move || {
+            nonodb_core::shard_replication::sharded_status(&root, false, origin.as_deref())
+        })
+        .await;
+        if let Ok(Ok(collections)) = sharded {
+            if let Some(lagging) = collections.iter().find(|collection| !collection.caught_up) {
+                let shard = lagging
+                    .shards
+                    .iter()
+                    .find(|shard| !shard.replica_present || shard.lag > 0)
+                    .map(|shard| shard.key())
+                    .unwrap_or_else(|| lagging.collection.clone());
+                return role_failure(
+                    &state,
+                    &connection,
+                    principal.name(),
+                    "replication_promote",
+                    started,
+                    "sharded_not_caught_up".to_string(),
+                    format!(
+                        "promotion refused: sharded collection `{}` is not caught up (shard `{shard}`, max lag {}, missing shards {})",
+                        lagging.collection, lagging.max_lag, lagging.missing_shards
+                    ),
+                );
+            }
+        }
+    }
     match crate::replicator::promote_with_fence(
         state.databases.root(),
         body.expected_epoch,
@@ -1230,6 +1309,615 @@ pub async fn changes_default(
     Query(query): Query<ChangesQuery>,
 ) -> AuthResponse {
     changes(
+        State(state),
+        Extension(connection),
+        headers,
+        Path(crate::databases::DEFAULT_DATABASE.to_string()),
+        Query(query),
+    )
+    .await
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShardQuery {
+    pub path: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShardChangesQuery {
+    pub path: String,
+    #[serde(default)]
+    pub after: u64,
+    #[serde(default = "default_limit")]
+    pub limit: usize,
+}
+
+/// Resolves a replication shard path against the discovered topology instead
+/// of trusting the query string.  The returned location can only name a shard
+/// that the catalog already publishes inside `database`.
+fn resolve_shard(
+    state: &AppState,
+    database: &str,
+    raw: &str,
+) -> Result<nonodb_core::shard_replication::ShardLocation, (StatusCode, &'static str, String)> {
+    let root = state.databases.root();
+    let locations = nonodb_core::shard_replication::discover_shards(root).map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "shard_discovery_failed",
+            error.to_string(),
+        )
+    })?;
+    locations
+        .into_iter()
+        .find(|location| location.relative == raw && location.database == database)
+        .ok_or_else(|| {
+            (
+                StatusCode::BAD_REQUEST,
+                "unknown_shard",
+                format!("shard `{raw}` is not part of database `{database}`"),
+            )
+        })
+}
+
+fn open_shard_store(
+    location: &nonodb_core::shard_replication::ShardLocation,
+) -> Result<nonodb_core::Store, (StatusCode, &'static str, String)> {
+    if !location.path.join("data.mdb").is_file() {
+        return Err((
+            StatusCode::NOT_FOUND,
+            "shard_missing",
+            format!("shard `{}` has no data.mdb", location.relative),
+        ));
+    }
+    let catalog = nonodb_core::shard::read_catalog(&location.collection_root).map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "catalog_read_failed",
+            error.to_string(),
+        )
+    })?;
+    nonodb_core::Store::open_with_map_size(&location.path, catalog.map_size).map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "shard_open_failed",
+            error.to_string(),
+        )
+    })
+}
+
+/// Per-shard replication status.  The response includes catalog version,
+/// routing epoch, missing/degraded shard state and sharded index status so the
+/// GUI can render the same contracts as the standard replication status.
+pub async fn shards(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Path(database): Path<String>,
+) -> AuthResponse {
+    let (principal, started) =
+        match start_admin(&state, &connection, &headers, "replication_shards") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+    let database = if database.is_empty() {
+        crate::databases::DEFAULT_DATABASE.to_string()
+    } else {
+        database
+    };
+    if let Err(error) = state.databases.get(&database).await {
+        return failure(StatusCode::BAD_REQUEST, &error.code, error.message);
+    }
+    let root = state.databases.root().to_path_buf();
+    let origin = crate::writer::replication_origin();
+    let role_primary = crate::replicator::role_is_primary();
+    let status_origin = origin.clone();
+    let report = tokio::task::spawn_blocking(move || {
+        nonodb_core::shard_replication::sharded_status(
+            &root,
+            role_primary,
+            status_origin.as_deref(),
+        )
+    })
+    .await;
+    let report = match report {
+        Ok(Ok(status)) => status,
+        Ok(Err(error)) => {
+            return failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "shard_status_failed",
+                error.to_string(),
+            )
+        }
+        Err(error) => {
+            return failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "shard_status_failed",
+                error.to_string(),
+            )
+        }
+    };
+    let collections = report
+        .into_iter()
+        .filter(|collection| collection.database == database)
+        .collect::<Vec<_>>();
+    audit_control(
+        &state,
+        &connection,
+        principal.name(),
+        "replication_shards",
+        true,
+        None,
+        started,
+        None,
+    );
+    ok(json!({
+        "database": database,
+        "sharded": !collections.is_empty(),
+        "origin": origin,
+        "role": crate::replicator::role(),
+        "epoch": crate::replicator::epoch(),
+        "collections": collections,
+    }))
+}
+
+/// Raw catalog bytes for one shard collection.  The replica writes the file
+/// only after `apply_catalog_bytes` accepts the version/routing epoch.
+pub async fn shard_catalog(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Path(database): Path<String>,
+    Query(query): Query<ShardQuery>,
+) -> Response {
+    let database = if database.is_empty() {
+        crate::databases::DEFAULT_DATABASE.to_string()
+    } else {
+        database
+    };
+    let (principal, started) =
+        match start_admin(&state, &connection, &headers, "replication_shard_catalog") {
+            Ok(value) => value,
+            Err(response) => return response.into_response(),
+        };
+    let location = match resolve_shard(&state, &database, &query.path) {
+        Ok(location) => location,
+        Err((status, code, message)) => return failure(status, code, message).into_response(),
+    };
+    let path = location.collection_root.join("catalog.json");
+    let raw = match tokio::fs::read(&path).await {
+        Ok(raw) => raw,
+        Err(error) => {
+            return failure(
+                StatusCode::NOT_FOUND,
+                "catalog_not_found",
+                format!("{}: {error}", path.display()),
+            )
+            .into_response()
+        }
+    };
+    audit_control(
+        &state,
+        &connection,
+        principal.name(),
+        "replication_shard_catalog",
+        true,
+        None,
+        started,
+        None,
+    );
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json")],
+        raw,
+    )
+        .into_response()
+}
+
+/// Raw changes for one shard log.
+pub async fn shard_changes(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Path(database): Path<String>,
+    Query(query): Query<ShardChangesQuery>,
+) -> AuthResponse {
+    let database = if database.is_empty() {
+        crate::databases::DEFAULT_DATABASE.to_string()
+    } else {
+        database
+    };
+    let (principal, started) =
+        match start_admin(&state, &connection, &headers, "replication_shard_changes") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+    let location = match resolve_shard(&state, &database, &query.path) {
+        Ok(location) => location,
+        Err((status, code, message)) => return failure(status, code, message),
+    };
+    let after = query.after;
+    let limit = query.limit.clamp(1, 10_000);
+    let joined = tokio::task::spawn_blocking(move || {
+        let store = open_shard_store(&location)?;
+        let head = store.replication_head().map_err(|error| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "shard_head_failed",
+                error.to_string(),
+            )
+        })?;
+        let changes = store.replication_after(after, limit).map_err(|error| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "shard_changes_failed",
+                error.to_string(),
+            )
+        })?;
+        Ok::<_, (StatusCode, &'static str, String)>(json!({
+            "path": location.relative,
+            "head": head,
+            "after": after,
+            "changes": changes,
+        }))
+    })
+    .await;
+    match joined {
+        Ok(Ok(body)) => {
+            audit_control(
+                &state,
+                &connection,
+                principal.name(),
+                "replication_shard_changes",
+                true,
+                None,
+                started,
+                None,
+            );
+            ok(body)
+        }
+        Ok(Err((status, code, message))) => failure(status, code, message),
+        Err(error) => failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "shard_changes_failed",
+            error.to_string(),
+        ),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShardSidecarQuery {
+    pub path: String,
+    pub file: String,
+}
+
+fn collect_shard_files(root: &FsPath, relative: &str, out: &mut Vec<String>) {
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(_) => return,
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name == "data.mdb"
+            || name == "lock.mdb"
+            || name == ".node"
+            || name.starts_with("data.mdb.before-")
+            || name.ends_with(".tmp")
+            || name.contains(".tmp-")
+            || name == ".bootstrap-incomplete"
+        {
+            continue;
+        }
+        let child_relative = if relative.is_empty() {
+            name.clone()
+        } else {
+            format!("{relative}/{name}")
+        };
+        let path = entry.path();
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => collect_shard_files(&path, &child_relative, out),
+            Ok(kind) if kind.is_file() => out.push(child_relative),
+            _ => {}
+        }
+    }
+}
+
+/// Lists data files belonging to one shard (indexes, segments, sidecars) so a
+/// fresh replica can copy the complete shard state, not just `data.mdb`.
+pub async fn shard_sidecars(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Path(database): Path<String>,
+    Query(query): Query<ShardQuery>,
+) -> AuthResponse {
+    let database = if database.is_empty() {
+        crate::databases::DEFAULT_DATABASE.to_string()
+    } else {
+        database
+    };
+    let (principal, started) =
+        match start_admin(&state, &connection, &headers, "replication_shard_sidecars") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+    let location = match resolve_shard(&state, &database, &query.path) {
+        Ok(location) => location,
+        Err((status, code, message)) => return failure(status, code, message),
+    };
+    let mut files = Vec::new();
+    collect_shard_files(&location.path, "", &mut files);
+    files.sort();
+    audit_control(
+        &state,
+        &connection,
+        principal.name(),
+        "replication_shard_sidecars",
+        true,
+        None,
+        started,
+        None,
+    );
+    ok(json!({"path": location.relative, "files": files}))
+}
+
+/// Raw sidecar file for one shard.  The file path is validated as a relative
+/// path below the shard environment selected by the catalog.
+pub async fn shard_sidecar(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Path(database): Path<String>,
+    Query(query): Query<ShardSidecarQuery>,
+) -> Response {
+    let database = if database.is_empty() {
+        crate::databases::DEFAULT_DATABASE.to_string()
+    } else {
+        database
+    };
+    let (principal, started) =
+        match start_admin(&state, &connection, &headers, "replication_shard_sidecar") {
+            Ok(value) => value,
+            Err(response) => return response.into_response(),
+        };
+    let location = match resolve_shard(&state, &database, &query.path) {
+        Ok(location) => location,
+        Err((status, code, message)) => return failure(status, code, message).into_response(),
+    };
+    let Some(relative) = nonodb_core::shard_replication::safe_relative_path(&query.file) else {
+        return failure(
+            StatusCode::BAD_REQUEST,
+            "invalid_path",
+            "shard sidecar path must be a relative file under the shard",
+        )
+        .into_response();
+    };
+    let path = location.path.join(&relative);
+    if !path.starts_with(&location.path) || !path.is_file() {
+        return failure(
+            StatusCode::NOT_FOUND,
+            "sidecar_not_found",
+            format!("{} is not a shard sidecar", relative.display()),
+        )
+        .into_response();
+    }
+    let file = match tokio::fs::File::open(&path).await {
+        Ok(file) => file,
+        Err(error) => {
+            return failure(
+                StatusCode::NOT_FOUND,
+                "sidecar_not_found",
+                error.to_string(),
+            )
+            .into_response()
+        }
+    };
+    audit_control(
+        &state,
+        &connection,
+        principal.name(),
+        "replication_shard_sidecar",
+        true,
+        None,
+        started,
+        None,
+    );
+    let stream = ReaderStream::new(file);
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/octet-stream")],
+        Body::from_stream(stream),
+    )
+        .into_response()
+}
+
+/// Consistent LMDB copy of one shard environment for a fresh replica.
+pub async fn shard_snapshot(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Path(database): Path<String>,
+    Query(query): Query<ShardQuery>,
+) -> Response {
+    let database = if database.is_empty() {
+        crate::databases::DEFAULT_DATABASE.to_string()
+    } else {
+        database
+    };
+    let (principal, started) =
+        match start_admin(&state, &connection, &headers, "replication_shard_snapshot") {
+            Ok(value) => value,
+            Err(response) => return response.into_response(),
+        };
+    let location = match resolve_shard(&state, &database, &query.path) {
+        Ok(location) => location,
+        Err((status, code, message)) => return failure(status, code, message).into_response(),
+    };
+    let path = std::env::temp_dir().join(format!(
+        "nonodb-shard-{}-{}-{}.mdb",
+        std::process::id(),
+        location.shard,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0)
+    ));
+    let copy_path = path.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let store = open_shard_store(&location)?;
+        let file = store
+            .copy_to_file(&copy_path, nonodb_core::heed::CompactionOption::Enabled)
+            .map_err(|error| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "shard_snapshot_failed",
+                    error.to_string(),
+                )
+            })?;
+        file.sync_all().map_err(|error| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "shard_snapshot_sync_failed",
+                error.to_string(),
+            )
+        })?;
+        Ok::<_, (StatusCode, &'static str, String)>(())
+    })
+    .await;
+    match joined {
+        Ok(Ok(())) => {}
+        Ok(Err((status, code, message))) => return failure(status, code, message).into_response(),
+        Err(error) => {
+            let _ = tokio::fs::remove_file(&path).await;
+            return failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "shard_snapshot_failed",
+                error.to_string(),
+            )
+            .into_response();
+        }
+    }
+    let file = match tokio::fs::File::open(&path).await {
+        Ok(file) => file,
+        Err(error) => {
+            let _ = tokio::fs::remove_file(&path).await;
+            return failure(
+                StatusCode::NOT_FOUND,
+                "shard_snapshot_missing",
+                error.to_string(),
+            )
+            .into_response();
+        }
+    };
+    let stream = ReaderStream::new(file);
+    let body = Body::from_stream(stream);
+    let cleanup = path.clone();
+    tokio::spawn(async move {
+        let _ = tokio::fs::remove_file(cleanup).await;
+    });
+    audit_control(
+        &state,
+        &connection,
+        principal.name(),
+        "replication_shard_snapshot",
+        true,
+        None,
+        started,
+        None,
+    );
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/octet-stream")],
+        body,
+    )
+        .into_response()
+}
+
+pub async fn shard_sidecars_default(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Query(query): Query<ShardQuery>,
+) -> AuthResponse {
+    shard_sidecars(
+        State(state),
+        Extension(connection),
+        headers,
+        Path(crate::databases::DEFAULT_DATABASE.to_string()),
+        Query(query),
+    )
+    .await
+}
+
+pub async fn shard_sidecar_default(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Query(query): Query<ShardSidecarQuery>,
+) -> Response {
+    shard_sidecar(
+        State(state),
+        Extension(connection),
+        headers,
+        Path(crate::databases::DEFAULT_DATABASE.to_string()),
+        Query(query),
+    )
+    .await
+}
+
+pub async fn shards_default(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+) -> AuthResponse {
+    shards(
+        State(state),
+        Extension(connection),
+        headers,
+        Path(crate::databases::DEFAULT_DATABASE.to_string()),
+    )
+    .await
+}
+
+pub async fn shard_catalog_default(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Query(query): Query<ShardQuery>,
+) -> Response {
+    shard_catalog(
+        State(state),
+        Extension(connection),
+        headers,
+        Path(crate::databases::DEFAULT_DATABASE.to_string()),
+        Query(query),
+    )
+    .await
+}
+
+pub async fn shard_changes_default(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Query(query): Query<ShardChangesQuery>,
+) -> AuthResponse {
+    shard_changes(
+        State(state),
+        Extension(connection),
+        headers,
+        Path(crate::databases::DEFAULT_DATABASE.to_string()),
+        Query(query),
+    )
+    .await
+}
+
+pub async fn shard_snapshot_default(
+    State(state): State<AppState>,
+    Extension(connection): Extension<auth::ConnectionAuth>,
+    headers: HeaderMap,
+    Query(query): Query<ShardQuery>,
+) -> Response {
+    shard_snapshot(
         State(state),
         Extension(connection),
         headers,

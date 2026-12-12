@@ -902,7 +902,14 @@ fn sharded_insert_command(
         };
         values.push(bson_doc_json(doc));
     }
-    let inserted = collection.insert_many(&values)?;
+    // The command document has no standard idempotency field. Accept the
+    // same explicit `request_id` as the HTTP API so a retried sharded insert
+    // can skip committed shards instead of duplicating documents.
+    let request_id = body
+        .get_str("request_id")
+        .ok()
+        .or_else(|| body.get_str("requestId").ok());
+    let inserted = collection.insert_many_with_request(&values, request_id)?;
     let mut reply = Document::new();
     reply.insert("n", Bson::Int32(inserted.len() as i32));
     reply.insert("ok", Bson::Double(1.0));
@@ -955,29 +962,12 @@ fn sharded_create_indexes_command(
     let indexes = body
         .get_array("indexes")
         .map_err(|_| bad_value("createIndexes requires an indexes array"))?;
-    let mut created = Vec::new();
-    for item in indexes {
-        let Bson::Document(spec) = item else {
-            return Err(bad_value("index specification must be a document"));
-        };
-        let key = spec
-            .get_document("key")
-            .map_err(|_| bad_value("index key must be a document"))?;
-        let fields: Vec<String> = key.keys().cloned().collect();
-        let name = spec.get_str("name").unwrap_or("").to_string();
-        let unique = spec.get_bool("unique").unwrap_or(false);
-        collection.create_index(&nonodb_core::IndexSpec {
-            fields: fields.clone(),
-            name,
-            directions: Vec::new(),
-            unique,
-            sparse: spec.get_bool("sparse").unwrap_or(false),
-            partial_filter_expression: None,
-            include: Vec::new(),
-            geo: false,
-        })?;
+    let specs = sharded_index_specs(indexes)?;
+    let mut created = Vec::with_capacity(specs.len());
+    for spec in specs {
+        collection.create_index(&spec)?;
         created.push(Value::Array(
-            fields.into_iter().map(Value::String).collect(),
+            spec.fields.into_iter().map(Value::String).collect(),
         ));
     }
     let mut reply = Document::new();
@@ -986,6 +976,35 @@ fn sharded_create_indexes_command(
     reply.insert("numIndexesAfter", Bson::Int32(1 + created.len() as i32));
     reply.insert("ok", Bson::Double(1.0));
     Ok(Some(reply))
+}
+
+/// Parses MongoDB `createIndexes` specifications and applies the same global
+/// uniqueness guard as the HTTP path. Kept separate so the wire decision is
+/// directly testable without a live `AppState`.
+fn sharded_index_specs(indexes: &[Bson]) -> Result<Vec<nonodb_core::IndexSpec>, ApiError> {
+    let mut specs = Vec::with_capacity(indexes.len());
+    for item in indexes {
+        let Bson::Document(spec) = item else {
+            return Err(bad_value("index specification must be a document"));
+        };
+        let key = spec
+            .get_document("key")
+            .map_err(|_| bad_value("index key must be a document"))?;
+        let fields: Vec<String> = key.keys().cloned().collect();
+        let unique = spec.get_bool("unique").unwrap_or(false);
+        crate::sharding::ensure_global_unique(&fields, unique)?;
+        specs.push(nonodb_core::IndexSpec {
+            fields: fields.clone(),
+            name: spec.get_str("name").unwrap_or("").to_string(),
+            directions: Vec::new(),
+            unique,
+            sparse: spec.get_bool("sparse").unwrap_or(false),
+            partial_filter_expression: None,
+            include: Vec::new(),
+            geo: false,
+        });
+    }
+    Ok(specs)
 }
 
 fn db_stats_command(state: &super::AppState) -> Result<Document, ApiError> {
@@ -4051,6 +4070,15 @@ fn mongo_code(error: &ApiError) -> (i32, &'static str) {
         "invalid_query" | "invalid_id" | "invalid_json" | "invalid_collection" => (2, "BadValue"),
         "unauthorized" | "forbidden" => (13, "Unauthorized"),
         "authentication_failed" => (18, "AuthenticationFailed"),
+        // Sharding errors keep the same meaning as the HTTP API. MongoDB has
+        // no native partial-commit code, so it gets a stable dedicated name
+        // instead of falling through to the generic InternalError.
+        "cross_shard" | "unsupported_operation" => (2, "BadValue"),
+        "partial_commit" => (1, "PartialCommit"),
+        "unavailable_shard" => (6, "HostUnreachable"),
+        "resource_exhausted" => (1, "ResourceExhausted"),
+        "shard_limit" => (2, "ShardLimit"),
+        "catalog_busy" | "catalog_stale" => (1, "CatalogConflict"),
         _ => (1, "InternalError"),
     }
 }
@@ -4432,6 +4460,54 @@ mod tests {
         let payload = op_msg_with_body(&request);
         let parsed = parse_op_msg(&payload).unwrap();
         assert_eq!(parsed.get_i32("ping").unwrap(), 1);
+    }
+
+    #[test]
+    fn sharding_error_codes_have_explicit_mongo_mappings() {
+        let partial = ApiError::from(nonodb_core::Error::PartialCommit {
+            operation: "insert_many".into(),
+            catalog_version: 1,
+            committed_shards: vec![0],
+            failed_shards: vec![nonodb_core::error::ShardFailure::new(
+                1,
+                "unavailable_shard",
+                "closed",
+            )],
+            retry_safe: true,
+            retry_hint: "same request_id".into(),
+        });
+        assert_eq!(mongo_code(&partial), (1, "PartialCommit"));
+        assert_eq!(
+            mongo_code(&ApiError::new("cross_shard", "no exact id")),
+            (2, "BadValue")
+        );
+        assert_eq!(
+            mongo_code(&ApiError::new("unavailable_shard", "closed")),
+            (6, "HostUnreachable")
+        );
+    }
+
+    #[test]
+    fn sharded_create_indexes_applies_the_http_unique_guard() {
+        let local_unique = [Bson::Document(bson::doc! {
+            "key": {"email": 1}, "name": "email_1", "unique": true
+        })];
+        let error = sharded_index_specs(&local_unique).unwrap_err();
+        assert_eq!(error.code, "unsupported_operation");
+        assert_eq!(error.message, crate::sharding::LOCAL_UNIQUE_MESSAGE);
+
+        let id_unique = [Bson::Document(bson::doc! {
+            "key": {"_id": 1}, "name": "_id_", "unique": true
+        })];
+        let specs = sharded_index_specs(&id_unique).unwrap();
+        assert_eq!(specs.len(), 1);
+        assert!(specs[0].unique);
+        assert_eq!(specs[0].fields, vec!["_id".to_string()]);
+
+        let non_unique = [Bson::Document(bson::doc! {
+            "key": {"email": 1}, "name": "email_1"
+        })];
+        assert!(sharded_index_specs(&non_unique).is_ok());
     }
 
     #[test]

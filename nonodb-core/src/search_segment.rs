@@ -1891,6 +1891,10 @@ impl SegmentReader {
             })
             .collect::<io::Result<Vec<_>>>()?;
         hits.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.id.cmp(&b.id)));
+        // `push_hit` keeps every hit tied with the boundary score so the top-K
+        // selection is independent of `limit`; trimming here, in `_id` order,
+        // is what makes a page boundary stable across limits.
+        hits.truncate(limit);
         Ok(hits)
     }
 

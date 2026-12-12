@@ -275,8 +275,8 @@ deterministic merge, and `catalog_version` echoed in the result.
 | --- | --- | --- |
 | `set_collection_ttl`, `set_collection_ttl_after`, `get_collection_ttl` | supported (logical) + adapter (apply) | Logical value lives in the catalog; the change is applied to all shards inside one catalog-version bump. Readers take the logical value so the API is consistent even while a shard lags; `health` marks the collection `degraded` until all shards converge. |
 | `backfill_collection_ttl` | adapter (P1) | Per-shard paged backfill with a shared cursor `(shard, after)`. Response must include per-shard progress. |
-| TTL sweeper (`Expire` maintenance) | adapter | Per shard; must be scheduled per shard env, not by the database maintenance thread scanning one `Store`. |
-| `retain_timeseries` | unsupported for sharded | Sharded + timeseries profile is out of scope; `unsupported_operation`. |
+| TTL sweeper (`Expire` maintenance) | adapter (implemented) | Per shard; each shard's own TTL sub-database is swept in its own write transaction, bounded per shard. A failure after another shard committed is a typed `partial_commit`; a missing/failed shard refuses the pass. |
+| `retain_timeseries` | adapter (implemented) | The configured time-field cutoff is deleted per shard; the report is summed and a partial failure is a typed `partial_commit`. Retention is idempotent. |
 
 #### Events / subscriptions / webhooks
 
@@ -340,7 +340,7 @@ after parsing, and the error must be raised before any I/O.
 | `drop_collection` | supported | See §4. |
 | `get_collection_columnar` | adapter (P1) | Aggregate per-shard `columnar_stats` into one document (sums + `shards` breakdown + `catalog_version`). Settings come from the catalog, not from a shard. |
 | `set_collection_columnar` | adapter (P1) | Apply to all shards in one catalog-version bump; only safe while the affected shards have no open sealed-bucket requirement; validate first. |
-| `get_collection_timeseries`, `set_collection_timeseries` | unsupported | Sharded timeseries is out of scope. |
+| `get_collection_timeseries`, `set_collection_timeseries` | supported (logical) | Settings live in the catalog. Shards of a sharded collection are columnar stores, so retention is a per-shard delete by the configured time field. |
 | `get_collection_metrics` | adapter (P2) | Per-shard counters summed; the metrics registry is process-global and keyed by collection name, so the shard dimension must be added first. |
 | `database_stats`, `get_quota`, `set_quota` | needs explicit contract | `storage_stats()` walks `collections_in(rtxn)` of the database env only; shard bytes are invisible. P0: reported quota/usage is `unsupported`-free but **incomplete** — must be labeled (`"sharded_bytes_excluded": true`) or must sum shard `map_used_bytes()` (cheap, preferred). Quota enforcement per shard requires a decision (§9). |
 | `sync` | supported (extended) | Must fsync the database env **and every open shard env**. Otherwise `sync` lies. |
@@ -536,6 +536,9 @@ The logical catalog is stored in the database environment under these keys:
   "map_size": 34359738368,
   "key": "hash",
   "routing_epoch": 1,
+  "routing_steps": [],
+  "migration": null,
+  "last_reshard": null,
   "state": "active",
   "ttl_seconds": null,
   "ttl_purge_history": false,
@@ -560,6 +563,36 @@ Rules:
   a cached count and is never used for routing.
 - Writes are durable: `catalog.json.tmp` → `fsync(file)` → `rename` →
   `fsync(directory)`.
+
+### 4.2.1 Add shard / resharding (T44)
+
+Adding a shard is an online-safe, offline-exclusive topology change; it never
+copies the whole collection and never changes an existing document's shard
+except to move it **to the new shard**.
+
+- Routing is an immutable tree of `routing_steps`. Each completed add appends
+  `{shard_count: N+1, shard: N}`. A document belongs to the newest step whose
+  `hash % shard_count == shard`; otherwise routing falls back to the previous
+  step, then to the legacy `hash % initial_shard_count`. Consequently an add
+  only selects the `1/(N+1)` of documents that satisfy the new modulo boundary.
+- `shard_key: suffix` is rejected with `unsupported_operation`; it remains a
+  test/import helper and has no resharding semantics.
+- An in-flight operation is recorded in `migration` with one of three durable
+  phases: `copying`, `deleting`, `rolling_back`. The catalog is `building` while
+  the journal exists, so data operations fail with `catalog_busy` instead of
+  serving a half-moved set. `resume` continues from the recorded phase; copying,
+  deleting and restoring are idempotent.
+- The publish point is one durable catalog write that appends the new
+  `ShardEntry`, appends the routing step, increments `routing_epoch`, sets
+  `active` and clears `migration`. Before it the old topology is authoritative;
+  after it the new topology is.
+- `last_reshard` records the rollback target. Rollback copies documents back
+  from the added shard, removes the routing step and shard, restores the previous
+  routing epoch and deletes the shard directory. Rollback is allowed both after
+  a completed add and while an add is interrupted.
+- Controls: `nonodb-cli shard-add <data-root> <collection>`,
+  `shard-resume`, `shard-rollback` (all `--json`). The catalog lock makes the
+  operation single-writer; a second process gets a typed lock error.
 
 ### 4.3 `drop_collection`
 
@@ -960,6 +993,35 @@ tools can be developed against real data, and step 8 intentionally lands
 | D16 | Where `ShardPool` lives | (a) `DatabaseRuntime`; (b) global registry | **(a)**: env lifetime must be tied to database eviction, and cache/metrics are already per database. |
 
 ---
+
+## 10. Observability contract
+
+Sharded execution is observable through three surfaces, all derived from the
+same catalog and per-shard handles:
+
+1. `GET /metrics` — a sharded `collection_metrics` entry adds `routing`,
+   `shard_details`, `requests`, `reindex`, `index_builds` and `guards`.
+2. `GET /metrics/prometheus` — one series per `{database, collection, shard}`:
+   `nonodb_shard_rows`, `nonodb_shard_buckets`, `nonodb_shard_data_bytes`,
+   `nonodb_shard_id_bytes`, `nonodb_shard_open_bytes`,
+   `nonodb_shard_sealed_bytes`, `nonodb_shard_indexes`,
+   `nonodb_shard_catalog_version`, `nonodb_shard_requests_total`,
+   `nonodb_shard_errors_total`, `nonodb_shard_slow_queries_total` and
+   `nonodb_shard_duration_ns_total`.
+3. `explain` / `explain_lookup` / `explain` of an aggregation — the existing
+   plan keys stay unchanged and a stable `sharding_metadata` block is added:
+   `routing` (`shard_key`, `shard_count`, `catalog_version`, `state`,
+   `write_profile`, `health`), `shards` (per-shard rows, buckets, byte counts
+   and index names) and `requests` (per-shard requests, errors, slow queries
+   and duration).
+
+Counters are keyed by the physical shard id inside one logical collection
+handle, never by a process-global operation name. `NONODB_SHARD_SLOW_MS`
+(default `100`) controls the slow-query threshold. Memory pressure and reserved
+bytes are exported as `nonodb_memory_*` gauges and appear under `guards`; no
+separate metrics server is added. Sidecar/index build state comes from
+`index_builds` and `reindex` (the existing resumable marker), so a partial
+reindex remains a typed error plus a resumable per-shard row.
 
 ## Appendix A — Evidence index
 

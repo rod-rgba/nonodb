@@ -42,6 +42,8 @@ struct SelectedEntry {
     kind: String,
     artifacts: Vec<Artifact>,
     documents: u64,
+    catalog_version: Option<u64>,
+    shard_bindings: Vec<(u64, String)>,
 }
 
 pub fn run(
@@ -102,8 +104,10 @@ pub fn run(
 
     for entry in &mut selected {
         validate_sources(image, entry)?;
+        validate_catalog_binding(image, entry)?;
     }
 
+    cleanup_stale_staging(root)?;
     let target_state = compare_target(root, &selected)?;
     if target_state.changed_files > 0 {
         for entry in &target_state.changed_entries {
@@ -171,6 +175,7 @@ pub fn run_archive(
         .and_then(Value::as_array)
         .ok_or_else(|| "manifest_invalid error=entries is not an array".to_string())?;
     let selected = select_entries(entries, only, db, collection)?;
+    cleanup_stale_staging(root)?;
     let target_state = compare_target(root, &selected)?;
     if target_state.changed_files > 0 {
         for entry in &target_state.changed_entries {
@@ -317,7 +322,57 @@ fn validate_archive(image: &Path) -> Result<(Value, ArchiveHashes), String> {
             ));
         }
     }
+    validate_archive_catalogs(image, &all)?;
     Ok((manifest, seen))
+}
+
+fn validate_archive_catalogs(image: &Path, entries: &[SelectedEntry]) -> Result<(), String> {
+    let sharded: Vec<&SelectedEntry> = entries
+        .iter()
+        .filter(|entry| entry.kind == "sharded")
+        .collect();
+    if sharded.is_empty() {
+        return Ok(());
+    }
+    let (mut reader, _) = crate::archive::open(image)?;
+    let mut catalogs: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    reader.for_each(|path, size, input| {
+        let relative = path
+            .to_str()
+            .ok_or_else(|| "archive path is not UTF-8".to_string())?;
+        let relative = safe_relative(relative)?;
+        let Some(entry_name) = relative
+            .components()
+            .next()
+            .and_then(|component| match component {
+                std::path::Component::Normal(name) => name.to_str(),
+                _ => None,
+            })
+        else {
+            return Ok(());
+        };
+        if !sharded.iter().any(|entry| entry.name == entry_name)
+            || relative != Path::new(entry_name).join("catalog.json")
+        {
+            return Ok(());
+        }
+        let mut raw = Vec::with_capacity(size as usize);
+        input
+            .read_to_end(&mut raw)
+            .map_err(|e| format!("archive catalog read: {e}"))?;
+        if raw.len() as u64 != size {
+            return Err("archive catalog record truncated".into());
+        }
+        catalogs.insert(entry_name.to_string(), raw);
+        Ok(())
+    })?;
+    for entry in sharded {
+        let raw = catalogs
+            .get(&entry.name)
+            .ok_or_else(|| format!("missing_artifact entry={} path=catalog.json", entry.name))?;
+        validate_catalog_bytes(&entry.name, raw, entry)?;
+    }
+    Ok(())
 }
 
 fn hash_reader(input: &mut dyn std::io::Read, expected: u64) -> Result<String, String> {
@@ -447,11 +502,53 @@ fn select_entries(
                 ))
             }
         };
+        let catalog_version = if kind == "sharded" {
+            let version = entry
+                .get("catalog_version")
+                .and_then(Value::as_u64)
+                .or_else(|| entry.pointer("/catalog/version").and_then(Value::as_u64))
+                .ok_or_else(|| format!("manifest_invalid entry={name} error=no catalog_version"))?;
+            Some(version)
+        } else {
+            None
+        };
+        let shard_bindings = if kind == "sharded" {
+            let mut bindings = Vec::new();
+            for shard in entry
+                .get("shards")
+                .and_then(Value::as_array)
+                .ok_or_else(|| format!("manifest_invalid entry={name} error=no shards"))?
+            {
+                let id = shard.get("id").and_then(Value::as_u64).ok_or_else(|| {
+                    format!("manifest_invalid entry={name} error=shard has no id")
+                })?;
+                let path = shard.get("path").and_then(Value::as_str).ok_or_else(|| {
+                    format!("manifest_invalid entry={name} error=shard has no path")
+                })?;
+                let relative = safe_relative(path).map_err(|error| {
+                    format!("manifest_invalid entry={name} shard={path} error={error}")
+                })?;
+                if let Some(shard_version) = shard.get("catalog_version").and_then(Value::as_u64) {
+                    if Some(shard_version) != catalog_version {
+                        return Err(format!(
+                            "catalog_mismatch entry={name} shard={path} field=catalog_version expected={} actual={shard_version}",
+                            catalog_version.unwrap_or(0)
+                        ));
+                    }
+                }
+                bindings.push((id, relative.to_string_lossy().into_owned()));
+            }
+            bindings
+        } else {
+            Vec::new()
+        };
         selected.push(SelectedEntry {
             name: name.to_string(),
             kind: kind.to_string(),
             artifacts,
             documents,
+            catalog_version,
+            shard_bindings,
         });
     }
 
@@ -651,6 +748,152 @@ fn validate_sources(image: &Path, entry: &SelectedEntry) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn validate_catalog_binding(image: &Path, entry: &SelectedEntry) -> Result<(), String> {
+    if entry.kind != "sharded" {
+        return Ok(());
+    }
+    let path = image.join(&entry.name).join("catalog.json");
+    let raw = std::fs::read(&path).map_err(|error| {
+        format!(
+            "missing_artifact entry={} path=catalog.json error={error}",
+            entry.name
+        )
+    })?;
+    validate_catalog_bytes(&entry.name, &raw, entry)
+}
+
+fn validate_catalog_bytes(name: &str, raw: &[u8], entry: &SelectedEntry) -> Result<(), String> {
+    let expected_version = entry.catalog_version.unwrap_or(0);
+    let catalog: nonodb_core::shard::ShardCatalog =
+        serde_json::from_slice(raw).map_err(|error| {
+            format!("catalog_mismatch entry={name} path=catalog.json field=json error={error}")
+        })?;
+    if catalog.version != expected_version {
+        return Err(format!(
+            "catalog_mismatch entry={name} path=catalog.json field=version expected={expected_version} actual={}",
+            catalog.version
+        ));
+    }
+    if catalog.name != name {
+        return Err(format!(
+            "catalog_mismatch entry={name} path=catalog.json field=name expected={name} actual={}",
+            catalog.name
+        ));
+    }
+    if catalog.shards.len() != entry.shard_bindings.len() {
+        return Err(format!(
+            "shard_set_mismatch entry={name} field=shards expected={} actual={}",
+            entry.shard_bindings.len(),
+            catalog.shards.len()
+        ));
+    }
+    let expected: BTreeMap<u64, &str> = entry
+        .shard_bindings
+        .iter()
+        .map(|(id, path)| (*id, path.as_str()))
+        .collect();
+    let mut actual = BTreeMap::new();
+    for shard in &catalog.shards {
+        let expected_prefix = format!("{name}/");
+        let Some(relative) = shard.path.strip_prefix(&expected_prefix) else {
+            return Err(format!(
+                "shard_set_mismatch entry={name} shard={} field=path expected_prefix={expected_prefix:?} actual={:?}",
+                shard.id, shard.path
+            ));
+        };
+        if actual
+            .insert(shard.id as u64, relative.to_string())
+            .is_some()
+        {
+            return Err(format!(
+                "shard_set_mismatch entry={name} field=id duplicate={}",
+                shard.id
+            ));
+        }
+    }
+    for (id, path) in &expected {
+        match actual.get(id) {
+            Some(actual_path) if actual_path == path => {}
+            Some(actual_path) => {
+                return Err(format!(
+                    "shard_set_mismatch entry={name} shard={id} field=path expected={path:?} actual={actual_path:?}"
+                ))
+            }
+            None => {
+                return Err(format!(
+                    "shard_set_mismatch entry={name} shard={id} field=catalog missing_in_catalog"
+                ))
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Removes staging directories left by a restore that was killed before it
+/// could swap its entries in. If the crash happened between moving the old
+/// entry aside and installing the staged one, the old directory is put back
+/// first so the collection is never left half-restored.
+fn cleanup_stale_staging(root: &Path) -> Result<(), String> {
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(_) => return Ok(()),
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(rest) = name.strip_prefix(".restore-staging-") else {
+            continue;
+        };
+        if !entry.file_type().is_ok_and(|ty| ty.is_dir()) {
+            continue;
+        }
+        let Some((pid, _stamp)) = rest.split_once('-') else {
+            continue;
+        };
+        let Ok(pid) = pid.parse::<u32>() else {
+            continue;
+        };
+        if pid == std::process::id() || staging_owner_alive(pid) {
+            continue;
+        }
+        let staging = entry.path();
+        if let Ok(children) = std::fs::read_dir(&staging) {
+            for child in children.flatten() {
+                let child_name = child.file_name().to_string_lossy().into_owned();
+                let Some(entry_name) = child_name.strip_prefix("old-") else {
+                    continue;
+                };
+                let target = root.join(entry_name);
+                if target.exists() {
+                    let _ = std::fs::remove_dir_all(child.path());
+                } else if std::fs::rename(child.path(), &target).is_err() {
+                    // Leave the old directory in place rather than deleting the
+                    // only surviving copy of the entry.
+                    continue;
+                }
+            }
+        }
+        std::fs::remove_dir_all(&staging).map_err(|error| {
+            format!(
+                "target_write_error path={} error={error}",
+                staging.display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
+fn staging_owner_alive(pid: u32) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        Path::new(&format!("/proc/{pid}")).exists()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = pid;
+        false
+    }
 }
 
 struct TargetState {

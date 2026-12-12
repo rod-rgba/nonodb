@@ -1121,6 +1121,61 @@ export function importStatus(connection: Connection, id: string): Promise<Import
   return backupRequest<ImportStatus>(connection, `/v1/import/status/${encodeURIComponent(id)}`);
 }
 
+export type ShardReplicationProgress = {
+  database: string;
+  collection: string;
+  shard: number;
+  relative: string;
+  origin?: string | null;
+  epoch: number;
+  head: number;
+  applied: number;
+  lag: number;
+  replica_present: boolean;
+  catalog_version: number;
+  routing_epoch: number;
+  state: ShardState;
+  index_count: number;
+};
+
+export type ShardIndexReplicationStatus = {
+  name: string;
+  unique: boolean;
+  shards_present: number;
+  shard_total: number;
+};
+
+export type ShardedCollectionStatus = {
+  database: string;
+  collection: string;
+  collection_root: string;
+  catalog_version: number;
+  routing_epoch: number;
+  map_size?: number;
+  shard_key: 'hash' | 'suffix';
+  state: string;
+  shard_count: number;
+  shards_present: number;
+  missing_shards: number;
+  failed_shards: number;
+  degraded: boolean;
+  health?: ShardedHealth;
+  max_lag: number;
+  watermark: number;
+  caught_up: boolean;
+  indexes: ShardIndexReplicationStatus[];
+  shards: ShardReplicationProgress[];
+};
+
+export type ShardedReplicationStatus = {
+  enabled: boolean;
+  collections: ShardedCollectionStatus[];
+  max_lag: number;
+  missing_shards: number;
+  caught_up: boolean;
+  degraded: boolean;
+};
+
 export type ReplicationStatus = {
   database: string;
   enabled: boolean;
@@ -1132,6 +1187,10 @@ export type ReplicationStatus = {
   write_url?: string | null;
   head: number;
   paused?: boolean;
+  catalog_version?: number;
+  routing_epoch?: number;
+  shards?: ShardReplicationProgress[];
+  sharded?: ShardedReplicationStatus;
   replication?: {
     role?: string;
     paused?: boolean;
@@ -1161,6 +1220,159 @@ export type ReplicationStatus = {
   }>;
   min_ack?: number;
 };
+
+function parseShardReplicationProgress(raw: unknown, index: number): ShardReplicationProgress | null {
+  const record = recordOf(raw);
+  if (!record) return null;
+  return {
+    database: typeof record.database === 'string' ? record.database : 'default',
+    collection: typeof record.collection === 'string' ? record.collection : '',
+    shard: numberField(record.shard, index),
+    relative: typeof record.relative === 'string' ? record.relative : '',
+    origin: typeof record.origin === 'string' ? record.origin : null,
+    epoch: numberField(record.epoch),
+    head: numberField(record.head),
+    applied: numberField(record.applied),
+    lag: numberField(record.lag),
+    replica_present: record.replica_present !== false,
+    catalog_version: numberField(record.catalog_version),
+    routing_epoch: numberField(record.routing_epoch),
+    state: shardStateOf(record.state),
+    index_count: numberField(record.index_count),
+  };
+}
+
+function parseShardIndexReplicationStatus(raw: unknown): ShardIndexReplicationStatus | null {
+  const record = recordOf(raw);
+  if (!record || typeof record.name !== 'string') return null;
+  return {
+    name: record.name,
+    unique: record.unique === true,
+    shards_present: numberField(record.shards_present),
+    shard_total: numberField(record.shard_total),
+  };
+}
+
+function parseShardedCollectionStatus(raw: unknown): ShardedCollectionStatus | null {
+  const record = recordOf(raw);
+  if (!record || typeof record.collection !== 'string') return null;
+  const shardsRaw = Array.isArray(record.shards) ? record.shards : [];
+  const shards = shardsRaw
+    .map((item, index) => parseShardReplicationProgress(item, index))
+    .filter((item): item is ShardReplicationProgress => item !== null);
+  const indexesRaw = Array.isArray(record.indexes) ? record.indexes : [];
+  const health = parseShardedHealth(record.health);
+  return {
+    database: typeof record.database === 'string' ? record.database : 'default',
+    collection: record.collection,
+    collection_root: typeof record.collection_root === 'string' ? record.collection_root : record.collection,
+    catalog_version: numberField(record.catalog_version),
+    routing_epoch: numberField(record.routing_epoch),
+    ...(optionalNumber(record.map_size) === undefined ? {} : { map_size: optionalNumber(record.map_size) }),
+    shard_key: record.shard_key === 'suffix' ? 'suffix' : 'hash',
+    state: typeof record.state === 'string' ? record.state : 'unknown',
+    shard_count: numberField(record.shard_count, shards.length),
+    shards_present: numberField(record.shards_present, shards.filter((shard) => shard.replica_present).length),
+    missing_shards: numberField(record.missing_shards, shards.filter((shard) => !shard.replica_present).length),
+    failed_shards: numberField(record.failed_shards),
+    degraded: record.degraded === true,
+    ...(health === undefined ? {} : { health }),
+    max_lag: numberField(record.max_lag, shards.reduce((max, shard) => Math.max(max, shard.lag), 0)),
+    watermark: numberField(record.watermark),
+    caught_up: record.caught_up === true,
+    indexes: indexesRaw
+      .map(parseShardIndexReplicationStatus)
+      .filter((item): item is ShardIndexReplicationStatus => item !== null),
+    shards,
+  };
+}
+
+/**
+ * Parse `/v1/replication/status`. The standard fields are passed through, and
+ * the optional sharded block is normalised so a missing shard, a lagging shard,
+ * a catalog/routing epoch mismatch, or per-shard index metadata is visible to
+ * the GUI instead of being silently dropped.
+ */
+export function parseReplicationStatus(raw: unknown): ReplicationStatus {
+  const record = recordOf(raw) ?? {};
+  const shardsRaw = Array.isArray(record.shards) ? record.shards : [];
+  const shards = shardsRaw
+    .map((item, index) => parseShardReplicationProgress(item, index))
+    .filter((item): item is ShardReplicationProgress => item !== null);
+  const shardedRecord = recordOf(record.sharded);
+  const collectionsRaw = Array.isArray(shardedRecord?.collections)
+    ? (shardedRecord?.collections as unknown[])
+    : [];
+  let collections = collectionsRaw
+    .map(parseShardedCollectionStatus)
+    .filter((item): item is ShardedCollectionStatus => item !== null);
+  if (collections.length === 0 && shards.length > 0) {
+    // Older daemons expose only the flat shard array. Group it into logical
+    // collections so the same panel renders both shapes.
+    const grouped = new Map<string, ShardedCollectionStatus>();
+    for (const shard of shards) {
+      const key = `${shard.database}/${shard.collection}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.shards.push(shard);
+        existing.max_lag = Math.max(existing.max_lag, shard.lag);
+        continue;
+      }
+      const parts = shard.relative.split('/');
+      grouped.set(key, {
+        database: shard.database,
+        collection: shard.collection,
+        collection_root: parts.slice(0, -1).join('/'),
+        catalog_version: shard.catalog_version,
+        routing_epoch: shard.routing_epoch,
+        shard_key: 'hash',
+        state: 'active',
+        shard_count: 0,
+        shards_present: 0,
+        missing_shards: 0,
+        failed_shards: 0,
+        degraded: false,
+        max_lag: shard.lag,
+        watermark: 0,
+        caught_up: false,
+        indexes: [],
+        shards: [shard],
+      });
+    }
+    collections = [...grouped.values()];
+    for (const collection of collections) {
+      collection.shard_count = collection.shards.length;
+      collection.shards_present = collection.shards.filter((shard) => shard.replica_present).length;
+      collection.missing_shards = collection.shards.filter((shard) => !shard.replica_present).length;
+      collection.degraded = collection.max_lag > 0 || collection.missing_shards > 0;
+      collection.caught_up = !collection.degraded;
+    }
+  }
+  const maxLag = optionalNumber(shardedRecord?.max_lag) ??
+    collections.reduce((max, collection) => Math.max(max, collection.max_lag), 0);
+  const missingShards = optionalNumber(shardedRecord?.missing_shards) ??
+    collections.reduce((sum, collection) => sum + collection.missing_shards, 0);
+  const sharded: ShardedReplicationStatus | undefined =
+    shardedRecord || collections.length > 0
+      ? {
+          enabled: shardedRecord?.enabled === true || collections.length > 0,
+          collections,
+          max_lag: maxLag,
+          missing_shards: missingShards,
+          caught_up: maxLag === 0 && missingShards === 0,
+          degraded: maxLag > 0 || missingShards > 0 || collections.some((collection) => collection.degraded),
+        }
+      : undefined;
+  return {
+    ...(record as ReplicationStatus),
+    shards,
+    catalog_version: optionalNumber(record.catalog_version) ??
+      collections.reduce((max, collection) => Math.max(max, collection.catalog_version), 0),
+    routing_epoch: optionalNumber(record.routing_epoch) ??
+      collections.reduce((max, collection) => Math.max(max, collection.routing_epoch), 0),
+    ...(sharded === undefined ? {} : { sharded }),
+  };
+}
 
 export type ClusterNode = {
   name: string;
@@ -1220,7 +1432,14 @@ export async function clusterStatus(connection: Connection): Promise<ClusterStat
   if (!response.ok || payload?.ok === false) {
     throw new ApiError('cluster_error', `HTTP ${response.status}`, response.status);
   }
-  return payload as ClusterStatus;
+  const nodes = Array.isArray(payload?.nodes) ? payload.nodes : [];
+  return {
+    ...(payload as ClusterStatus),
+    nodes: nodes.map((node: any) => ({
+      ...node,
+      status: node?.status ? parseReplicationStatus(node.status) : undefined,
+    })),
+  };
 }
 
 export function promoteReplication(
@@ -1258,11 +1477,12 @@ export type ReplicationChangeTxn = {
   }>;
 };
 
-export function replicationStatus(connection: Connection): Promise<ReplicationStatus> {
-  return replicationRequest<ReplicationStatus>(
+export async function replicationStatus(connection: Connection): Promise<ReplicationStatus> {
+  const raw = await replicationRequest<unknown>(
     connection,
     scopedPath(connection, '/v1/replication/status'),
   );
+  return parseReplicationStatus(raw);
 }
 
 export type PairingView = {

@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::replication::ReplicationChange;
-use crate::shard::{read_catalog, write_catalog};
+use crate::shard::{read_catalog, write_catalog, ShardCatalog, ShardHealth};
 use crate::{Error, Result, Store};
 
 /// File that records the operator-visible replication role/epoch of a replica
@@ -34,6 +34,9 @@ pub const REPLICA_CATALOG_FILE: &str = "replication-catalog.json";
 pub const PEER_TOKEN_FILE: &str = "cluster-peer-token";
 /// Prefix of shard directories created by `ShardedCollection`.
 pub const SHARD_DIR_PREFIX: &str = "shard-";
+/// Marker written before a shard bootstrap copies files.  A surviving marker
+/// means the copy was interrupted and the whole directory must be redone.
+pub const SHARD_BOOTSTRAP_MARKER: &str = ".bootstrap-incomplete";
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -93,6 +96,21 @@ pub struct ShardProgress {
     pub applied: u64,
     pub lag: u64,
     pub replica_present: bool,
+    /// Catalog version the shard belongs to.  A replica shard must never apply
+    /// data for a catalog version newer than the one it has installed.
+    #[serde(default)]
+    pub catalog_version: u64,
+    /// Routing epoch that produced the shard map.  Copied with the catalog and
+    /// reported next to `catalog_version` so an operator can spot topology
+    /// drift without opening every shard.
+    #[serde(default)]
+    pub routing_epoch: u64,
+    /// Catalog shard state (`active`, `building`, `failed`, ...).
+    #[serde(default)]
+    pub state: String,
+    /// Number of index definitions recorded for this shard in the catalog.
+    #[serde(default)]
+    pub index_count: usize,
 }
 
 impl ShardProgress {
@@ -216,6 +234,18 @@ impl ReplicaCatalog {
     }
 }
 
+/// One replicated shard catalog (topology) entry.
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct CatalogProgress {
+    pub database: String,
+    pub collection: String,
+    pub collection_root: String,
+    pub catalog_version: u64,
+    pub routing_epoch: u64,
+    pub shard_count: usize,
+    pub applied: bool,
+}
+
 /// Result of applying shard logs to a replica root.
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct SyncReport {
@@ -230,6 +260,132 @@ pub struct SyncReport {
     pub max_lag_before: u64,
     pub max_lag_after: u64,
     pub watermark: u64,
+    /// Highest catalog version observed while syncing.
+    #[serde(default)]
+    pub catalog_version: u64,
+    /// Routing epoch observed while syncing.
+    #[serde(default)]
+    pub routing_epoch: u64,
+    /// Catalog/topology changes applied in this sync.  Empty when a full root
+    /// copy already carried the catalogs.
+    #[serde(default)]
+    pub catalogs: Vec<CatalogProgress>,
+    /// True when the sync returned an error after one or more shards had
+    /// already been applied.  A partial apply is never reported as success.
+    #[serde(default)]
+    pub partial: bool,
+}
+
+impl SyncReport {
+    pub fn is_partial(&self) -> bool {
+        self.partial
+    }
+}
+
+/// Typed failure returned by shard log/catalog replication.
+///
+/// The standard replication path surfaces typed errors with a stable code.
+/// Sharded replication must do the same: a gap, a catalog mismatch, or a
+/// half-applied batch cannot degrade into a generic string or a silent `Ok`.
+#[derive(Clone, Debug)]
+pub struct SyncError {
+    pub code: &'static str,
+    pub message: String,
+    pub shard: Option<String>,
+    pub catalog_version: Option<u64>,
+    pub routing_epoch: Option<u64>,
+    pub partial_report: Option<Box<SyncReport>>,
+}
+
+pub const SYNC_GAP: &str = "replication_gap";
+pub const SYNC_CATALOG_MISMATCH: &str = "catalog_mismatch";
+pub const SYNC_CATALOG_AHEAD: &str = "catalog_ahead";
+pub const SYNC_REPLICA_AHEAD: &str = "replica_ahead";
+pub const SYNC_PARTIAL_APPLY: &str = "partial_apply";
+pub const SYNC_IO: &str = "replication_io";
+
+impl SyncError {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            shard: None,
+            catalog_version: None,
+            routing_epoch: None,
+            partial_report: None,
+        }
+    }
+
+    pub fn gap(shard: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(SYNC_GAP, message).with_shard(shard)
+    }
+
+    pub fn catalog(code: &'static str, message: impl Into<String>) -> Self {
+        Self::new(code, message)
+    }
+
+    pub fn with_shard(mut self, shard: impl Into<String>) -> Self {
+        self.shard = Some(shard.into());
+        self
+    }
+
+    pub fn with_catalog(mut self, version: u64, routing_epoch: u64) -> Self {
+        self.catalog_version = Some(version);
+        self.routing_epoch = Some(routing_epoch);
+        self
+    }
+
+    pub fn with_partial(mut self, report: SyncReport) -> Self {
+        let mut report = report;
+        report.partial = true;
+        if self.code != SYNC_CATALOG_MISMATCH && self.code != SYNC_CATALOG_AHEAD {
+            self.code = SYNC_PARTIAL_APPLY;
+        }
+        self.partial_report = Some(Box::new(report));
+        self
+    }
+
+    pub fn is_partial(&self) -> bool {
+        self.partial_report.is_some()
+    }
+
+    pub fn to_json(&self) -> serde_json::Value {
+        json!({
+            "code": self.code,
+            "message": self.message,
+            "shard": self.shard,
+            "catalog_version": self.catalog_version,
+            "routing_epoch": self.routing_epoch,
+            "partial": self.is_partial(),
+            "partial_report": self.partial_report,
+        })
+    }
+}
+
+impl std::fmt::Display for SyncError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)
+    }
+}
+
+impl std::error::Error for SyncError {}
+
+impl From<Error> for SyncError {
+    fn from(error: Error) -> Self {
+        Self::new(SYNC_IO, error.to_string())
+    }
+}
+
+impl From<std::io::Error> for SyncError {
+    fn from(error: std::io::Error) -> Self {
+        Self::new(SYNC_IO, error.to_string())
+    }
+}
+
+impl From<serde_json::Error> for SyncError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::new(SYNC_IO, error.to_string())
+    }
 }
 
 /// Result of a hard resync (all shard directories removed, then recopied).
@@ -424,6 +580,321 @@ fn find_catalogs(path: &Path, depth: usize, out: &mut Vec<PathBuf>) -> Result<()
     Ok(())
 }
 
+/// One catalog found below a data root: the collection directory, parsed
+/// catalog, and owning database name.
+#[derive(Clone, Debug)]
+pub struct CatalogSource {
+    pub collection_root: PathBuf,
+    pub catalog: ShardCatalog,
+    pub database: String,
+}
+
+/// Discovers every shard catalog below `root` without opening a shard
+/// environment.  Catalog files are the replication metadata source of truth.
+pub fn discover_catalogs(root: impl AsRef<Path>) -> Result<Vec<CatalogSource>> {
+    let root = root.as_ref();
+    let mut paths = Vec::new();
+    find_catalogs(root, 0, &mut paths)?;
+    paths.sort();
+    let mut out = Vec::with_capacity(paths.len());
+    for collection_root in paths {
+        let catalog = read_catalog(&collection_root)?;
+        let database_root = collection_root
+            .parent()
+            .filter(|parent| *parent != root)
+            .unwrap_or(root)
+            .to_path_buf();
+        let database = if database_root == root {
+            "default".to_string()
+        } else {
+            database_root
+                .file_name()
+                .and_then(|name| name.to_str())
+                .filter(|name| !name.is_empty())
+                .unwrap_or("default")
+                .to_string()
+        };
+        out.push(CatalogSource {
+            collection_root,
+            catalog,
+            database,
+        });
+    }
+    Ok(out)
+}
+
+fn catalog_relative(root: &Path, collection_root: &Path) -> String {
+    relative_string(root, collection_root)
+}
+
+fn catalog_progress(source_root: &Path, source: &CatalogSource, applied: bool) -> CatalogProgress {
+    CatalogProgress {
+        database: source.database.clone(),
+        collection: source.catalog.name.clone(),
+        collection_root: catalog_relative(source_root, &source.collection_root),
+        catalog_version: source.catalog.version,
+        routing_epoch: source.catalog.routing_epoch,
+        shard_count: source.catalog.shards.len(),
+        applied,
+    }
+}
+
+/// Compares a local replica catalog with the source catalog and returns
+/// whether the source catalog must be installed.  This is the typed catalog
+/// gate for sharded replication:
+///
+/// * equal version + equal routing epoch + equal shard count is an idempotent
+///   no-op (reconnect-safe);
+/// * a local version newer than the source is `catalog_ahead`;
+/// * a different routing epoch or shard count at the same version is
+///   `catalog_mismatch`;
+/// * equal shard count at a newer source version is a normal metadata update
+///   (for example a TTL or index change) and is applied in place.
+///
+/// `Ok(true)` means install, `Ok(false)` means already identical.  All
+/// disagreements are typed so a caller cannot mistake a topology mismatch for
+/// success.
+fn compare_catalog(
+    local: Option<&ShardCatalog>,
+    source: &ShardCatalog,
+) -> std::result::Result<bool, SyncError> {
+    let source_version = source.version;
+    let source_epoch = source.routing_epoch;
+    let source_shards = source.shards.len();
+    let Some(local) = local else {
+        return Ok(true);
+    };
+    if local.version > source_version {
+        return Err(SyncError::catalog(
+            SYNC_CATALOG_AHEAD,
+            format!(
+                "replica catalog `{}` version {} is ahead of source version {}",
+                source.name, local.version, source_version
+            ),
+        )
+        .with_catalog(local.version, local.routing_epoch));
+    }
+    let same_topology = local.routing_epoch == source_epoch
+        && local.shards.len() == source_shards
+        && local.key == source.key;
+    if local.version == source_version {
+        if !same_topology {
+            return Err(SyncError::catalog(
+                SYNC_CATALOG_MISMATCH,
+                format!(
+                    "catalog `{}` version {} differs in topology: routing epoch {}/{} shards {}/{}",
+                    source.name,
+                    source_version,
+                    local.routing_epoch,
+                    source_epoch,
+                    local.shards.len(),
+                    source_shards
+                ),
+            )
+            .with_catalog(source_version, source_epoch));
+        }
+        return Ok(false);
+    }
+    if local.routing_epoch > source_epoch {
+        return Err(SyncError::catalog(
+            SYNC_CATALOG_MISMATCH,
+            format!(
+                "catalog `{}` replica routing epoch {} is ahead of source epoch {}",
+                source.name, local.routing_epoch, source_epoch
+            ),
+        )
+        .with_catalog(source_version, source_epoch));
+    }
+    if local.routing_epoch == source_epoch && local.shards.len() != source_shards {
+        return Err(SyncError::catalog(
+            SYNC_CATALOG_MISMATCH,
+            format!(
+                "catalog `{}` routing epoch {source_epoch} cannot change shard count {} -> {}",
+                source.name,
+                local.shards.len(),
+                source_shards
+            ),
+        )
+        .with_catalog(source_version, source_epoch));
+    }
+    Ok(true)
+}
+
+fn apply_catalog_snapshot(
+    replica_root: &Path,
+    source_root: &Path,
+    source: &CatalogSource,
+) -> std::result::Result<CatalogProgress, SyncError> {
+    let relative = source
+        .collection_root
+        .strip_prefix(source_root)
+        .map_err(|_| {
+            SyncError::catalog(
+                SYNC_CATALOG_MISMATCH,
+                format!(
+                    "catalog {} is outside source root {}",
+                    source.collection_root.display(),
+                    source_root.display()
+                ),
+            )
+        })?;
+    let target_root = replica_root.join(relative);
+    let local = if target_root.join("catalog.json").is_file() {
+        Some(read_catalog(&target_root)?)
+    } else {
+        None
+    };
+    if !compare_catalog(local.as_ref(), &source.catalog)? {
+        return Ok(catalog_progress(source_root, source, false));
+    }
+    fs::create_dir_all(&target_root)?;
+    copy_file_atomic(
+        &source.collection_root.join("catalog.json"),
+        &target_root.join("catalog.json"),
+    )?;
+    let lock = source.collection_root.join("CATALOG.lock");
+    if lock.is_file() {
+        copy_file_atomic(&lock, &target_root.join("CATALOG.lock"))?;
+    }
+    Ok(catalog_progress(source_root, source, true))
+}
+
+/// Applies catalog bytes fetched from a remote primary.  Used by the daemon
+/// replication pull; `relative_collection` is relative to the data root.
+pub fn apply_catalog_bytes(
+    replica_root: impl AsRef<Path>,
+    database: &str,
+    relative_collection: &str,
+    raw: &[u8],
+) -> std::result::Result<CatalogProgress, SyncError> {
+    let replica_root = replica_root.as_ref();
+    let source: ShardCatalog = serde_json::from_slice(raw).map_err(|error| {
+        SyncError::catalog(
+            SYNC_CATALOG_MISMATCH,
+            format!("invalid remote catalog {relative_collection}: {error}"),
+        )
+    })?;
+    let relative = safe_relative_path(relative_collection).ok_or_else(|| {
+        SyncError::catalog(
+            SYNC_CATALOG_MISMATCH,
+            format!("invalid catalog path `{relative_collection}`"),
+        )
+    })?;
+    let target_root = replica_root.join(&relative);
+    let local = if target_root.join("catalog.json").is_file() {
+        Some(read_catalog(&target_root)?)
+    } else {
+        None
+    };
+    let applied = compare_catalog(local.as_ref(), &source)?;
+    if applied {
+        fs::create_dir_all(&target_root)?;
+        let path = target_root.join("catalog.json");
+        let temporary = path.with_file_name("catalog.json.tmp");
+        {
+            let mut file = fs::File::create(&temporary)?;
+            file.write_all(raw)?;
+            file.sync_all()?;
+        }
+        fs::rename(&temporary, &path)?;
+    }
+    Ok(CatalogProgress {
+        database: database.to_string(),
+        collection: source.name.clone(),
+        collection_root: relative.to_string_lossy().replace('\\', "/"),
+        catalog_version: source.version,
+        routing_epoch: source.routing_epoch,
+        shard_count: source.shards.len(),
+        applied,
+    })
+}
+
+/// Applies already-fetched replication transactions to one replica shard.
+/// Reapplying a transaction at or below the persisted cursor is a no-op, so a
+/// reconnect can replay an overlapping batch safely.  A gap is returned as a
+/// typed `replication_gap` error.
+pub fn apply_shard_txns(
+    replica_path: impl AsRef<Path>,
+    origin: &str,
+    epoch: u64,
+    txns: &[crate::replication::ReplicationTxn],
+) -> std::result::Result<u64, SyncError> {
+    apply_shard_txns_with_map_size(replica_path, origin, epoch, txns, 0)
+}
+
+/// Same as [`apply_shard_txns`] but opens the shard with the catalog map size.
+/// Long-running daemons must use the catalog value so a shard created with a
+/// larger map keeps working.
+pub fn apply_shard_txns_with_map_size(
+    replica_path: impl AsRef<Path>,
+    origin: &str,
+    epoch: u64,
+    txns: &[crate::replication::ReplicationTxn],
+    map_size: usize,
+) -> std::result::Result<u64, SyncError> {
+    let replica_path = replica_path.as_ref();
+    if !replica_path.join("data.mdb").is_file() {
+        return Err(SyncError::gap(
+            replica_path.display().to_string(),
+            "replica shard environment is missing",
+        ));
+    }
+    let target = if map_size > 0 {
+        Store::open_with_map_size(replica_path, map_size)?
+    } else {
+        Store::open(replica_path)?
+    };
+    let mut applied = target.replication_applied(origin)?;
+    let mut count = 0u64;
+    for txn in txns {
+        if txn.seq <= applied {
+            continue;
+        }
+        if txn.seq != applied + 1 {
+            let error = SyncError::gap(
+                replica_path.display().to_string(),
+                format!(
+                    "expected seq {}, got {} after applied {applied}",
+                    applied + 1,
+                    txn.seq
+                ),
+            );
+            close_store(target);
+            return Err(error);
+        }
+        target.apply_replication_txn(txn)?;
+        applied = txn.seq;
+        count += 1;
+    }
+    let _ = epoch;
+    close_store(target);
+    Ok(count)
+}
+
+/// Replicates catalog files (topology, routing epoch, catalog version,
+/// per-shard index metadata) from `source_root` to `replica_root`.  Catalogs
+/// are ordered before shard data so a replica never applies a shard write for
+/// an unknown shard map.
+pub fn sync_catalogs(
+    source_root: impl AsRef<Path>,
+    replica_root: impl AsRef<Path>,
+    report: &mut SyncReport,
+) -> std::result::Result<Vec<CatalogProgress>, SyncError> {
+    let source_root = source_root.as_ref();
+    let replica_root = replica_root.as_ref();
+    let sources = discover_catalogs(source_root)?;
+    let mut applied = Vec::new();
+    for source in &sources {
+        let progress = apply_catalog_snapshot(replica_root, source_root, source)?;
+        report.catalog_version = report.catalog_version.max(progress.catalog_version);
+        report.routing_epoch = report.routing_epoch.max(progress.routing_epoch);
+        if progress.applied {
+            applied.push(progress);
+        }
+    }
+    Ok(applied)
+}
+
 fn infer_origin(store: &Store) -> Result<Option<String>> {
     let head = store.replication_head()?;
     if head == 0 {
@@ -460,6 +931,12 @@ pub fn shard_lag(
     let source_root = source_root.as_ref();
     let replica_root = replica_root.as_ref();
     let locations = discover_shards(source_root)?;
+    let catalogs = discover_catalogs(source_root)?;
+    let catalog_for = |root: &Path| -> Option<&CatalogSource> {
+        catalogs
+            .iter()
+            .find(|source| source.collection_root == *root)
+    };
     let mut shards = Vec::with_capacity(locations.len());
     for location in locations {
         let source = Store::open_read_only(&location.path)?;
@@ -479,6 +956,7 @@ pub fn shard_lag(
         } else {
             (0, 0, false)
         };
+        let catalog = catalog_for(&location.collection_root);
         shards.push(ShardProgress {
             database: location.database,
             collection: location.collection,
@@ -490,6 +968,25 @@ pub fn shard_lag(
             applied,
             lag: head.saturating_sub(applied),
             replica_present: present,
+            catalog_version: catalog.map(|source| source.catalog.version).unwrap_or(0),
+            routing_epoch: catalog
+                .map(|source| source.catalog.routing_epoch)
+                .unwrap_or(0),
+            state: catalog
+                .and_then(|source| {
+                    source
+                        .catalog
+                        .shards
+                        .iter()
+                        .find(|shard| shard.id == location.shard)
+                        .map(|shard| shard.state.as_str().to_string())
+                })
+                .unwrap_or_default(),
+            index_count: catalog
+                .and_then(|source| source.catalog.indexes.as_ref())
+                .and_then(|indexes| indexes.get(location.shard))
+                .map(Vec::len)
+                .unwrap_or(0),
         });
     }
     let max_lag = shards.iter().map(|shard| shard.lag).max().unwrap_or(0);
@@ -513,6 +1010,8 @@ pub fn copy_shard_environment(source: &Path, target: &Path) -> Result<()> {
         )));
     }
     fs::create_dir_all(target)?;
+    let marker = target.join(SHARD_BOOTSTRAP_MARKER);
+    fs::write(&marker, b"copying")?;
     let store = Store::open_read_only(source)?;
     let data = target.join("data.mdb");
     let file = store.copy_to_file(&data, crate::heed::CompactionOption::Enabled)?;
@@ -521,6 +1020,7 @@ pub fn copy_shard_environment(source: &Path, target: &Path) -> Result<()> {
     drop(store);
     env.prepare_for_closing().wait();
     copy_side_files(source, target)?;
+    let _ = fs::remove_file(&marker);
     Ok(())
 }
 
@@ -620,25 +1120,6 @@ fn set_replica_shard_state(
     Ok(())
 }
 
-fn copy_catalog(source_root: &Path, replica_root: &Path, location: &ShardLocation) -> Result<()> {
-    let source_catalog = location.collection_root.join("catalog.json");
-    if !source_catalog.is_file() {
-        return Ok(());
-    }
-    let relative_root = location
-        .collection_root
-        .strip_prefix(source_root)
-        .unwrap_or(&location.collection_root);
-    let target_root = replica_root.join(relative_root);
-    fs::create_dir_all(&target_root)?;
-    copy_file_atomic(&source_catalog, &target_root.join("catalog.json"))?;
-    let lock = location.collection_root.join("CATALOG.lock");
-    if lock.is_file() {
-        copy_file_atomic(&lock, &target_root.join("CATALOG.lock"))?;
-    }
-    Ok(())
-}
-
 /// Applies contiguous per-shard transactions from `source_root` to
 /// `replica_root`.  The apply cursor is the replica shard's persisted
 /// `replication:applied:<origin>` value; it is never guessed from a head.
@@ -649,7 +1130,7 @@ pub fn sync_shard_logs(
     epoch: u64,
     batch: usize,
     full_root_copy: bool,
-) -> Result<SyncReport> {
+) -> std::result::Result<SyncReport, SyncError> {
     let source_root = source_root.as_ref();
     let replica_root = replica_root.as_ref();
     fs::create_dir_all(replica_root)?;
@@ -669,7 +1150,10 @@ pub fn sync_shard_logs(
         hard_resync_shards(replica_root)?;
         crate::shard_replication::full_root_copy(source_root, replica_root)?;
     }
-    let mut copied_collections = Vec::new();
+    // Catalog first: a shard write must never be applied against a replica
+    // that has not installed the catalog version/routing epoch that produced
+    // it.  Errors here carry the catalog versions and are not partial.
+    report.catalogs = sync_catalogs(source_root, replica_root, &mut report)?;
     for location in locations {
         let source = Store::open_read_only(&location.path)?;
         let head = source.replication_head()?;
@@ -678,43 +1162,105 @@ pub fn sync_shard_logs(
             None => infer_origin(&source)?.unwrap_or_else(|| "local".to_string()),
         };
         let replica_path = replica_root.join(&location.relative);
+        let interrupted_bootstrap = replica_path.join(SHARD_BOOTSTRAP_MARKER).is_file();
+        if interrupted_bootstrap {
+            let _ = fs::remove_dir_all(&replica_path);
+        }
         if full_root_copy {
             close_store(source);
-            set_replica_shard_state(&replica_path, &shard_origin, head, head, epoch)?;
+            let _ = fs::remove_file(replica_path.join(SHARD_BOOTSTRAP_MARKER));
+            set_replica_shard_state(&replica_path, &shard_origin, head, head, epoch).map_err(
+                |error: Error| {
+                    SyncError::from(error)
+                        .with_shard(location.key())
+                        .with_partial(report.clone())
+                },
+            )?;
             report.copied_shards += 1;
-        } else if !replica_path.join("data.mdb").is_file() {
+        } else if interrupted_bootstrap || !replica_path.join("data.mdb").is_file() {
             close_store(source);
-            copy_shard_environment(&location.path, &replica_path)?;
-            set_replica_shard_state(&replica_path, &shard_origin, head, head, epoch)?;
+            copy_shard_environment(&location.path, &replica_path).map_err(|error| {
+                SyncError::from(error)
+                    .with_shard(location.key())
+                    .with_partial(report.clone())
+            })?;
+            set_replica_shard_state(&replica_path, &shard_origin, head, head, epoch).map_err(
+                |error: Error| {
+                    SyncError::from(error)
+                        .with_shard(location.key())
+                        .with_partial(report.clone())
+                },
+            )?;
             report.copied_shards += 1;
         } else {
-            let target = Store::open(&replica_path)?;
-            let mut applied = applied_for(&target, Some(&shard_origin))?;
+            let target = Store::open(&replica_path).map_err(|error| {
+                SyncError::from(error)
+                    .with_shard(location.key())
+                    .with_partial(report.clone())
+            })?;
+            let mut applied = applied_for(&target, Some(&shard_origin)).map_err(|error| {
+                SyncError::from(error)
+                    .with_shard(location.key())
+                    .with_partial(report.clone())
+            })?;
             if applied > head {
-                return Err(Error::Query(format!(
-                    "replica shard {} applied {applied} is ahead of source head {head}",
-                    location.key()
-                )));
+                close_store(target);
+                close_store(source);
+                return Err(SyncError::new(
+                    SYNC_REPLICA_AHEAD,
+                    format!(
+                        "replica shard {} applied {applied} is ahead of source head {head}",
+                        location.key()
+                    ),
+                )
+                .with_shard(location.key())
+                .with_partial(report));
             }
             while applied < head {
-                let txns = source.replication_after(applied, batch)?;
+                let txns = source.replication_after(applied, batch).map_err(|error| {
+                    SyncError::from(error)
+                        .with_shard(location.key())
+                        .with_partial(report.clone())
+                })?;
                 if txns.is_empty() {
-                    return Err(Error::Query(format!(
-                        "replication_gap: shard {} has no changes after {applied}, source head {head}",
-                        location.key()
-                    )));
+                    close_store(target);
+                    close_store(source);
+                    return Err(SyncError::gap(
+                        location.key(),
+                        format!(
+                            "shard {} has no changes after {applied}, source head {head}",
+                            location.key()
+                        ),
+                    )
+                    .with_partial(report));
                 }
                 let mut progress = 0usize;
                 for txn in txns {
-                    if txn.seq != applied + 1 {
-                        return Err(Error::Query(format!(
-                            "replication_gap: shard {} expected seq {}, got {}",
-                            location.key(),
-                            applied + 1,
-                            txn.seq
-                        )));
+                    if txn.seq < applied + 1 {
+                        // Idempotent reconnect: a batch boundary may overlap
+                        // the persisted cursor after a crash.  Reapplying an
+                        // already applied transaction is a no-op.
+                        continue;
                     }
-                    target.apply_replication_txn(&txn)?;
+                    if txn.seq != applied + 1 {
+                        close_store(target);
+                        close_store(source);
+                        return Err(SyncError::gap(
+                            location.key(),
+                            format!(
+                                "shard {} expected seq {}, got {}",
+                                location.key(),
+                                applied + 1,
+                                txn.seq
+                            ),
+                        )
+                        .with_partial(report));
+                    }
+                    target.apply_replication_txn(&txn).map_err(|error| {
+                        SyncError::from(error)
+                            .with_shard(location.key())
+                            .with_partial(report.clone())
+                    })?;
                     applied = txn.seq;
                     report.applied_transactions += 1;
                     progress += 1;
@@ -723,19 +1269,40 @@ pub fn sync_shard_logs(
                     break;
                 }
             }
-            target.set_replication_source_head(&shard_origin, head)?;
+            target
+                .set_replication_source_head(&shard_origin, head)
+                .map_err(|error| {
+                    SyncError::from(error)
+                        .with_shard(location.key())
+                        .with_partial(report.clone())
+                })?;
             close_store(target);
             close_store(source);
         }
-        if !copied_collections.contains(&location.collection_root) {
-            copy_catalog(source_root, replica_root, &location)?;
-            copied_collections.push(location.collection_root.clone());
-        }
+    }
+    // Re-check catalogs after the data pass: a reshard published during the
+    // sync is carried on the next round, and its version/routing epoch is
+    // reported instead of being silently dropped.
+    let mut late = sync_catalogs(source_root, replica_root, &mut report)?;
+    if !late.is_empty() {
+        report.catalogs.append(&mut late);
     }
     let after = shard_lag(source_root, replica_root, origin)?;
     report.shards_after = after.shards.clone();
     report.max_lag_after = after.max_lag;
     report.watermark = after.watermark;
+    report.catalog_version = after
+        .shards
+        .iter()
+        .map(|shard| shard.catalog_version)
+        .max()
+        .unwrap_or(report.catalog_version);
+    report.routing_epoch = after
+        .shards
+        .iter()
+        .map(|shard| shard.routing_epoch)
+        .max()
+        .unwrap_or(report.routing_epoch);
     let mut catalog = read_replica_catalog(replica_root)
         .unwrap_or_else(|_| ReplicaCatalog::from_report(&after, origin.map(str::to_string)));
     catalog.refresh_shards(&after);
@@ -800,7 +1367,7 @@ pub fn hard_resync(
     replica_root: impl AsRef<Path>,
     origin: Option<&str>,
     epoch: u64,
-) -> Result<ResyncReport> {
+) -> std::result::Result<ResyncReport, SyncError> {
     let source_root = source_root.as_ref();
     let replica_root = replica_root.as_ref();
     let cleared_shards = hard_resync_shards(replica_root)?;
@@ -835,6 +1402,244 @@ fn clear_replica_collections(root: &Path) -> Result<usize> {
         }
     }
     Ok(catalogs.len())
+}
+
+/// Per-index replication/presence status for one sharded collection.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ShardIndexStatus {
+    pub name: String,
+    pub unique: bool,
+    pub shards_present: usize,
+    pub shard_total: usize,
+}
+
+/// One sharded collection as seen by list/status/health endpoints.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ShardedCollectionStatus {
+    pub database: String,
+    pub collection: String,
+    pub collection_root: String,
+    pub catalog_version: u64,
+    pub routing_epoch: u64,
+    pub map_size: usize,
+    pub shard_key: String,
+    pub state: String,
+    pub shard_count: usize,
+    pub shards_present: usize,
+    pub missing_shards: usize,
+    pub failed_shards: usize,
+    pub degraded: bool,
+    pub health: ShardHealth,
+    pub max_lag: u64,
+    pub watermark: u64,
+    pub caught_up: bool,
+    pub indexes: Vec<ShardIndexStatus>,
+    pub shards: Vec<ShardProgress>,
+}
+
+/// Builds shard status locally without a source: a primary reports every shard
+/// as applied at its own head; a replica reports the persisted applied cursor
+/// against the last observed source head.
+pub fn sharded_status(
+    root: impl AsRef<Path>,
+    role_primary: bool,
+    origin: Option<&str>,
+) -> Result<Vec<ShardedCollectionStatus>> {
+    let root = root.as_ref();
+    let sources = discover_catalogs(root)?;
+    let mut out = Vec::with_capacity(sources.len());
+    for source in sources {
+        let database_root = source
+            .collection_root
+            .parent()
+            .filter(|parent| *parent != root)
+            .unwrap_or(root)
+            .to_path_buf();
+        let health = source.catalog.health(&database_root);
+        let mut shards = Vec::with_capacity(source.catalog.shards.len());
+        for entry in &source.catalog.shards {
+            let path = source.catalog.shard_path(&database_root, entry);
+            let file_present = path.join("data.mdb").is_file();
+            let mut open_failed = false;
+            let (head, applied, epoch) = if file_present {
+                match Store::open_with_map_size(&path, source.catalog.map_size) {
+                    Ok(store) => {
+                        let local_head = store.replication_head().unwrap_or(0);
+                        let source_head = origin
+                            .map(|origin| store.replication_source_head(origin).unwrap_or(0))
+                            .unwrap_or(0);
+                        let head = if role_primary {
+                            local_head
+                        } else {
+                            source_head.max(local_head)
+                        };
+                        let applied = if role_primary {
+                            head
+                        } else {
+                            origin
+                                .map(|origin| applied_for(&store, Some(origin)).unwrap_or(0))
+                                .unwrap_or_else(|| store.replication_applied_global().unwrap_or(0))
+                        };
+                        let epoch = origin
+                            .map(|origin| store.replication_applied_epoch(origin).unwrap_or(0))
+                            .unwrap_or(0);
+                        (head, applied, epoch.max(source.catalog.replication_epoch))
+                    }
+                    Err(_) => {
+                        open_failed = true;
+                        (0, 0, source.catalog.replication_epoch)
+                    }
+                }
+            } else {
+                (0, 0, source.catalog.replication_epoch)
+            };
+            let present = file_present && !open_failed;
+            let index_count = source
+                .catalog
+                .indexes
+                .as_ref()
+                .and_then(|indexes| indexes.get(entry.id))
+                .map(Vec::len)
+                .unwrap_or(0);
+            shards.push(ShardProgress {
+                database: source.database.clone(),
+                collection: source.catalog.name.clone(),
+                shard: entry.id,
+                relative: relative_string(root, &path),
+                origin: origin.map(str::to_string),
+                epoch,
+                head,
+                applied,
+                lag: head.saturating_sub(applied),
+                replica_present: present,
+                catalog_version: source.catalog.version,
+                routing_epoch: source.catalog.routing_epoch,
+                state: if open_failed {
+                    "failed".to_string()
+                } else {
+                    entry.state.as_str().to_string()
+                },
+                index_count,
+            });
+        }
+        let mut index_names: Vec<(String, bool)> = Vec::new();
+        for entry_indexes in source.catalog.indexes.iter().flatten() {
+            for (name, unique) in entry_indexes {
+                if !index_names.iter().any(|(existing, _)| existing == name) {
+                    index_names.push((name.clone(), *unique));
+                }
+            }
+        }
+        let indexes = index_names
+            .into_iter()
+            .map(|(name, unique)| ShardIndexStatus {
+                shards_present: source
+                    .catalog
+                    .indexes
+                    .iter()
+                    .flatten()
+                    .filter(|entry_indexes| entry_indexes.iter().any(|(entry, _)| entry == &name))
+                    .count(),
+                shard_total: source.catalog.shards.len(),
+                name,
+                unique,
+            })
+            .collect();
+        let max_lag = shards.iter().map(|shard| shard.lag).max().unwrap_or(0);
+        let watermark = shards.iter().map(|shard| shard.applied).min().unwrap_or(0);
+        let shards_present = shards.iter().filter(|shard| shard.replica_present).count();
+        out.push(ShardedCollectionStatus {
+            database: source.database,
+            collection: source.catalog.name.clone(),
+            collection_root: relative_string(root, &source.collection_root),
+            catalog_version: source.catalog.version,
+            routing_epoch: source.catalog.routing_epoch,
+            map_size: source.catalog.map_size,
+            shard_key: source.catalog.key.as_str().to_string(),
+            state: source.catalog.state.as_str().to_string(),
+            shard_count: source.catalog.shards.len(),
+            shards_present,
+            missing_shards: health.shards_missing,
+            failed_shards: health.shards_failed,
+            degraded: !health.is_ok(),
+            health: health.clone(),
+            max_lag,
+            watermark,
+            caught_up: max_lag == 0 && shards.iter().all(|shard| shard.replica_present),
+            indexes,
+            shards,
+        });
+    }
+    Ok(out)
+}
+
+/// Metadata-only health of every sharded collection below a root.  No shard
+/// environment is opened, so `/readyz` and the GUI can poll it cheaply.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ShardedCollectionHealth {
+    pub database: String,
+    pub collection: String,
+    pub catalog_version: u64,
+    pub routing_epoch: u64,
+    pub state: String,
+    pub shard_count: usize,
+    pub missing_shards: usize,
+    pub failed_shards: usize,
+    pub degraded: bool,
+    pub health: ShardHealth,
+    pub indexes: Vec<ShardIndexStatus>,
+}
+
+pub fn sharded_health(root: impl AsRef<Path>) -> Result<Vec<ShardedCollectionHealth>> {
+    let root = root.as_ref();
+    let sources = discover_catalogs(root)?;
+    let mut out = Vec::with_capacity(sources.len());
+    for source in sources {
+        let database_root = source
+            .collection_root
+            .parent()
+            .filter(|parent| *parent != root)
+            .unwrap_or(root)
+            .to_path_buf();
+        let health = source.catalog.health(&database_root);
+        let mut index_names: Vec<(String, bool)> = Vec::new();
+        for entry_indexes in source.catalog.indexes.iter().flatten() {
+            for (name, unique) in entry_indexes {
+                if !index_names.iter().any(|(existing, _)| existing == name) {
+                    index_names.push((name.clone(), *unique));
+                }
+            }
+        }
+        let indexes = index_names
+            .into_iter()
+            .map(|(name, unique)| ShardIndexStatus {
+                shards_present: source
+                    .catalog
+                    .indexes
+                    .iter()
+                    .flatten()
+                    .filter(|entry_indexes| entry_indexes.iter().any(|(entry, _)| entry == &name))
+                    .count(),
+                shard_total: source.catalog.shards.len(),
+                name,
+                unique,
+            })
+            .collect();
+        out.push(ShardedCollectionHealth {
+            database: source.database,
+            collection: source.catalog.name.clone(),
+            catalog_version: source.catalog.version,
+            routing_epoch: source.catalog.routing_epoch,
+            state: source.catalog.state.as_str().to_string(),
+            shard_count: source.catalog.shards.len(),
+            missing_shards: health.shards_missing,
+            failed_shards: health.shards_failed,
+            degraded: !health.is_ok(),
+            health,
+            indexes,
+        });
+    }
+    Ok(out)
 }
 
 /// Computes the global prune watermark as the minimum applied sequence across
@@ -1118,6 +1923,9 @@ mod tests {
             map_size: 32 * 1024 * 1024,
             key: crate::shard::ShardKey::Hash,
             routing_epoch: 1,
+            routing_steps: Vec::new(),
+            migration: None,
+            last_reshard: None,
             state: crate::shard::CatalogState::Active,
             ttl_seconds: None,
             ttl_field: None,
@@ -1255,6 +2063,10 @@ mod tests {
             applied,
             lag: head.saturating_sub(applied),
             replica_present: true,
+            catalog_version: 1,
+            routing_epoch: 1,
+            state: "active".into(),
+            index_count: 0,
         };
         let report = LagReport {
             shards: vec![location(0, 10, 10), location(1, 20, 17), location(2, 5, 4)],

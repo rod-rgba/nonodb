@@ -127,6 +127,10 @@ fn run(
                 metrics::inc(&metrics::TTL_SWEEP_ERRORS);
                 tracing::warn!(?e, "TTL sweep failed");
             }
+            if let Err(e) = sweep_sharded_ttl(&store, config.ttl_limit) {
+                metrics::inc(&metrics::TTL_SWEEP_ERRORS);
+                tracing::warn!(?e, "sharded TTL sweep failed");
+            }
         }
 
         if last_prune.is_none_or(|at| at.elapsed() >= HISTORY_PRUNE_INTERVAL) {
@@ -379,6 +383,49 @@ fn sweep_ttl(store: &Store, write_tx: &mpsc::Sender<WriteJob>, limit: usize) -> 
     let value = submit(write_tx, WriteReq::Expire { entries }, false)?;
     let expired = value.get("expired").and_then(Value::as_u64).unwrap_or(0);
     metrics::add(&metrics::TTL_EXPIRED, expired);
+    Ok(())
+}
+
+/// Sweeps one TTL sub-database per physical shard.
+///
+/// The database maintenance thread only holds the database `Store`; each shard
+/// owns an independent LMDB environment and its own TTL metadata. The sweep is
+/// bounded per shard so one large shard cannot starve the others.
+fn sweep_sharded_ttl(store: &Store, limit: usize) -> Result<(), String> {
+    let names = store.sharded_names().map_err(|e| e.to_string())?;
+    if names.is_empty() {
+        return Ok(());
+    }
+    metrics::inc(&metrics::TTL_SWEEPS);
+    for name in names {
+        // A read-side open avoids taking the catalog write lock from the
+        // maintenance thread; the sweep only touches each shard's own TTL
+        // metadata and never publishes a catalog version.
+        let mut collection = match nonodb_core::shard::ShardedCollection::open_shared(
+            store.env().path(),
+            &name,
+        ) {
+            Ok(collection) => collection,
+            Err(error) => {
+                metrics::inc(&metrics::TTL_SWEEP_ERRORS);
+                tracing::warn!(coll = %name, ?error, "sharded TTL sweep could not open collection");
+                continue;
+            }
+        };
+        if let Some(origin) = crate::writer::replication_origin() {
+            collection.set_replication_context(origin, crate::replicator::epoch());
+        }
+        match collection.sweep_ttl(ttl::now_ms(), limit) {
+            Ok(report) => {
+                metrics::set(&metrics::TTL_BACKLOG, report.due as u64);
+                metrics::add(&metrics::TTL_EXPIRED, report.expired as u64);
+            }
+            Err(error) => {
+                metrics::inc(&metrics::TTL_SWEEP_ERRORS);
+                tracing::warn!(coll = %name, ?error, "sharded TTL sweep failed");
+            }
+        }
+    }
     Ok(())
 }
 

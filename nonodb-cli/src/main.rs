@@ -733,6 +733,73 @@ fn run() -> Result<(), String> {
             let verify = args.iter().any(|a| a == "--verify");
             restore_all(&backup, &data, force, verify)?;
         }
+        "shard-repair" | "shard_repair" => {
+            let data = PathBuf::from(
+                args.get(1)
+                    .ok_or("usage: nonodb-cli shard-repair <data-root> <collection> [--json]")?,
+            );
+            let name = args
+                .get(2)
+                .ok_or("usage: nonodb-cli shard-repair <data-root> <collection> [--json]")?;
+            let report = nonodb_core::shard::repair_catalog_layout(&data, name)
+                .map_err(|e| e.to_string())?;
+            if args.iter().any(|arg| arg == "--json") {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report.to_value()).map_err(|e| e.to_string())?
+                );
+            } else {
+                println!(
+                    "shard-repair: {} catalog v{} -> v{}, {}/{} shards present, temp files {}, repaired={}",
+                    report.name,
+                    report.catalog_version_before,
+                    report.catalog_version_after,
+                    report.shards_present,
+                    report.shards_recorded,
+                    report.removed_temp_files,
+                    report.repaired
+                );
+            }
+        }
+        "shard-add" | "shard_add" => {
+            let data = PathBuf::from(
+                args.get(1)
+                    .ok_or("usage: nonodb-cli shard-add <data-root> <collection> [--json]")?,
+            );
+            let name = args
+                .get(2)
+                .ok_or("usage: nonodb-cli shard-add <data-root> <collection> [--json]")?;
+            print_reshard_report(
+                &nonodb_core::shard::add_shard(&data, name).map_err(|e| e.to_string())?,
+                args.iter().any(|arg| arg == "--json"),
+            )?;
+        }
+        "shard-resume" | "shard_resume" => {
+            let data = PathBuf::from(
+                args.get(1)
+                    .ok_or("usage: nonodb-cli shard-resume <data-root> <collection> [--json]")?,
+            );
+            let name = args
+                .get(2)
+                .ok_or("usage: nonodb-cli shard-resume <data-root> <collection> [--json]")?;
+            print_reshard_report(
+                &nonodb_core::shard::resume_reshard(&data, name).map_err(|e| e.to_string())?,
+                args.iter().any(|arg| arg == "--json"),
+            )?;
+        }
+        "shard-rollback" | "shard_rollback" => {
+            let data = PathBuf::from(
+                args.get(1)
+                    .ok_or("usage: nonodb-cli shard-rollback <data-root> <collection> [--json]")?,
+            );
+            let name = args
+                .get(2)
+                .ok_or("usage: nonodb-cli shard-rollback <data-root> <collection> [--json]")?;
+            print_reshard_report(
+                &nonodb_core::shard::rollback_reshard(&data, name).map_err(|e| e.to_string())?,
+                args.iter().any(|arg| arg == "--json"),
+            )?;
+        }
         "verify" | "repair" => {
             let data = PathBuf::from(
                 args.get(1)
@@ -782,6 +849,33 @@ fn run() -> Result<(), String> {
         "restore" => restore_cmd(&args[1..])?,
         "-h" | "--help" | "help" => return usage(),
         other => return Err(format!("unknown command: {other} (try `help`)")),
+    }
+    Ok(())
+}
+
+fn print_reshard_report(
+    report: &nonodb_core::shard::ReshardReport,
+    as_json: bool,
+) -> Result<(), String> {
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report.to_value()).map_err(|e| e.to_string())?
+        );
+    } else {
+        println!(
+            "{}: {} catalog v{} -> v{}, shards {} -> {}, moved {}, routing epoch {} -> {}, state={}",
+            report.name,
+            report.operation,
+            report.catalog_version_before,
+            report.catalog_version_after,
+            report.shards_before,
+            report.shards_after,
+            report.moved_documents,
+            report.routing_epoch_before,
+            report.routing_epoch_after,
+            report.state
+        );
     }
     Ok(())
 }
@@ -838,6 +932,10 @@ fn usage() -> Result<(), String> {
          backup-keygen <file>      generate an age key pair for backups\n\
          backup-all <data> <out> [--without-search-sidecars]  back up all databases + instance manifest\n\
          verify <data> [--json]     deep verification of the selected database and indexes\n\
+         shard-repair <data-root> <collection> [--json]  check the sharded catalog against shard directories; typed missing_shard/extra_shard/failed_shard errors\n\
+         shard-add <data-root> <collection> [--json]  add one shard and move only the documents that route to it\n\
+         shard-resume <data-root> <collection> [--json]  resume an interrupted shard-add/rollback\n\
+         shard-rollback <data-root> <collection> [--json]  roll back the last completed or in-flight add\n\
          verify-backup <backup> [--json]  check manifest, SHA-256 and contents\n\
          inspect <data> [coll]      database/collection statistics (--db selects the database)\n\
          restore <backup> <data> [--force] [--verify] [--to <time>] [--wal <directory>] [--only <entry>]  restore a database or whole-root backup (stop the daemon first)\n\

@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
+MATRIX = ROOT / "nonodb-daemon" / "tests" / "fixtures" / "appendix-b-matrix.json"
 RESULTS = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
 ACCEPTANCE = ROOT / "data" / "appendix-b" / "acceptance-results.json"
 GATE_COMPARISON = ROOT / "data" / "appendix-b" / "gate-original-baseline-comparison.json"

@@ -54,6 +54,13 @@ pub enum Error {
         alternatives: Vec<String>,
     },
 
+    #[error("catalog busy for `{name}` (catalog version {catalog_version}, state {state})")]
+    CatalogBusy {
+        name: String,
+        catalog_version: u64,
+        state: String,
+    },
+
     #[error("unavailable shard {shard} of {shard_count} (catalog version {catalog_version}, health {health})")]
     UnavailableShard {
         shard: u32,
@@ -153,6 +160,49 @@ pub enum Error {
 }
 
 impl Error {
+    /// Stable API/wire code for this error.
+    ///
+    /// The daemon protocol and the MongoDB wire layer must use this method so
+    /// a core error can never acquire two different public codes. Callers that
+    /// dispatch on behaviour use the code, never the message.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::DuplicateKey(_) => "duplicate_key",
+            Self::InvalidId => "invalid_id",
+            Self::Query(_) => "invalid_query",
+            Self::Timeout(_) => "timeout",
+            Self::CrossShard(_) => "cross_shard",
+            Self::ResourceExhausted { .. } => "resource_exhausted",
+            Self::ShardedUnsupported { .. } | Self::UnsupportedOperation { .. } => {
+                "unsupported_operation"
+            }
+            Self::CatalogBusy { .. } => "catalog_busy",
+            Self::UnavailableShard { .. } => "unavailable_shard",
+            Self::PartialCommit { .. } => "partial_commit",
+            Self::Sql(_) => "invalid_sql",
+            Self::InvalidCollectionName(_) => "invalid_collection",
+            Self::DocumentTooLarge(_, _) => "document_too_large",
+            Self::ResultTooLarge(_, _) => "result_too_large",
+            Self::InvalidTtl(_) => "invalid_ttl",
+            Self::InvalidDate(_) => "invalid_date",
+            Self::InvalidNumeric(_) => "invalid_numeric",
+            Self::InvalidBinary(_) => "invalid_binary",
+            Self::InvalidObjectId(_) => "invalid_object_id",
+            Self::InvalidTimestamp(_) => "invalid_timestamp",
+            Self::InvalidRegex(_) => "invalid_regex",
+            Self::Json(_) | Self::JsonFast(_) => "invalid_json",
+            Self::Lmdb(_) => "storage",
+            Self::Io(_) => "io",
+            Self::Vault { code, .. } => code,
+            Self::StreamTruncated(_) => "stream_truncated",
+            Self::StaleLease(_) => "stale_lease",
+            Self::CommitOutOfOrder(_) => "commit_out_of_order",
+            Self::SegmentCorrupt(_) => "segment_corrupt",
+            Self::SegmentFormat(_) => "segment_format",
+            Self::GroupSidecarNotMaterialized(_) => "group_sidecar_not_materialized",
+        }
+    }
+
     pub fn unsupported(
         operation: impl Into<String>,
         group: impl Into<String>,

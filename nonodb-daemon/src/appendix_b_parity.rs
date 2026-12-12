@@ -457,8 +457,8 @@ const MONGO: &[&str] = &["s13-007"];
 
 #[test]
 fn appendix_b_matrix_table_covers_every_record() {
-    let path =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/appendix-b-matrix.json");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/appendix-b-matrix.json");
     let matrix: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let items = matrix["items"].as_array().unwrap();
     assert_eq!(items.len(), 219);

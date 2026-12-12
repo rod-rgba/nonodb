@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "client"))
 from nonodb import NonoDB, NonoDBError  # noqa: E402
 
 DAEMON = Path(os.environ.get("NONODB_DAEMON", ROOT / "target/debug/nonodb-daemon"))
-MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
+MATRIX = ROOT / "nonodb-daemon" / "tests" / "fixtures" / "appendix-b-matrix.json"
 OUT = ROOT / "data" / "appendix-b" / "functional-results-1m.json"
 FIXTURE = ROOT / "data" / "lookup-single-1m"
 RUNTIME = ROOT / "data" / "t19c" / "appendix-b"

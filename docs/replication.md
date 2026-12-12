@@ -133,6 +133,50 @@ GET /v1/replication/changes?after=0&limit=100
   that has not applied the last observed source head.
 - Deep-verify snapshots before installing them.
 
+## Sharded collections
+
+A sharded collection stores its data in one LMDB environment per shard, so it
+replicates through one ordered log per shard instead of the single database log.
+The standard database log still carries the catalog registration, collection
+creation, and control-plane changes.
+
+The replica pull uses these additive endpoints (the `:database` form is the
+usual per-database route):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v1/replication/shards` | Catalog identity per logical collection plus per-shard `head`, `applied`, `lag`, `present`, `state`, `catalog_version`, `routing_epoch`, and index count. |
+| `GET /v1/replication/shards/catalog?path=<collection_root>` | Raw `catalog.json` for one collection. |
+| `GET /v1/replication/shards/changes?path=<shard>&after=<seq>&limit=<n>` | Ordered transactions for one shard log. |
+| `GET /v1/replication/shards/snapshot?path=<shard>` | Consistent LMDB copy of one shard environment for bootstrap. |
+| `GET /v1/replication/shards/sidecars?path=<shard>` | Data files belonging to the shard (segments, indexes, sidecars). |
+| `GET /v1/replication/shards/sidecar?path=<shard>&file=<relative>` | One sidecar file. |
+
+The replica applies in this order:
+
+1. install the source catalog (`catalog_version`, `routing_epoch`, shard map,
+   per-shard index metadata) for every logical collection;
+2. bootstrap missing shard environments from the snapshot and sidecar
+   endpoints, or resume each existing shard from its persisted
+   `replication:applied:<origin>` cursor;
+3. apply contiguous transactions idempotently; replaying a transaction at or
+   below the cursor is a no-op;
+4. persist the observed source head and epoch for each shard.
+
+Failures are typed, never a silent success:
+
+- `catalog_ahead`: the replica catalog version is newer than the source;
+- `catalog_mismatch`: same catalog version but a different routing epoch,
+  shard count, or shard key;
+- `replication_gap`: a shard has no contiguous next sequence;
+- `replica_ahead`: a replica shard applied past the source head;
+- `partial_apply`: the sync failed after some shards or transactions were
+  applied; the error carries the partial report.
+
+`replication_gap`, `catalog_mismatch`, and `partial_apply` require operator
+action. A hard resync removes every replica shard directory and copies the
+source again; it never fabricates an empty shard.
+
 ## Bootstrap and resync
 
 1. Create a consistent snapshot with `copy_to_file`.

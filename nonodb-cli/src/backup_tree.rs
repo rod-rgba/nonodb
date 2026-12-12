@@ -232,6 +232,12 @@ fn sharded_entry(
     let target = out_root.join(name);
     std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     let mut catalog = read_catalog(source).map_err(|e| e.to_string())?;
+    let catalog_version = catalog.version;
+    let catalog_shards: Vec<(usize, String)> = catalog
+        .shards
+        .iter()
+        .map(|shard| (shard.id, shard.path.clone()))
+        .collect();
     let collection_root = source;
     let database_root = source.parent().unwrap_or(source);
 
@@ -258,6 +264,13 @@ fn sharded_entry(
             .strip_prefix(collection_root)
             .map(Path::to_path_buf)
             .unwrap_or_else(|_| PathBuf::from(format!("shard-{index:04}")));
+        if !shard_source.join("data.mdb").is_file() {
+            return Err(format!(
+                "missing_shard entry={name} shard={} path={}",
+                catalog.shards[index].id,
+                shard_source.display()
+            ));
+        }
         let shard_target = target.join(&relative);
         std::fs::create_dir_all(&shard_target).map_err(|e| e.to_string())?;
         let data = shard_target.join("data.mdb");
@@ -278,6 +291,7 @@ fn sharded_entry(
         shards.push(json!({
             "id": id,
             "path": relative.to_string_lossy(),
+            "catalog_version": catalog_version,
             "data_file": "data.mdb",
             "data_size": file_len(&data)?,
             "sha256": sha256_file(&data).map_err(|e| e.to_string())?,
@@ -286,11 +300,41 @@ fn sharded_entry(
             "sidecars": sidecars,
         }));
     }
+    // A concurrent publish/migration must not produce a manifest that claims
+    // one catalog version while containing shards from another.
+    let final_catalog = read_catalog(source).map_err(|e| {
+        format!("catalog_changed entry={name} expected_version={catalog_version} error={e}")
+    })?;
+    let final_shards: Vec<(usize, String)> = final_catalog
+        .shards
+        .iter()
+        .map(|shard| (shard.id, shard.path.clone()))
+        .collect();
+    if final_catalog.version != catalog_version || final_shards != catalog_shards {
+        return Err(format!(
+            "catalog_changed entry={name} expected_version={catalog_version} actual_version={} shards_changed={}",
+            final_catalog.version,
+            final_shards != catalog_shards
+        ));
+    }
     let catalog_path = target.join("catalog.json");
     write_json(
         &catalog_path,
         &serde_json::to_value(&catalog).map_err(|e| e.to_string())?,
     )?;
+    let copied_catalog = read_catalog(&target).map_err(|e| {
+        format!("catalog_mismatch entry={name} expected_version={catalog_version} error={e}")
+    })?;
+    if copied_catalog.version != catalog_version
+        || copied_catalog.shards.len() != catalog_shards.len()
+    {
+        return Err(format!(
+            "catalog_mismatch entry={name} expected_version={catalog_version} actual_version={} expected_shards={} actual_shards={}",
+            copied_catalog.version,
+            catalog_shards.len(),
+            copied_catalog.shards.len()
+        ));
+    }
     let catalog_sha = sha256_file(&catalog_path).map_err(|e| e.to_string())?;
     let documents: u64 = shards
         .iter()
@@ -310,6 +354,7 @@ fn sharded_entry(
         "catalog": {
             "file": "catalog.json",
             "version": catalog.version,
+            "shard_count": shards.len(),
             "sha256": catalog_sha,
         },
         "catalog_lock": {

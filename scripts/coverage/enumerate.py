@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MATRIX = ROOT / "docs" / "appendix-b-matrix.json"
+MATRIX = ROOT / "nonodb-daemon" / "tests" / "fixtures" / "appendix-b-matrix.json"
 PROTOCOL = ROOT / "nonodb-daemon" / "src" / "protocol.rs"
 OUT = ROOT / "data" / "coverage" / "enumeration.json"
 
@@ -122,7 +122,7 @@ def main() -> int:
             "name": item.get("name"),
             "matrix_id": ident,
             "surfaces": [surface],
-            "sources": [{"doc": "docs/appendix-b-matrix.json", "ref": ident, "identity": item.get("name")}],
+            "sources": [{"doc": "nonodb-daemon/tests/fixtures/appendix-b-matrix.json", "ref": ident, "identity": item.get("name")}],
             "aliases": [item.get("name", "")],
             "capability": item.get("capability"),
             "case_definition_sha256": hashlib.sha256(json.dumps(item, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
@@ -209,7 +209,7 @@ def main() -> int:
     for ident, row in rows.items():
         if row.get("section") == 14:
             attach(f"gui:{row['name']}", row["name"], "docs/gui.md", "gui", ref=row["name"])
-            rows[ident]["sources"][-1]["validated_in"] = "docs/appendix-b-matrix.json"
+            rows[ident]["sources"][-1]["validated_in"] = "nonodb-daemon/tests/fixtures/appendix-b-matrix.json"
 
     # MongoDB wire commands.
     for command in WIRE_COMMANDS:
@@ -228,7 +228,7 @@ def main() -> int:
             "commitTransaction": "Cross-shard transactions",
         }[command]
         attach(f"wire:{command}", matrix_name, "docs/mongodb-compatibility.md", "wire", ref=command)
-        rows[by_name[matrix_name]]["sources"][-1]["validated_in"] = "docs/appendix-b-matrix.json"
+        rows[by_name[matrix_name]]["sources"][-1]["validated_in"] = "nonodb-daemon/tests/fixtures/appendix-b-matrix.json"
         rows[by_name[matrix_name]]["sources"][-1]["validated_identity"] = matrix_name
 
     # SQL statements and Cypher clauses/procedures are separate cases, not one
@@ -302,7 +302,7 @@ def main() -> int:
     for row in rows.values():
         for source in row["sources"]:
             doc = ROOT / (
-                "docs/appendix-b-matrix.json"
+                "nonodb-daemon/tests/fixtures/appendix-b-matrix.json"
                 if source["doc"] == "docs/mongodb-compatibility.md"
                 else source.get("validated_in", source["doc"])
             )
@@ -320,7 +320,7 @@ def main() -> int:
     suite_rows = [row for row in rows.values() if row["kind"] != "operation"]
     payload = {
         "artifact": "data/coverage/enumeration.json",
-        "matrix": "docs/appendix-b-matrix.json",
+        "matrix": "nonodb-daemon/tests/fixtures/appendix-b-matrix.json",
         "matrix_sha256": sha(MATRIX),
         "protocol": "nonodb-daemon/src/protocol.rs",
         "protocol_sha256": sha(PROTOCOL),
@@ -330,7 +330,7 @@ def main() -> int:
         "surfaces": unknown_surfaces,
         "per_surface": dict(sorted(Counter(surface for row in operation_rows for surface in row["surfaces"]).items())),
         "source_documents": {
-            "docs/appendix-b-matrix.json": sum(1 for row in rows.values() if row["matrix_id"]),
+            "nonodb-daemon/tests/fixtures/appendix-b-matrix.json": sum(1 for row in rows.values() if row["matrix_id"]),
             "docs/api.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/api.md" for s in row["sources"])),
             "nonodb-daemon/src/protocol.rs": sum(1 for row in rows.values() if any(s["doc"] == "nonodb-daemon/src/protocol.rs" for s in row["sources"])),
             "docs/cli.md": sum(1 for row in rows.values() if any(s["doc"] == "docs/cli.md" for s in row["sources"])),

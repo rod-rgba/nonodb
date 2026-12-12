@@ -123,7 +123,7 @@ def main() -> None:
         "## Frozen oracle and shape",
         "",
         f"- Golden: `{golden['artifact']}` sha256 `{sha(ROOT / 'data/golden/appendix-b-single.json')}`; build `{golden['build_commit']}`; denominator **{golden['denominator']}** operations (sections 1-14).",
-        f"- Matrix: `docs/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
+        f"- Matrix: `nonodb-daemon/tests/fixtures/appendix-b-matrix.json` sha256 `{enum['matrix_sha256']}`; case-definition sha256 `{enum['case_definition_sha256']}`.",
         f"- Oracle amendment: {len(golden.get('oracle_amendments', [{}])[0].get('rows', [])) if golden.get('oracle_amendments') else 0} rows whose typed guard became a real execution were recaptured from the single-store side; denominator remains **{golden['denominator']}** and no row changed from fail to pass.",
         f"- Classification stability: two independent raw harness runs were merged and classified over all **{repeat.get('compared_rows', 257)}** rows; changed_ids={repeat.get('changed_ids', [])} (`data/coverage/harness-repeat.json`). Suite/threshold rows are deterministic reads of committed artifacts and are not claimed as a second independent run.",
         f"- 1M fixture: `data/comparable-1m` manifest sha256 `{sha(ROOT / 'data/comparable-1m/manifest.json')}`, {manifest['documents']} documents, {manifest['shards']} shards, key `{manifest['shard_key']}`, storage `{manifest['settings'].get('storage', 'segment (legacy implicit)')}`, map_size {manifest['map_size']}.",

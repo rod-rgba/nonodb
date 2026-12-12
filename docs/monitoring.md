@@ -321,6 +321,52 @@ How to read them:
   instead of skipping events. `nonodb_stream_pruned_events_total` counts the
   dropped events themselves.
 
+## Sharded collection metrics
+
+Sharded collections export per-logical-collection and per-physical-shard
+series. The `database` and `collection` labels identify the logical collection;
+`shard` is the physical shard id from the catalog. Two databases (or two logical
+collections) with the same name never share a series.
+
+| Metric | Meaning |
+|---|---|
+| `nonodb_shard_catalog_version{database,collection,shard}` | Published catalog version used for routing |
+| `nonodb_shard_rows{database,collection,shard}` | Rows stored in the shard |
+| `nonodb_shard_buckets{database,collection,shard}` | Columnar buckets in the shard |
+| `nonodb_shard_data_bytes{database,collection,shard}` | Data bytes |
+| `nonodb_shard_id_bytes{database,collection,shard}` | Primary-key bytes |
+| `nonodb_shard_open_bytes{database,collection,shard}` | Open segment bytes |
+| `nonodb_shard_sealed_bytes{database,collection,shard}` | Sealed segment bytes |
+| `nonodb_shard_indexes{database,collection,shard}` | Indexes recorded on the shard |
+| `nonodb_shard_requests_total{database,collection,shard}` | Routed requests executed on the shard |
+| `nonodb_shard_errors_total{database,collection,shard}` | Failed routed requests on the shard |
+| `nonodb_shard_slow_queries_total{database,collection,shard}` | Routed requests above `NONODB_SHARD_SLOW_MS` (default `100`) |
+| `nonodb_shard_duration_ns_total{database,collection,shard}` | Total routed request time |
+
+`GET /metrics` exposes the same data under `collection_metrics` for a sharded
+collection: `routing`, `shard_details`, `requests`, `reindex`, `index_builds`
+and `guards`. `explain` and `explain_lookup` add a stable `sharding_metadata`
+block with the same `routing`, `shards` and `requests` fields, so a slow or
+misrouted plan can be diagnosed without guessing which physical shard ran it.
+Shard request counters are process-local and reset on daemon restart.
+
+## Memory and resource guards
+
+The process memory budget is exported directly; it is not a second metrics
+server:
+
+| Metric | Meaning |
+|---|---|
+| `nonodb_memory_pressure` | `0` normal, `1` soft limit, `2` hard limit |
+| `nonodb_memory_used_bytes` | Anonymous RSS attributed to the budget |
+| `nonodb_memory_reserved_bytes` | Bytes reserved by in-flight operations |
+| `nonodb_memory_limit_bytes` | Configured budget (`NONODB_MEMORY_LIMIT_*`) |
+
+The same values appear under `memory` in `GET /metrics` and under `guards` in a
+sharded collection's metrics. A `resource_exhausted` response is still reported
+through `nonodb_errors_total`; inspect `nonodb_memory_pressure` to distinguish
+budget pressure from a document-size or quota rejection.
+
 ## Recommended alerts
 
 At minimum, alert on:
@@ -342,6 +388,9 @@ At minimum, alert on:
     (the authoritative dead-volume signal; the counter only tracks nack-driven
     dead letters)
 15. `nonodb_stream_inflight_events` flat at a non-zero value while lag stays flat
+16. `nonodb_shard_errors_total` or `nonodb_shard_slow_queries_total` rising on one shard
+17. `nonodb_memory_pressure > 0` sustained, or `nonodb_memory_reserved_bytes`
+    approaching `nonodb_memory_limit_bytes`
 
 `GET /metrics` remains available for existing JSON consumers and includes the
 same extra `disk`, `snapshots`, `wal`, and `collection_metrics` fields.

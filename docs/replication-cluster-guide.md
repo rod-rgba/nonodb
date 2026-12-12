@@ -128,6 +128,28 @@ Not replicated:
   server key;
 - background job claims — workers must point at the primary or `write_url`.
 
+### 2.1 Sharded collections
+
+Sharded collections replicate per shard. The control plane and the collection
+catalog arrive on the standard database log, while each `catalog.json` and each
+shard environment has its own replication cursor. The replica installs the
+catalog first, so a shard write is never applied to an unknown shard map.
+
+`GET /v1/replication/status` (and the GUI **Replication** page) reports a
+`sharded` block with:
+
+- `catalog_version` and `routing_epoch` per collection;
+- per-shard `head`, `applied`, `lag`, `epoch`, `state`, `replica_present`
+  (a missing shard is shown as `missing`, not as lag 0);
+- per-index presence (`shards_present` / `shard_total`), since uniqueness is
+  per shard;
+- `degraded` and `caught_up` at the collection and aggregate level.
+
+`/readyz` fails when a published shard is missing or failed. The typed
+`catalog_ahead`, `catalog_mismatch`, `replication_gap`, `replica_ahead`, and
+`partial_apply` errors are described in
+[Replication design](replication.md#sharded-collections).
+
 ## 3. Topologies
 
 ### 3.1 One primary and one read replica
